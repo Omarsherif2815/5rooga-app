@@ -11,7 +11,10 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: RoogaApp()));
     await tester.pumpAndSettle();
 
-    // The app starts on Home; the preview is linked from Profile.
+    // The app starts on Welcome; the preview is linked from Profile.
+    expect(find.text('How will you use 5rooga?'), findsOneWidget);
+    await tester.tap(find.text("I'm going out with friends"));
+    await tester.pumpAndSettle();
     expect(find.text('Upcoming'), findsOneWidget);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();

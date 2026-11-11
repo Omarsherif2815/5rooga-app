@@ -429,11 +429,10 @@ class MyShareCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final split = ref.watch(billSplitProvider(outing.id));
     final Money myShare = split.shareOf(outing.currentUserId).toPay;
-    final status = ref.watch(
-      billPaymentProvider(outing.id).select((s) => s.myStatus),
-    );
+    final status = outing.statusOf(outing.currentUserId);
     final note = switch (status) {
       PaymentStatus.paidOnline => 'Paid online. Nothing more to do.',
+      PaymentStatus.paidCash => 'Paid in cash. Nothing more to do.',
       PaymentStatus.cashPending => 'Paying cash · waiting for the venue.',
       PaymentStatus.notPaid =>
         'Includes service and VAT, minus your deposit. '

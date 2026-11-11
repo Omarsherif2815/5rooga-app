@@ -1,19 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../data/fake_data.dart';
 import '../../data/models.dart';
+import '../../data/venues_provider.dart';
 import '../../router.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/venue_icon.dart';
 
-/// Explore: the places you can go to, and a quick way to plan an outing.
-class ExploreScreen extends StatelessWidget {
+/// Explore: the places you can go to, with search and type filters, and a
+/// quick way to plan an outing.
+class ExploreScreen extends ConsumerStatefulWidget {
   const ExploreScreen({super.key});
 
   @override
+  ConsumerState<ExploreScreen> createState() => _ExploreScreenState();
+}
+
+class _ExploreScreenState extends ConsumerState<ExploreScreen> {
+  var _query = '';
+  final _kinds = <VenueKind>{};
+
+  bool _matches(Venue v) {
+    final q = _query.trim().toLowerCase();
+    final textOk =
+        q.isEmpty ||
+        v.name.toLowerCase().contains(q) ||
+        v.area.toLowerCase().contains(q) ||
+        v.kind.label.toLowerCase().contains(q);
+    return textOk && (_kinds.isEmpty || _kinds.contains(v.kind));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final venues = ref.watch(venuesProvider).where(_matches).toList();
+
     return Scaffold(
       appBar: AppBar(title: const Text('Explore')),
       body: ListView(
@@ -24,11 +46,40 @@ class ExploreScreen extends StatelessWidget {
           AppSpacing.xl,
         ),
         children: [
+          SearchBar(
+            hintText: 'Search places or areas',
+            leading: const Icon(Icons.search),
+            elevation: const WidgetStatePropertyAll(0),
+            onChanged: (value) => setState(() => _query = value),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final kind in VenueKind.values) ...[
+                  FilterChip(
+                    avatar: Icon(venueIcon(kind), size: 18),
+                    label: Text(kind.label),
+                    selected: _kinds.contains(kind),
+                    onSelected: (on) => setState(() {
+                      on ? _kinds.add(kind) : _kinds.remove(kind);
+                    }),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
           Text(
-            'Places your group can book through 5rooga.',
+            venues.isEmpty
+                ? 'No places match. Try another word or clear the filters.'
+                : '${venues.length} ${venues.length == 1 ? 'place' : 'places'}'
+                      ' your group can book through 5rooga.',
             style: context.text.bodySmall,
           ),
-          for (final venue in FakeData.venues) ...[
+          for (final venue in venues) ...[
             const SizedBox(height: AppSpacing.cardGap),
             _VenueCard(venue: venue),
           ],

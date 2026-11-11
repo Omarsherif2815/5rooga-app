@@ -48,7 +48,11 @@ void main() {
     ) async {
       await pumpRoute(tester, Routes.explore);
 
-      await tester.scrollUntilVisible(find.text('The Locked Room'), 200);
+      await tester.scrollUntilVisible(
+        find.text('The Locked Room'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       final card = find.ancestor(
         of: find.text('The Locked Room'),
         matching: find.byType(Card),

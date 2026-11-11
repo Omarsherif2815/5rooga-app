@@ -13,6 +13,7 @@ import '../../widgets/person_avatar.dart';
 import '../../widgets/split_bar.dart';
 import '../../widgets/ticket_card.dart';
 import 'bill_controller.dart';
+import 'exceptions_sheet.dart';
 import 'payment_panel.dart';
 import 'share_breakdown_sheet.dart';
 
@@ -26,9 +27,6 @@ class BillScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final outing = ref.watch(outingProvider(outingId));
     final split = ref.watch(billSplitProvider(outingId));
-    final myStatus = ref.watch(
-      billPaymentProvider(outingId).select((s) => s.myStatus),
-    );
 
     return Scaffold(
       appBar: AppBar(
@@ -61,12 +59,12 @@ class BillScreen extends ConsumerWidget {
         ),
         children: [
           _SummaryTicket(outing: outing, split: split),
-          if (outing.exceptionsNote != null) ...[
+          if (outing.exceptionReasons.isNotEmpty || outing.isOrganizer) ...[
             const SizedBox(height: AppSpacing.cardGap),
-            _ExceptionsCard(note: outing.exceptionsNote!),
+            _ExceptionsCard(outing: outing),
           ],
           const SizedBox(height: AppSpacing.cardGap),
-          _HowItSplitsCard(outing: outing, split: split, myStatus: myStatus),
+          _HowItSplitsCard(outing: outing, split: split),
         ],
       ),
       bottomNavigationBar: PaymentPanel(outingId: outingId),
@@ -212,12 +210,21 @@ class _TotalRow extends StatelessWidget {
 
 /// The highlighted card about people who pay 0.
 class _ExceptionsCard extends StatelessWidget {
-  const _ExceptionsCard({required this.note});
+  const _ExceptionsCard({required this.outing});
 
-  final String note;
+  final Outing outing;
 
   @override
   Widget build(BuildContext context) {
+    final reasons = outing.exceptionReasons;
+    final note =
+        outing.exceptionsNote ??
+        (reasons.isEmpty
+            ? 'Nobody pays 0. Everyone pays their part.'
+            : [
+                for (final e in reasons.entries)
+                  '${outing.displayName(e.key)} pays 0 · ${e.value}',
+              ].join('\n'));
     final onContainer = context.colors.onPrimaryContainer;
     return Container(
       padding: const EdgeInsets.fromLTRB(
@@ -239,7 +246,10 @@ class _ExceptionsCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Exceptions (AI)'.toUpperCase(),
+                  (outing.exceptionsNote != null
+                          ? 'Exceptions (AI)'
+                          : 'Exceptions')
+                      .toUpperCase(),
                   style: context.text.labelSmall?.copyWith(color: onContainer),
                 ),
                 const SizedBox(height: 2),
@@ -252,17 +262,9 @@ class _ExceptionsCard extends StatelessWidget {
           ),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: onContainer),
-            onPressed: () {
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  const SnackBar(
-                    content: Text('Reviewing exceptions is coming soon.'),
-                  ),
-                );
-            },
-            child: const Text(
-              'Review',
+            onPressed: () => showExceptionsSheet(context, outing),
+            child: Text(
+              outing.isOrganizer ? 'Review' : 'See who',
               style: TextStyle(decoration: TextDecoration.underline),
             ),
           ),
@@ -274,17 +276,10 @@ class _ExceptionsCard extends StatelessWidget {
 
 /// "How it splits": the split bar and one row per person.
 class _HowItSplitsCard extends StatelessWidget {
-  const _HowItSplitsCard({
-    required this.outing,
-    required this.split,
-    required this.myStatus,
-  });
+  const _HowItSplitsCard({required this.outing, required this.split});
 
   final Outing outing;
   final BillSplit split;
-
-  /// The current user's status, which can change on this screen.
-  final PaymentStatus myStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -329,9 +324,7 @@ class _HowItSplitsCard extends StatelessWidget {
               _PersonRow(
                 outing: outing,
                 share: share,
-                status: share.personId == outing.currentUserId
-                    ? myStatus
-                    : outing.statusOf(share.personId),
+                status: outing.statusOf(share.personId),
               ),
           ],
         ),
@@ -373,6 +366,10 @@ class _PersonRow extends StatelessWidget {
         ),
         PaymentStatus.paidOnline => Text(
           'Paid online',
+          style: strong?.copyWith(color: context.appColors.success),
+        ),
+        PaymentStatus.paidCash => Text(
+          'Paid in cash',
           style: strong?.copyWith(color: context.appColors.success),
         ),
       };

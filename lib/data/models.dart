@@ -18,7 +18,18 @@ class Member {
 }
 
 /// Where a member's payment of their share stands.
-enum PaymentStatus { notPaid, cashPending, paidOnline }
+enum PaymentStatus {
+  notPaid,
+
+  /// Paying cash at the venue; the venue has not confirmed it yet.
+  cashPending,
+  paidOnline,
+
+  /// Cash the venue has confirmed.
+  paidCash;
+
+  bool get isSettled => this == paidOnline || this == paidCash;
+}
 
 /// Kinds of places. Labels are English for now.
 enum VenueKind {
@@ -69,6 +80,18 @@ class Venue {
   bool get hasMenu => menu.isNotEmpty;
 
   MenuItem menuItem(String id) => menu.firstWhere((m) => m.id == id);
+
+  Venue copyWith({bool? needsPreorder, Money? deposit, List<MenuItem>? menu}) {
+    return Venue(
+      id: id,
+      name: name,
+      area: area,
+      kind: kind,
+      needsPreorder: needsPreorder ?? this.needsPreorder,
+      deposit: deposit ?? this.deposit,
+      menu: menu ?? this.menu,
+    );
+  }
 }
 
 /// The steps an outing can go through, in order. Each outing only shows
@@ -100,6 +123,7 @@ class Outing {
     required this.candidates,
     this.venue,
     this.hasJoined = true,
+    this.declined = false,
     this.isLive = false,
     this.tableLabel,
     this.votes = const {},
@@ -132,6 +156,9 @@ class Outing {
 
   /// False while this is still an invite the current user hasn't accepted.
   final bool hasJoined;
+
+  /// True when the current user turned the invite down.
+  final bool declined;
 
   /// True while the outing is active (shown as a "Live" chip).
   final bool isLive;
@@ -218,6 +245,9 @@ class Outing {
 
   bool get isOrganizer => organizerId == currentUserId;
 
+  /// A member's first name (never "You"), e.g. for the venue's screens.
+  String nameOf(String id) => member(id).name;
+
   /// "You" for the current user, otherwise their first name.
   String displayName(String id) =>
       id == currentUserId ? 'You' : member(id).name;
@@ -281,23 +311,31 @@ class Outing {
     OutingStage? stage,
     Venue? venue,
     bool? hasJoined,
+    bool? declined,
     Map<String, String>? votes,
     Map<String, Map<String, int>>? orders,
     Map<String, Map<String, int>>? sharedOrders,
     Set<String>? ordersConfirmed,
     Set<String>? depositsPaid,
+    Map<String, PaymentStatus>? paymentStatuses,
+    DateTime? date,
+    bool clearDate = false,
+    List<Member>? members,
+    Map<String, String>? exceptionReasons,
+    bool clearExceptionsNote = false,
   }) {
     return Outing(
       id: id,
       name: name,
-      date: date,
+      date: clearDate ? null : (date ?? this.date),
       organizerId: organizerId,
       stage: stage ?? this.stage,
-      members: members,
+      members: members ?? this.members,
       currentUserId: currentUserId,
       candidates: candidates,
       venue: venue ?? this.venue,
       hasJoined: hasJoined ?? this.hasJoined,
+      declined: declined ?? this.declined,
       isLive: isLive,
       tableLabel: tableLabel,
       votes: votes ?? this.votes,
@@ -305,9 +343,9 @@ class Outing {
       sharedOrders: sharedOrders ?? this.sharedOrders,
       ordersConfirmed: ordersConfirmed ?? this.ordersConfirmed,
       depositsPaid: depositsPaid ?? this.depositsPaid,
-      paymentStatuses: paymentStatuses,
-      exceptionReasons: exceptionReasons,
-      exceptionsNote: exceptionsNote,
+      paymentStatuses: paymentStatuses ?? this.paymentStatuses,
+      exceptionReasons: exceptionReasons ?? this.exceptionReasons,
+      exceptionsNote: clearExceptionsNote ? null : exceptionsNote,
     );
   }
 }

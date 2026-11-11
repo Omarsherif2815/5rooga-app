@@ -15,7 +15,7 @@ class RoogaApp extends ConsumerStatefulWidget {
 
 class _RoogaAppState extends ConsumerState<RoogaApp> {
   // Created once so hot reload and theme changes keep the current page.
-  late final GoRouter _router = createRouter();
+  late final GoRouter _router = createRouter(initialLocation: Routes.welcome);
 
   @override
   void dispose() {

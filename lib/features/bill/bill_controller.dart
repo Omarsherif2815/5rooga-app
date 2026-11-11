@@ -11,34 +11,29 @@ final billSplitProvider = Provider.family<BillSplit, String>(
   (ref, outingId) => splitBill(ref.watch(outingProvider(outingId)).bill),
 );
 
-/// The current user's choices in the payment panel.
+/// The current user's choices in the payment panel. Whether they have paid
+/// is stored on the outing (so the venue sees it too).
 class BillPaymentState {
   const BillPaymentState({
     required this.method,
     required this.usePoints,
-    required this.myStatus,
     this.payment,
   });
 
   final PaymentMethod method;
   final bool usePoints;
-  final PaymentStatus myStatus;
 
   /// The payment the user made on this screen, if any.
   final PaymentQuote? payment;
 
-  bool get hasPaid => myStatus != PaymentStatus.notPaid;
-
   BillPaymentState copyWith({
     PaymentMethod? method,
     bool? usePoints,
-    PaymentStatus? myStatus,
     PaymentQuote? payment,
   }) {
     return BillPaymentState(
       method: method ?? this.method,
       usePoints: usePoints ?? this.usePoints,
-      myStatus: myStatus ?? this.myStatus,
       payment: payment ?? this.payment,
     );
   }
@@ -56,24 +51,21 @@ class BillPaymentController extends Notifier<BillPaymentState> {
   final String outingId;
 
   @override
-  BillPaymentState build() {
-    // read, not watch: paying a deposit must not reset the payment panel.
-    final outing = ref.read(outingProvider(outingId));
-    return BillPaymentState(
-      method: PaymentMethod.online,
-      usePoints: true,
-      myStatus: outing.statusOf(outing.currentUserId),
-    );
-  }
+  BillPaymentState build() =>
+      const BillPaymentState(method: PaymentMethod.online, usePoints: true);
+
+  Outing get _outing => ref.read(outingProvider(outingId));
+
+  /// The current user's payment status, as stored on the outing.
+  PaymentStatus get myStatus => _outing.statusOf(_outing.currentUserId);
+
+  bool get hasPaid => myStatus != PaymentStatus.notPaid;
 
   /// The current user's share after deposits.
-  Money get myShare {
-    final outing = ref.read(outingProvider(outingId));
-    return ref
-        .read(billSplitProvider(outingId))
-        .shareOf(outing.currentUserId)
-        .toPay;
-  }
+  Money get myShare => ref
+      .read(billSplitProvider(outingId))
+      .shareOf(_outing.currentUserId)
+      .toPay;
 
   /// The user's points right now.
   int get pointsBalance => ref.read(currentUserProvider).points;
@@ -87,7 +79,7 @@ class BillPaymentController extends Notifier<BillPaymentState> {
   );
 
   void selectMethod(PaymentMethod method) {
-    if (state.hasPaid) return;
+    if (hasPaid) return;
     state = state.copyWith(
       method: method,
       // Points only work online, so Cash turns them off.
@@ -96,22 +88,24 @@ class BillPaymentController extends Notifier<BillPaymentState> {
   }
 
   void setUsePoints(bool value) {
-    if (state.hasPaid || state.method == PaymentMethod.cash) return;
+    if (hasPaid || state.method == PaymentMethod.cash) return;
     state = state.copyWith(usePoints: value);
   }
 
-  /// Fake payment: updates the status, and the user's points when online.
-  /// Returns the quote that was paid.
+  /// Fake payment: updates the status on the outing, and the user's points
+  /// when online. Returns the quote that was paid.
   PaymentQuote pay() {
     final paid = quote;
-    if (state.hasPaid || !paid.share.isPositive) return paid;
-    state = state.copyWith(
-      myStatus: paid.method == PaymentMethod.online
-          ? PaymentStatus.paidOnline
-          : PaymentStatus.cashPending,
-      payment: paid,
-    );
-    if (paid.method == PaymentMethod.online) {
+    if (hasPaid || !paid.share.isPositive) return paid;
+    final online = paid.method == PaymentMethod.online;
+    ref
+        .read(outingsProvider.notifier)
+        .setMyPayment(
+          outingId,
+          online ? PaymentStatus.paidOnline : PaymentStatus.cashPending,
+        );
+    state = state.copyWith(payment: paid);
+    if (online) {
       ref
           .read(currentUserProvider.notifier)
           .applyPoints(used: paid.pointsUsed, earned: paid.pointsEarned);

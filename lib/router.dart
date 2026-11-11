@@ -2,16 +2,24 @@ import 'package:go_router/go_router.dart';
 
 import 'features/bill/bill_screen.dart';
 import 'features/dev/theme_preview_screen.dart';
+import 'features/explore/explore_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/inbox/inbox_screen.dart';
 import 'features/menu/menu_screen.dart';
 import 'features/new_outing/new_outing_screen.dart';
 import 'features/outing/outing_screen.dart';
-import 'features/shell/app_shell.dart';
-import 'features/explore/explore_screen.dart';
-import 'features/inbox/inbox_screen.dart';
 import 'features/profile/profile_screen.dart';
+import 'features/shell/app_shell.dart';
+import 'features/venue/booking_detail_screen.dart';
+import 'features/venue/bookings_screen.dart';
+import 'features/venue/venue_menu_screen.dart';
+import 'features/venue/venue_settings_screen.dart';
+import 'features/venue/venue_shell.dart';
+import 'features/welcome/welcome_screen.dart';
 
 abstract final class Routes {
+  /// Where the app starts: choose member or venue manager.
+  static const welcome = '/welcome';
   static const home = '/';
   static const explore = '/explore';
   static const inbox = '/inbox';
@@ -22,6 +30,12 @@ abstract final class Routes {
   static String bill(String id) => '/outing/$id/bill';
   static String menu(String id) => '/outing/$id/menu';
 
+  // Venue manager side (demo: switched to from Profile).
+  static const venue = '/venue';
+  static const venueMenu = '/venue/menu';
+  static const venueSettings = '/venue/settings';
+  static String venueBooking(String id) => '/venue/booking/$id';
+
   /// Developer-only: the theme and shared widgets preview.
   static const themePreview = '/dev/theme';
 }
@@ -30,6 +44,10 @@ GoRouter createRouter({String initialLocation = Routes.home}) {
   return GoRouter(
     initialLocation: initialLocation,
     routes: [
+      GoRoute(
+        path: Routes.welcome,
+        builder: (context, state) => const WelcomeScreen(),
+      ),
       // The four tabs, each keeping its own history.
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(navigationShell: shell),
@@ -67,6 +85,41 @@ GoRouter createRouter({String initialLocation = Routes.home}) {
             ],
           ),
         ],
+      ),
+      // The venue manager's three tabs.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => VenueShell(navigationShell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.venue,
+                builder: (context, state) => const BookingsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.venueMenu,
+                builder: (context, state) => const VenueMenuScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.venueSettings,
+                builder: (context, state) => const VenueSettingsScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/venue/booking/:id',
+        builder: (context, state) =>
+            BookingDetailScreen(outingId: state.pathParameters['id']!),
       ),
       // Full-screen pages, shown above the tabs.
       GoRoute(

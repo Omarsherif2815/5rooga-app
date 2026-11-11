@@ -26,6 +26,7 @@ class Todo {
 final todosProvider = Provider<List<Todo>>((ref) {
   final todos = <Todo>[];
   for (final o in ref.watch(outingsProvider)) {
+    if (o.declined) continue;
     final me = o.currentUserId;
     final organizer = o.member(o.organizerId).name;
 

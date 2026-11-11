@@ -79,6 +79,18 @@ class ProfileScreen extends ConsumerWidget {
           Card(
             clipBehavior: Clip.antiAlias,
             child: ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Sign out'),
+              subtitle: const Text(
+                'Back to the start, e.g. to try the venue side',
+              ),
+              onTap: () => context.go(Routes.welcome),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.cardGap),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
               leading: const Icon(Icons.palette_outlined),
               title: const Text('Theme preview'),
               subtitle: const Text('For developers: colours and widgets'),

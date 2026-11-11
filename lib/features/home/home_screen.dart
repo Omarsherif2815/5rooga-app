@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/dates.dart';
 import '../../data/models.dart';
 import '../../data/outings_provider.dart';
+import '../../data/todos_provider.dart';
 import '../../data/user_provider.dart';
 import '../../router.dart';
 import '../../theme/app_spacing.dart';
@@ -71,14 +72,15 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _Header extends StatelessWidget {
+class _Header extends ConsumerWidget {
   const _Header({required this.greeting, required this.name});
 
   final String greeting;
   final String name;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final waiting = ref.watch(todosProvider).length;
     return Row(
       children: [
         Expanded(
@@ -96,19 +98,19 @@ class _Header extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Notifications',
+          tooltip: waiting == 0
+              ? 'Notifications'
+              : 'Notifications, $waiting waiting for you',
           style: IconButton.styleFrom(
             backgroundColor: context.colors.surface,
             fixedSize: const Size(48, 48),
           ),
-          icon: const Icon(Icons.notifications_none),
-          onPressed: () {
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                const SnackBar(content: Text('No new notifications.')),
-              );
-          },
+          icon: Badge(
+            isLabelVisible: waiting > 0,
+            label: Text('$waiting'),
+            child: const Icon(Icons.notifications_none),
+          ),
+          onPressed: () => context.go(Routes.inbox),
         ),
       ],
     );

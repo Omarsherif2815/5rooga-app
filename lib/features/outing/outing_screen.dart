@@ -11,6 +11,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/confirm_sheet.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/ticket_card.dart';
+import 'edit_outing_sheet.dart';
 import 'outing_steps.dart';
 import 'stage_cards.dart';
 
@@ -31,7 +32,18 @@ class OutingScreen extends ConsumerWidget {
     final hasBill = outing.items.isNotEmpty;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Outing')),
+      appBar: AppBar(
+        title: const Text('Outing'),
+        actions: [
+          if (outing.isOrganizer)
+            IconButton(
+              tooltip: 'Edit outing',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => showEditOutingSheet(context, outing),
+            ),
+          const SizedBox(width: AppSpacing.xs),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.screen,
@@ -210,12 +222,26 @@ class _BottomBar extends ConsumerWidget {
     VoidCallback? onPressed;
     String? hint;
     var showBillButton = hasBill;
+    // The outlined button on the left, if any.
+    String? secondLabel;
+    IconData? secondIcon;
+    VoidCallback? onSecond;
 
-    if (!outing.hasJoined) {
+    if (outing.declined) {
+      hint = 'You turned this invite down.';
+    } else if (!outing.hasJoined) {
       label = 'Join outing';
       onPressed = () {
         actions.join(outing.id);
         _snack(context, 'You joined ${outing.name}.');
+      };
+      showBillButton = false;
+      secondLabel = 'Not now';
+      secondIcon = Icons.close;
+      onSecond = () {
+        _snack(context, 'You turned down ${outing.name}.');
+        context.pop();
+        actions.decline(outing.id);
       };
     } else {
       switch (outing.stage) {
@@ -266,6 +292,12 @@ class _BottomBar extends ConsumerWidget {
       }
     }
 
+    if (showBillButton) {
+      secondLabel = 'View bill';
+      secondIcon = Icons.receipt_long_outlined;
+      onSecond = () => context.push(Routes.bill(outing.id));
+    }
+
     final buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.button),
     );
@@ -296,10 +328,10 @@ class _BottomBar extends ConsumerWidget {
                     ),
                   ),
                 ),
-              if (label != null || showBillButton)
+              if (label != null || secondLabel != null)
                 Row(
                   children: [
-                    if (showBillButton)
+                    if (secondLabel != null)
                       Expanded(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
@@ -307,12 +339,12 @@ class _BottomBar extends ConsumerWidget {
                             padding: buttonPadding,
                             shape: buttonShape,
                           ),
-                          onPressed: () => context.push(Routes.bill(outing.id)),
-                          icon: const Icon(Icons.receipt_long_outlined),
-                          label: const Text('View bill'),
+                          onPressed: onSecond,
+                          icon: Icon(secondIcon),
+                          label: Text(secondLabel),
                         ),
                       ),
-                    if (showBillButton && label != null)
+                    if (secondLabel != null && label != null)
                       const SizedBox(width: AppSpacing.md),
                     if (label != null)
                       Expanded(

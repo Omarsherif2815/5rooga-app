@@ -35,7 +35,7 @@ final upcomingProvider = Provider<List<Outing>>((ref) {
 final invitesProvider = Provider<List<Outing>>(
   (ref) => [
     for (final o in ref.watch(outingsProvider))
-      if (!o.hasJoined) o,
+      if (!o.hasJoined && !o.declined) o,
   ],
 );
 
@@ -99,6 +99,79 @@ class OutingsController extends Notifier<List<Outing>> {
   /// Accepts an invite.
   void join(String id) => _update(id, (o) => o.copyWith(hasJoined: true));
 
+  /// Turns down an invite: it disappears from Home and the Inbox.
+  void decline(String id) {
+    _update(id, (o) => o.hasJoined ? o : o.copyWith(declined: true));
+  }
+
+  /// Organizer only: sets or clears the date.
+  void setDate(String id, DateTime? date) {
+    _update(id, (o) {
+      if (!o.isOrganizer) return o;
+      return o.copyWith(date: date, clearDate: date == null);
+    });
+  }
+
+  /// Organizer only: invites more friends. Until the backend exists, they
+  /// catch up straight away (vote, order and deposit as far as the outing
+  /// has got).
+  void invite(String id, List<Member> friends) {
+    _update(id, (o) {
+      if (!o.isOrganizer) return o;
+      final newcomers = [
+        for (final f in friends)
+          if (!o.members.any((m) => m.id == f.id)) f,
+      ];
+      if (newcomers.isEmpty) return o;
+
+      final reached = o.stages.indexOf(o.stage);
+      bool past(OutingStage s) =>
+          o.stages.contains(s) && reached >= o.stages.indexOf(s);
+      final menu = o.likelyVenue.menu;
+
+      return o.copyWith(
+        members: [...o.members, ...newcomers],
+        votes: {
+          ...o.votes,
+          if (o.isVoting)
+            for (final f in newcomers) f.id: o.leadingVenue.id,
+        },
+        orders: {
+          ...o.orders,
+          if (past(OutingStage.order) && menu.isNotEmpty)
+            for (final f in newcomers) f.id: {menu.first.id: 1},
+        },
+        ordersConfirmed: {
+          ...o.ordersConfirmed,
+          if (past(OutingStage.order))
+            for (final f in newcomers) f.id,
+        },
+        depositsPaid: {
+          ...o.depositsPaid,
+          if (past(OutingStage.deposits))
+            for (final f in newcomers) f.id,
+        },
+      );
+    });
+  }
+
+  /// Organizer only: who pays 0 and why (e.g. {'omar': 'Birthday'}).
+  /// Someone who already paid can't be added, and at least one person has
+  /// to pay.
+  void setExceptions(String id, Map<String, String> reasons) {
+    _update(id, (o) {
+      if (!o.isOrganizer) return o;
+      final allowed = {
+        for (final e in reasons.entries)
+          if (o.members.any((m) => m.id == e.key) &&
+              !o.statusOf(e.key).isSettled)
+            e.key: e.value,
+      };
+      if (allowed.length >= o.members.length) return o;
+      return o.copyWith(exceptionReasons: allowed, clearExceptionsNote: true);
+    });
+  }
+
   /// The current user's vote.
   void vote(String id, String venueId) {
     _update(id, (o) {
@@ -157,6 +230,29 @@ class OutingsController extends Notifier<List<Outing>> {
         return o;
       }
       return o.copyWith(stage: OutingStage.booked);
+    });
+  }
+
+  /// The current user paid their share (online), or chose to pay cash.
+  void setMyPayment(String id, PaymentStatus status) {
+    _update(id, (o) {
+      if (o.statusOf(o.currentUserId) != PaymentStatus.notPaid) return o;
+      return o.copyWith(
+        paymentStatuses: {...o.paymentStatuses, o.currentUserId: status},
+      );
+    });
+  }
+
+  /// Venue only: the cash from [memberId] has been received.
+  void confirmCash(String id, String memberId) {
+    _update(id, (o) {
+      if (o.statusOf(memberId) != PaymentStatus.cashPending) return o;
+      return o.copyWith(
+        paymentStatuses: {
+          ...o.paymentStatuses,
+          memberId: PaymentStatus.paidCash,
+        },
+      );
     });
   }
 

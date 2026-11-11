@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
 import '../../core/split/split.dart';
+import '../../data/models.dart';
+import '../../data/outings_provider.dart';
 import '../../data/user_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
@@ -22,6 +24,9 @@ class PaymentPanel extends ConsumerWidget {
     // Watch the split too, so the quote updates if the bill changes.
     ref.watch(billSplitProvider(outingId));
     final points = ref.watch(currentUserProvider).points;
+    final outing = ref.watch(outingProvider(outingId));
+    final myStatus = outing.statusOf(outing.currentUserId);
+    final hasPaid = myStatus != PaymentStatus.notPaid;
     final quote = state.payment ?? controller.quote;
     final isLight = context.theme.brightness == Brightness.light;
     final isCash = state.method == PaymentMethod.cash;
@@ -30,7 +35,7 @@ class PaymentPanel extends ConsumerWidget {
       share: quote.share,
       balance: points,
     );
-    final canUsePoints = !state.hasPaid && !isCash && redeemable > 0;
+    final canUsePoints = !hasPaid && !isCash && redeemable > 0;
 
     return Material(
       color: context.colors.surface,
@@ -75,7 +80,7 @@ class PaymentPanel extends ConsumerWidget {
                   ),
                 ],
                 selected: {state.method},
-                onSelectionChanged: state.hasPaid
+                onSelectionChanged: hasPaid
                     ? null
                     : (selection) => controller.selectMethod(selection.first),
               ),
@@ -104,10 +109,10 @@ class PaymentPanel extends ConsumerWidget {
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(AppSizes.payButtonHeight),
                 ),
-                onPressed: state.hasPaid || !quote.share.isPositive
+                onPressed: hasPaid || !quote.share.isPositive
                     ? null
                     : () => _pay(context, controller),
-                child: Text(_payLabel(quote, hasPaid: state.hasPaid)),
+                child: Text(_payLabel(quote, myStatus)),
               ),
             ],
           ),
@@ -129,12 +134,17 @@ class PaymentPanel extends ConsumerWidget {
     return 'Balance $balance points';
   }
 
-  static String _payLabel(PaymentQuote quote, {required bool hasPaid}) {
+  static String _payLabel(PaymentQuote quote, PaymentStatus status) {
     final amount = quote.amountToPay.format();
-    if (hasPaid) {
-      return quote.method == PaymentMethod.cash
-          ? 'Cash pending · venue to confirm'
-          : 'Paid $amount online';
+    switch (status) {
+      case PaymentStatus.cashPending:
+        return 'Cash pending · venue to confirm';
+      case PaymentStatus.paidCash:
+        return 'Paid in cash';
+      case PaymentStatus.paidOnline:
+        return 'Paid $amount online';
+      case PaymentStatus.notPaid:
+        break;
     }
     if (!quote.share.isPositive) return 'Nothing to pay';
     if (quote.method == PaymentMethod.cash) return 'Pay $amount in cash';

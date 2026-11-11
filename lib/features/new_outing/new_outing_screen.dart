@@ -6,6 +6,7 @@ import '../../core/dates.dart';
 import '../../data/fake_data.dart';
 import '../../data/models.dart';
 import '../../data/outings_provider.dart';
+import '../../data/venues_provider.dart';
 import '../../router.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
@@ -35,7 +36,7 @@ class _NewOutingScreenState extends ConsumerState<NewOutingScreen> {
     super.initState();
     final start = widget.placeId;
     if (start != null) {
-      _places.addAll(FakeData.venues.where((v) => v.id == start));
+      _places.addAll(ref.read(venuesProvider).where((v) => v.id == start));
     }
     _name.addListener(() => setState(() {}));
   }
@@ -164,11 +165,12 @@ class _NewOutingScreenState extends ConsumerState<NewOutingScreen> {
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
-                for (final venue in FakeData.venues)
+                for (final venue in ref.watch(venuesProvider))
                   CheckboxListTile(
-                    value: _places.contains(venue),
+                    value: _places.any((p) => p.id == venue.id),
                     onChanged: (on) => setState(() {
-                      on == true ? _places.add(venue) : _places.remove(venue);
+                      _places.removeWhere((p) => p.id == venue.id);
+                      if (on == true) _places.add(venue);
                     }),
                     secondary: Icon(venueIcon(venue.kind)),
                     title: Text(venue.name),

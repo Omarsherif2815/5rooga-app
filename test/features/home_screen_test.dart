@@ -115,7 +115,7 @@ void main() {
 
   testWidgets('icon buttons have labels and targets are 48 dp', (tester) async {
     await openHome(tester);
-    expect(find.byTooltip('Notifications'), findsOneWidget);
+    expect(find.byTooltip('Notifications, 3 waiting for you'), findsOneWidget);
     expect(find.byTooltip('Inbox, 3 waiting for you'), findsOneWidget);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
