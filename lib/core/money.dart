@@ -31,13 +31,16 @@ class Money implements Comparable<Money> {
       amounts.fold(Money.zero, (total, amount) => total + amount);
 
   /// "780 EGP", "2,333 EGP", "−400 EGP" (true minus sign), "12.50 EGP".
-  String format() {
+  String format() => '${formatNumber()} EGP';
+
+  /// The number without "EGP": "2,333", "−400", "12.50".
+  String formatNumber() {
     final sign = piastres < 0 ? '−' : '';
     final abs = piastres.abs();
     final pounds = _withThousands(abs ~/ 100);
     final rest = abs % 100;
     final decimals = rest == 0 ? '' : '.${rest.toString().padLeft(2, '0')}';
-    return '$sign$pounds$decimals EGP';
+    return '$sign$pounds$decimals';
   }
 
   static String _withThousands(int value) {

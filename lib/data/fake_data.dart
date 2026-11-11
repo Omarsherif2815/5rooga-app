@@ -6,46 +6,43 @@ import 'models.dart';
 abstract final class FakeData {
   static const youssef = Member(id: 'youssef', name: 'Youssef', colorIndex: 0);
   static const sara = Member(id: 'sara', name: 'Sara', colorIndex: 1);
-  // Colours follow the design screenshots: Ali has person colour 3.
-  // Omar is 4th, so his colour repeats person 1 (he shows a gift on the bill).
   static const ali = Member(id: 'ali', name: 'Ali', colorIndex: 2);
+  // Omar is the 4th member, so his colour repeats person colour 1.
   static const omar = Member(id: 'omar', name: 'Omar', colorIndex: 3);
 
-  /// Friday dinner at Café Nile. Matches the reference bill in CLAUDE.md:
-  /// left to pay 2,333 EGP; You 780, Sara 645, Omar 0, Ali 908.
-  static final fridayDinnerBill = OutingBill(
-    outingName: 'Friday dinner',
+  /// Friday dinner at Café Nile. Its bill matches the reference bill in
+  /// CLAUDE.md: left to pay 2,333 EGP; You 780, Sara 645, Omar 0, Ali 908.
+  static final fridayDinner = Outing(
+    name: 'Friday dinner',
     venueName: 'Café Nile',
-    date: DateTime(2026, 11, 12, 20, 30),
+    venueArea: 'Zamalek',
+    date: DateTime(2026, 11, 12, 20),
+    tableSize: 4,
     tableLabel: 'table 7',
+    organizerId: sara.id,
+    stage: OutingStage.deposits,
+    isLive: true,
     members: const [youssef, sara, omar, ali],
     currentUserId: youssef.id,
-    bill: const Bill(
-      personIds: ['youssef', 'sara', 'omar', 'ali'],
-      items: [
-        BillItem.shared(name: 'Mezze platter', price: Money.egp(240)),
-        BillItem(
-          name: 'Mixed grill',
-          price: Money.egp(285),
-          ownerId: 'youssef',
-        ),
-        BillItem(name: 'Lemon mint', price: Money.egp(95), ownerId: 'youssef'),
-        BillItem(
-          name: 'Chicken shawarma plate',
-          price: Money.egp(236),
-          ownerId: 'sara',
-        ),
-        BillItem(name: 'Molten cake', price: Money.egp(120), ownerId: 'sara'),
-        BillItem(name: 'Iced latte', price: Money.egp(75), ownerId: 'sara'),
-        BillItem(name: 'Seafood pasta', price: Money.egp(312), ownerId: 'omar'),
-        BillItem(name: 'Kunafa', price: Money.egp(140), ownerId: 'omar'),
-        BillItem(name: 'Ribeye steak', price: Money.egp(465), ownerId: 'ali'),
-        BillItem(name: 'Fries', price: Money.egp(62), ownerId: 'ali'),
-        BillItem(name: 'Mango juice', price: Money.egp(110), ownerId: 'ali'),
-      ],
-      depositsPaid: {'sara': Money.egp(200), 'ali': Money.egp(200)},
-      exceptionIds: {'omar'},
-    ),
+    depositAmount: const Money.egp(200),
+    depositsPaid: const {'sara', 'ali'},
+    items: const [
+      BillItem.shared(name: 'Mezze platter', price: Money.egp(240)),
+      BillItem(name: 'Mixed grill', price: Money.egp(285), ownerId: 'youssef'),
+      BillItem(name: 'Lemon mint', price: Money.egp(95), ownerId: 'youssef'),
+      BillItem(
+        name: 'Chicken shawarma plate',
+        price: Money.egp(236),
+        ownerId: 'sara',
+      ),
+      BillItem(name: 'Molten cake', price: Money.egp(120), ownerId: 'sara'),
+      BillItem(name: 'Iced latte', price: Money.egp(75), ownerId: 'sara'),
+      BillItem(name: 'Seafood pasta', price: Money.egp(312), ownerId: 'omar'),
+      BillItem(name: 'Kunafa', price: Money.egp(140), ownerId: 'omar'),
+      BillItem(name: 'Ribeye steak', price: Money.egp(465), ownerId: 'ali'),
+      BillItem(name: 'Fries', price: Money.egp(62), ownerId: 'ali'),
+      BillItem(name: 'Mango juice', price: Money.egp(110), ownerId: 'ali'),
+    ],
     paymentStatuses: const {
       'youssef': PaymentStatus.notPaid,
       'sara': PaymentStatus.cashPending,

@@ -1,7 +1,15 @@
 /// Small date helpers (English for now; swap for the intl package when
 /// Arabic is added).
 abstract final class Dates {
-  static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
   static const _months = [
     'Jan',
     'Feb',
@@ -17,7 +25,28 @@ abstract final class Dates {
     'Dec',
   ];
 
+  /// "Thursday".
+  static String weekday(DateTime date) => _weekdays[date.weekday - 1];
+
+  /// "Thu".
+  static String weekdayShort(DateTime date) => weekday(date).substring(0, 3);
+
+  /// "Nov".
+  static String monthShort(DateTime date) => _months[date.month - 1];
+
   /// "Thu 12 Nov".
   static String short(DateTime date) =>
-      '${_weekdays[date.weekday - 1]} ${date.day} ${_months[date.month - 1]}';
+      '${weekdayShort(date)} ${date.day} ${monthShort(date)}';
+
+  /// "8:00 PM", "12:05 AM".
+  static String time(DateTime date) {
+    final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+    final minute = date.minute.toString().padLeft(2, '0');
+    final period = date.hour < 12 ? 'AM' : 'PM';
+    return '$hour:$minute $period';
+  }
+
+  /// "Thursday, 8:00 PM".
+  static String weekdayAndTime(DateTime date) =>
+      '${weekday(date)}, ${time(date)}';
 }

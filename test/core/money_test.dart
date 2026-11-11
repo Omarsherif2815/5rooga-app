@@ -26,6 +26,11 @@ void main() {
     });
   });
 
+  test('formatNumber leaves out "EGP"', () {
+    expect(const Money.egp(2333).formatNumber(), '2,333');
+    expect(const Money.egp(-400).formatNumber(), '−400');
+  });
+
   test('arithmetic stays in piastres', () {
     expect(const Money.egp(10) + const Money(50), const Money(1050));
     expect(const Money.egp(10) - const Money.egp(30), const Money.egp(-20));

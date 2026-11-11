@@ -5,6 +5,7 @@ import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../core/split/split.dart';
 import '../../data/models.dart';
+import '../../data/outing_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/amount_text.dart';
@@ -20,7 +21,7 @@ class BillScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final outing = ref.watch(outingBillProvider);
+    final outing = ref.watch(outingProvider);
     final split = ref.watch(billSplitProvider);
     final myStatus = ref.watch(billPaymentProvider.select((s) => s.myStatus));
 
@@ -32,7 +33,7 @@ class BillScreen extends ConsumerWidget {
           children: [
             const Text('The bill'),
             Text(
-              '${outing.outingName} · ${outing.venueName}',
+              '${outing.name} · ${outing.venueName}',
               style: context.text.bodySmall,
             ),
           ],
@@ -67,7 +68,7 @@ class BillScreen extends ConsumerWidget {
     );
   }
 
-  void _showItems(BuildContext context, OutingBill outing) {
+  void _showItems(BuildContext context, Outing outing) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -84,7 +85,7 @@ class BillScreen extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                 child: Text('Itemised bill', style: context.text.titleMedium),
               ),
-              for (final item in outing.bill.items)
+              for (final item in outing.items)
                 ListTile(
                   title: Text(item.name),
                   subtitle: Text(
@@ -106,7 +107,7 @@ class BillScreen extends ConsumerWidget {
 class _SummaryTicket extends StatelessWidget {
   const _SummaryTicket({required this.outing, required this.split});
 
-  final OutingBill outing;
+  final Outing outing;
   final BillSplit split;
 
   @override
@@ -271,7 +272,7 @@ class _HowItSplitsCard extends StatelessWidget {
     required this.myStatus,
   });
 
-  final OutingBill outing;
+  final Outing outing;
   final BillSplit split;
 
   /// The current user's status, which can change on this screen.
@@ -334,7 +335,7 @@ class _PersonRow extends StatelessWidget {
     required this.status,
   });
 
-  final OutingBill outing;
+  final Outing outing;
   final PersonShare share;
   final PaymentStatus status;
 

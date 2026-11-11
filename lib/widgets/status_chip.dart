@@ -11,7 +11,10 @@ enum ChipStatus {
   birthday('Birthday'),
   booked('Booked'),
   deposits('Deposits'),
-  planned('Planned');
+  planned('Planned'),
+
+  /// An outing that is happening now. Shown with a small dot.
+  live('Live');
 
   const ChipStatus(this.label);
 
@@ -41,7 +44,16 @@ class StatusChip extends StatelessWidget {
         scheme.onPrimaryContainer,
       ),
       ChipStatus.planned => (scheme.surfaceContainer, scheme.onSurface),
+      ChipStatus.live => (app.successContainer, app.onSuccessContainer),
     };
+
+    final label = Text(
+      status.label,
+      style: context.text.bodySmall?.copyWith(
+        color: foreground,
+        fontWeight: FontWeight.w500,
+      ),
+    );
 
     return Container(
       height: 28,
@@ -53,13 +65,23 @@ class StatusChip extends StatelessWidget {
       // widthFactor 1 keeps the chip as wide as its label.
       child: Center(
         widthFactor: 1,
-        child: Text(
-          status.label,
-          style: context.text.bodySmall?.copyWith(
-            color: foreground,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+        child: status == ChipStatus.live
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: app.success,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  label,
+                ],
+              )
+            : label,
       ),
     );
   }

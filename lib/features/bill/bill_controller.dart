@@ -2,17 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
 import '../../core/split/split.dart';
-import '../../data/fake_data.dart';
 import '../../data/models.dart';
+import '../../data/outing_provider.dart';
 
-/// The bill shown on the Bill screen. Fake data for now.
-final outingBillProvider = Provider<OutingBill>(
-  (ref) => FakeData.fridayDinnerBill,
-);
-
-/// The split of [outingBillProvider].
+/// The split of the outing's bill. Updates when someone pays a deposit.
 final billSplitProvider = Provider<BillSplit>(
-  (ref) => splitBill(ref.watch(outingBillProvider).bill),
+  (ref) => splitBill(ref.watch(outingProvider).bill),
 );
 
 /// The current user's choices in the payment panel.
@@ -60,7 +55,8 @@ final billPaymentProvider =
 class BillPaymentController extends Notifier<BillPaymentState> {
   @override
   BillPaymentState build() {
-    final outing = ref.watch(outingBillProvider);
+    // read, not watch: paying a deposit must not reset the payment panel.
+    final outing = ref.read(outingProvider);
     return BillPaymentState(
       method: PaymentMethod.online,
       usePoints: true,
@@ -71,7 +67,7 @@ class BillPaymentController extends Notifier<BillPaymentState> {
 
   /// The current user's share after deposits.
   Money get myShare {
-    final outing = ref.read(outingBillProvider);
+    final outing = ref.read(outingProvider);
     return ref.read(billSplitProvider).shareOf(outing.currentUserId).toPay;
   }
 
