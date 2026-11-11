@@ -54,12 +54,12 @@ class _ThemePreviewScreenState extends ConsumerState<ThemePreviewScreen> {
         ),
         children: [
           FilledButton.tonal(
-            onPressed: () => context.push(Routes.outing),
+            onPressed: () => context.push(Routes.outing('friday-dinner')),
             child: const Text('Open the outing screen'),
           ),
           const SizedBox(height: AppSpacing.sm),
           FilledButton.tonal(
-            onPressed: () => context.push(Routes.bill),
+            onPressed: () => context.push(Routes.bill('friday-dinner')),
             child: const Text('Open the bill screen'),
           ),
           _Section(

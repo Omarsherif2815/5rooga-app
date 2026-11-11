@@ -6,18 +6,21 @@ import '../../core/split/split.dart';
 import '../../data/user_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/confirm_sheet.dart';
 import 'bill_controller.dart';
 
 /// The bottom panel: Online/Cash, the points switch, and the Pay button.
 class PaymentPanel extends ConsumerWidget {
-  const PaymentPanel({super.key});
+  const PaymentPanel({super.key, required this.outingId});
+
+  final String outingId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(billPaymentProvider);
-    final controller = ref.read(billPaymentProvider.notifier);
+    final state = ref.watch(billPaymentProvider(outingId));
+    final controller = ref.read(billPaymentProvider(outingId).notifier);
     // Watch the split too, so the quote updates if the bill changes.
-    ref.watch(billSplitProvider);
+    ref.watch(billSplitProvider(outingId));
     final points = ref.watch(currentUserProvider).points;
     final quote = state.payment ?? controller.quote;
     final isLight = context.theme.brightness == Brightness.light;
@@ -139,7 +142,32 @@ class PaymentPanel extends ConsumerWidget {
     return 'Pay $amount · earn ${quote.pointsEarned} points';
   }
 
-  void _pay(BuildContext context, BillPaymentController controller) {
+  Future<void> _pay(
+    BuildContext context,
+    BillPaymentController controller,
+  ) async {
+    final quote = controller.quote;
+    final isCash = quote.method == PaymentMethod.cash;
+    final ok = await showConfirmSheet(
+      context,
+      title: isCash ? 'Pay in cash?' : 'Pay your share?',
+      lines: [
+        ('Your share', quote.share.format()),
+        if (quote.pointsUsed > 0)
+          ('${quote.pointsUsed} points', (-quote.discount).format()),
+        (
+          isCash ? 'Pay at the venue' : 'You pay now',
+          quote.amountToPay.format(),
+        ),
+        if (quote.pointsEarned > 0)
+          ('Points you earn', '+${quote.pointsEarned}'),
+      ],
+      note: isCash
+          ? 'Your status shows "Cash pending" until the venue confirms.'
+          : null,
+      confirmLabel: isCash ? 'Yes, cash' : 'Pay ${quote.amountToPay.format()}',
+    );
+    if (!ok || !context.mounted) return;
     final paid = controller.pay();
     final Money amount = paid.amountToPay;
     final message = paid.method == PaymentMethod.cash

@@ -13,7 +13,11 @@ void main() {
 
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets('shows the reference bill (${mode.name})', (tester) async {
-      await pumpThemed(tester, const BillScreen(), mode: mode);
+      await pumpThemed(
+        tester,
+        const BillScreen(outingId: 'friday-dinner'),
+        mode: mode,
+      );
 
       expect(find.text('The bill'), findsOneWidget);
       expect(find.text('Friday dinner · Café Nile'), findsOneWidget);
@@ -36,13 +40,13 @@ void main() {
   }
 
   testWidgets('Ali is further down the list', (tester) async {
-    await pumpThemed(tester, const BillScreen());
+    await pumpThemed(tester, const BillScreen(outingId: 'friday-dinner'));
     await tester.scrollUntilVisible(find.text('908 EGP'), 100);
     expect(find.text('Paid online'), findsOneWidget);
   });
 
   testWidgets('turning points off pays the full share', (tester) async {
-    await pumpThemed(tester, const BillScreen());
+    await pumpThemed(tester, const BillScreen(outingId: 'friday-dinner'));
 
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
@@ -56,7 +60,7 @@ void main() {
   });
 
   testWidgets('Cash turns points off and disables the switch', (tester) async {
-    await pumpThemed(tester, const BillScreen());
+    await pumpThemed(tester, const BillScreen(outingId: 'friday-dinner'));
 
     await tester.tap(find.text('Cash'));
     await tester.pumpAndSettle();
@@ -74,9 +78,16 @@ void main() {
   });
 
   testWidgets('paying online marks You as paid', (tester) async {
-    await pumpThemed(tester, const BillScreen());
+    await pumpThemed(tester, const BillScreen(outingId: 'friday-dinner'));
 
     await tester.tap(payButton());
+    await tester.pumpAndSettle();
+
+    // A confirmation sheet shows the breakdown first.
+    expect(find.text('Pay your share?'), findsOneWidget);
+    expect(find.text('200 points'), findsOneWidget);
+    expect(find.text('+76'), findsOneWidget);
+    await tester.tap(find.text('Pay 760 EGP'));
     await tester.pumpAndSettle();
 
     expect(payLabel(tester), 'Paid 760 EGP online');
@@ -88,19 +99,33 @@ void main() {
   });
 
   testWidgets('paying in cash leaves it pending', (tester) async {
-    await pumpThemed(tester, const BillScreen());
+    await pumpThemed(tester, const BillScreen(outingId: 'friday-dinner'));
 
     await tester.tap(find.text('Cash'));
     await tester.pumpAndSettle();
     await tester.tap(payButton());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Yes, cash'));
     await tester.pumpAndSettle();
 
     expect(payLabel(tester), 'Cash pending · venue to confirm');
     expect(find.text('Cash · venue to confirm'), findsNWidgets(2));
   });
 
+  testWidgets('cancelling the confirmation pays nothing', (tester) async {
+    await pumpThemed(tester, const BillScreen(outingId: 'friday-dinner'));
+
+    await tester.tap(payButton());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Not paid'), findsOneWidget);
+    expect(payLabel(tester), 'Pay 760 EGP · earn 76 points');
+  });
+
   testWidgets('the receipt button lists the items', (tester) async {
-    await pumpThemed(tester, const BillScreen());
+    await pumpThemed(tester, const BillScreen(outingId: 'friday-dinner'));
 
     await tester.tap(find.byTooltip('Itemised bill'));
     await tester.pumpAndSettle();
@@ -110,7 +135,7 @@ void main() {
   });
 
   testWidgets('touch targets are at least 48 dp', (tester) async {
-    await pumpThemed(tester, const BillScreen());
+    await pumpThemed(tester, const BillScreen(outingId: 'friday-dinner'));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });

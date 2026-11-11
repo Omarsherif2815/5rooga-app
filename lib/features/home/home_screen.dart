@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/dates.dart';
-import '../../data/home_provider.dart';
 import '../../data/models.dart';
+import '../../data/outings_provider.dart';
 import '../../data/user_provider.dart';
 import '../../router.dart';
 import '../../theme/app_spacing.dart';
@@ -20,7 +20,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
-    final invites = ref.watch(homeDataProvider).invites;
+    final invites = ref.watch(invitesProvider);
     final upcoming = ref.watch(upcomingProvider);
     final now = ref.watch(clockProvider)();
 
@@ -46,39 +46,29 @@ class HomeScreen extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(AppRadius.card),
                 ),
               ),
-              onPressed: () => _comingSoon(context, 'Planning a new outing'),
+              onPressed: () => context.push(Routes.newOuting),
               icon: const Icon(Icons.add),
               label: const Text('New outing'),
             ),
             for (final invite in invites) ...[
               const SizedBox(height: AppSpacing.md + 2),
-              _InviteTicket(invite: invite),
+              _InviteTicket(outing: invite),
             ],
             const SizedBox(height: AppSpacing.xl),
-            Row(
-              children: [
-                Expanded(
-                  child: Text('Upcoming', style: context.text.titleLarge),
-                ),
-                TextButton(
-                  onPressed: () => _comingSoon(context, 'The full list'),
-                  child: const Text('See all'),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _UpcomingCard(outings: upcoming),
+            Text('Upcoming', style: context.text.titleLarge),
+            const SizedBox(height: AppSpacing.md),
+            if (upcoming.isEmpty)
+              Text(
+                'No outings yet. Tap "New outing" to plan one.',
+                style: context.text.bodySmall,
+              )
+            else
+              _UpcomingCard(outings: upcoming),
           ],
         ),
       ),
     );
   }
-}
-
-void _comingSoon(BuildContext context, String what) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text('$what is coming soon.')));
 }
 
 class _Header extends StatelessWidget {
@@ -112,53 +102,63 @@ class _Header extends StatelessWidget {
             fixedSize: const Size(48, 48),
           ),
           icon: const Icon(Icons.notifications_none),
-          onPressed: () => _comingSoon(context, 'Notifications'),
+          onPressed: () {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                const SnackBar(content: Text('No new notifications.')),
+              );
+          },
         ),
       ],
     );
   }
 }
 
-/// An invite, cut like a ticket before the Join button.
+/// An invite, cut like a ticket before the Join button. Tapping the left
+/// part opens the outing so you can see it before joining.
 class _InviteTicket extends ConsumerWidget {
-  const _InviteTicket({required this.invite});
+  const _InviteTicket({required this.outing});
 
-  final Invite invite;
+  final Outing outing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final outing = invite.outing;
     final date = outing.date;
+    final from = outing.member(outing.organizerId).name;
     return TicketCard.sideways(
-      first: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.sm,
-          AppSpacing.lg,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'Invite · ${invite.fromName}'.toUpperCase(),
-              style: context.text.labelSmall?.copyWith(
-                color: context.colors.primary,
+      first: InkWell(
+        onTap: () => context.push(Routes.outing(outing.id)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Invite · $from'.toUpperCase(),
+                style: context.text.labelSmall?.copyWith(
+                  color: context.colors.primary,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(outing.name, style: context.text.titleLarge),
-            Text(
-              date == null
-                  ? outing.venue
-                  : '${outing.venue} · '
-                        '${Dates.weekdayShort(date)} ${Dates.time(date)}',
-              style: context.text.bodySmall?.copyWith(
-                color: context.colors.onSurfaceVariant,
+              const SizedBox(height: 2),
+              Text(outing.name, style: context.text.titleLarge),
+              Text(
+                date == null
+                    ? outing.venueName
+                    : '${outing.venueName} · '
+                          '${Dates.weekdayShort(date)} ${Dates.time(date)}',
+                style: context.text.bodySmall?.copyWith(
+                  color: context.colors.onSurfaceVariant,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       second: Padding(
@@ -170,7 +170,7 @@ class _InviteTicket extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
             ),
             onPressed: () {
-              ref.read(homeDataProvider.notifier).join(invite);
+              ref.read(outingsProvider.notifier).join(outing.id);
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
@@ -188,7 +188,7 @@ class _InviteTicket extends ConsumerWidget {
 class _UpcomingCard extends StatelessWidget {
   const _UpcomingCard({required this.outings});
 
-  final List<OutingSummary> outings;
+  final List<Outing> outings;
 
   @override
   Widget build(BuildContext context) {
@@ -209,27 +209,25 @@ class _UpcomingCard extends StatelessWidget {
 class _UpcomingRow extends StatelessWidget {
   const _UpcomingRow({required this.outing});
 
-  final OutingSummary outing;
+  final Outing outing;
 
   @override
   Widget build(BuildContext context) {
     final date = outing.date;
     final chip = switch (outing.stage) {
-      OutingStage.planned => ChipStatus.planned,
+      OutingStage.vote => ChipStatus.voting,
+      OutingStage.order => ChipStatus.ordering,
       OutingStage.deposits => ChipStatus.deposits,
       OutingStage.booked => ChipStatus.booked,
-      OutingStage.bill => null,
+      OutingStage.bill => ChipStatus.billOpen,
     };
+    final place = outing.venue == null
+        ? 'Voting on ${outing.candidates.length} places'
+        : outing.venueName;
 
     return MergeSemantics(
       child: InkWell(
-        onTap: () {
-          if (outing.id == mainOutingId) {
-            context.push(Routes.outing);
-          } else {
-            _comingSoon(context, 'Details for ${outing.name}');
-          }
-        },
+        onTap: () => context.push(Routes.outing(outing.id)),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.lg,
@@ -248,9 +246,7 @@ class _UpcomingRow extends StatelessWidget {
                       style: context.text.bodyLarge?.copyWith(fontSize: 16),
                     ),
                     Text(
-                      date == null
-                          ? outing.venue
-                          : '${outing.venue} · ${Dates.time(date)}',
+                      date == null ? place : '$place · ${Dates.time(date)}',
                       style: context.text.bodySmall?.copyWith(
                         color: context.colors.onSurfaceVariant,
                       ),
@@ -258,10 +254,8 @@ class _UpcomingRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (chip != null) ...[
-                const SizedBox(width: AppSpacing.sm),
-                StatusChip(chip),
-              ],
+              const SizedBox(width: AppSpacing.sm),
+              StatusChip(chip),
             ],
           ),
         ),

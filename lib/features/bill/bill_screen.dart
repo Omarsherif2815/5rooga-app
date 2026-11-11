@@ -5,7 +5,7 @@ import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../core/split/split.dart';
 import '../../data/models.dart';
-import '../../data/outing_provider.dart';
+import '../../data/outings_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/amount_text.dart';
@@ -17,13 +17,17 @@ import 'payment_panel.dart';
 
 /// "The bill": what is left to pay, how it splits, and paying your share.
 class BillScreen extends ConsumerWidget {
-  const BillScreen({super.key});
+  const BillScreen({super.key, required this.outingId});
+
+  final String outingId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final outing = ref.watch(outingProvider);
-    final split = ref.watch(billSplitProvider);
-    final myStatus = ref.watch(billPaymentProvider.select((s) => s.myStatus));
+    final outing = ref.watch(outingProvider(outingId));
+    final split = ref.watch(billSplitProvider(outingId));
+    final myStatus = ref.watch(
+      billPaymentProvider(outingId).select((s) => s.myStatus),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -64,7 +68,7 @@ class BillScreen extends ConsumerWidget {
           _HowItSplitsCard(outing: outing, split: split, myStatus: myStatus),
         ],
       ),
-      bottomNavigationBar: const PaymentPanel(),
+      bottomNavigationBar: PaymentPanel(outingId: outingId),
     );
   }
 
@@ -137,8 +141,11 @@ class _SummaryTicket extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              '${outing.members.length} people · '
-              '${Dates.short(outing.date)} · ${outing.tableLabel}',
+              [
+                '${outing.members.length} people',
+                if (outing.date != null) Dates.short(outing.date!),
+                ?outing.tableLabel,
+              ].join(' · '),
               style: context.text.bodySmall,
             ),
           ],
@@ -298,7 +305,7 @@ class _HowItSplitsCard extends StatelessWidget {
                 Expanded(
                   child: Text('How it splits', style: context.text.titleMedium),
                 ),
-                Text('exact to the pound', style: context.text.bodySmall),
+                Text('rounded to whole pounds', style: context.text.bodySmall),
               ],
             ),
             const SizedBox(height: AppSpacing.md + 2),

@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'features/bill/bill_screen.dart';
 import 'features/dev/theme_preview_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/menu/menu_screen.dart';
+import 'features/new_outing/new_outing_screen.dart';
 import 'features/outing/outing_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/shell/coming_soon_screen.dart';
@@ -13,8 +15,11 @@ abstract final class Routes {
   static const explore = '/explore';
   static const inbox = '/inbox';
   static const profile = '/profile';
-  static const outing = '/outing';
-  static const bill = '/bill';
+  static const newOuting = '/new-outing';
+
+  static String outing(String id) => '/outing/$id';
+  static String bill(String id) => '/outing/$id/bill';
+  static String menu(String id) => '/outing/$id/menu';
 
   /// Developer-only: the theme and shared widgets preview.
   static const themePreview = '/dev/theme';
@@ -74,12 +79,25 @@ GoRouter createRouter({String initialLocation = Routes.home}) {
       ),
       // Full-screen pages, shown above the tabs.
       GoRoute(
-        path: Routes.outing,
-        builder: (context, state) => const OutingScreen(),
+        path: Routes.newOuting,
+        builder: (context, state) => const NewOutingScreen(),
       ),
       GoRoute(
-        path: Routes.bill,
-        builder: (context, state) => const BillScreen(),
+        path: '/outing/:id',
+        builder: (context, state) =>
+            OutingScreen(outingId: state.pathParameters['id']!),
+        routes: [
+          GoRoute(
+            path: 'bill',
+            builder: (context, state) =>
+                BillScreen(outingId: state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: 'menu',
+            builder: (context, state) =>
+                MenuScreen(outingId: state.pathParameters['id']!),
+          ),
+        ],
       ),
       GoRoute(
         path: Routes.themePreview,

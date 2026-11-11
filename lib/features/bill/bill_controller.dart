@@ -3,12 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/money.dart';
 import '../../core/split/split.dart';
 import '../../data/models.dart';
-import '../../data/outing_provider.dart';
+import '../../data/outings_provider.dart';
 import '../../data/user_provider.dart';
 
-/// The split of the outing's bill. Updates when someone pays a deposit.
-final billSplitProvider = Provider<BillSplit>(
-  (ref) => splitBill(ref.watch(outingProvider).bill),
+/// The split of one outing's bill. Updates when someone pays a deposit.
+final billSplitProvider = Provider.family<BillSplit, String>(
+  (ref, outingId) => splitBill(ref.watch(outingProvider(outingId)).bill),
 );
 
 /// The current user's choices in the payment panel.
@@ -44,16 +44,21 @@ class BillPaymentState {
   }
 }
 
+/// The payment panel's state, one per outing.
 final billPaymentProvider =
-    NotifierProvider<BillPaymentController, BillPaymentState>(
+    NotifierProvider.family<BillPaymentController, BillPaymentState, String>(
       BillPaymentController.new,
     );
 
 class BillPaymentController extends Notifier<BillPaymentState> {
+  BillPaymentController(this.outingId);
+
+  final String outingId;
+
   @override
   BillPaymentState build() {
     // read, not watch: paying a deposit must not reset the payment panel.
-    final outing = ref.read(outingProvider);
+    final outing = ref.read(outingProvider(outingId));
     return BillPaymentState(
       method: PaymentMethod.online,
       usePoints: true,
@@ -63,8 +68,11 @@ class BillPaymentController extends Notifier<BillPaymentState> {
 
   /// The current user's share after deposits.
   Money get myShare {
-    final outing = ref.read(outingProvider);
-    return ref.read(billSplitProvider).shareOf(outing.currentUserId).toPay;
+    final outing = ref.read(outingProvider(outingId));
+    return ref
+        .read(billSplitProvider(outingId))
+        .shareOf(outing.currentUserId)
+        .toPay;
   }
 
   /// The user's points right now.

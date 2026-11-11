@@ -4,18 +4,22 @@ import '../../data/models.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 
-/// Planned → Deposits → Booked → Bill, with the current stage highlighted.
+/// The outing's steps (e.g. Vote → Order → Deposits → Booked → Bill), with
+/// the current one highlighted. Only the steps that apply are shown.
 ///
 /// Each step says its state in words for screen readers ("done",
 /// "current step", "not started"), so colour is never the only signal.
 class OutingSteps extends StatelessWidget {
   const OutingSteps({
     super.key,
+    required this.stages,
     required this.current,
     this.tappable = const {},
     this.onStepTap,
   });
 
+  /// The steps that apply to this outing, in order.
+  final List<OutingStage> stages;
   final OutingStage current;
 
   /// Steps that open something when tapped.
@@ -26,7 +30,7 @@ class OutingSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const stages = OutingStage.values;
+    final currentIndex = stages.indexOf(current);
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -40,7 +44,8 @@ class OutingSteps extends StatelessWidget {
                 child: _Step(
                   stage: stages[i],
                   index: i,
-                  currentIndex: current.index,
+                  currentIndex: currentIndex,
+                  count: stages.length,
                   isFirst: i == 0,
                   isLast: i == stages.length - 1,
                   onTap: onStepTap != null && tappable.contains(stages[i])
@@ -60,6 +65,7 @@ class _Step extends StatelessWidget {
     required this.stage,
     required this.index,
     required this.currentIndex,
+    required this.count,
     required this.isFirst,
     required this.isLast,
     required this.onTap,
@@ -68,6 +74,7 @@ class _Step extends StatelessWidget {
   final OutingStage stage;
   final int index;
   final int currentIndex;
+  final int count;
   final bool isFirst;
   final bool isLast;
   final VoidCallback? onTap;
@@ -170,7 +177,7 @@ class _Step extends StatelessWidget {
 
     return Semantics(
       label:
-          'Step ${index + 1} of ${OutingStage.values.length}, '
+          'Step ${index + 1} of $count, '
           '${stage.label}, $state',
       button: onTap != null,
       container: true,

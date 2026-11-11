@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rooga/data/home_provider.dart';
+import 'package:rooga/data/outings_provider.dart';
 import 'package:rooga/router.dart';
 
 import '../helpers.dart';
@@ -35,7 +35,7 @@ void main() {
       expect(find.text('Upcoming'), findsOneWidget);
       expect(find.text('Café Nile · 8:00 PM'), findsOneWidget);
       expect(find.text('Zamalek Smash Padel · 9:00 PM'), findsOneWidget);
-      expect(find.text('The Locked Room, Heliopolis'), findsOneWidget);
+      expect(find.text('Voting on 2 places'), findsOneWidget);
       expect(find.text('TBD'), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('Inbox'), findsOneWidget);
@@ -56,7 +56,7 @@ void main() {
 
     expect(find.text('Deposits'), findsOneWidget);
     expect(find.text('Booked'), findsOneWidget);
-    expect(find.text('Planned'), findsOneWidget);
+    expect(find.text('Voting'), findsOneWidget);
   });
 
   testWidgets('joining an invite moves it into Upcoming', (tester) async {
@@ -87,6 +87,8 @@ void main() {
     await tester.tap(find.text('Bill'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pay 760 EGP · earn 76 points'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pay 760 EGP'));
     await tester.pumpAndSettle();
 
     // Back to Home: 240 − 200 + 76 = 116 points, worth 10 EGP off.

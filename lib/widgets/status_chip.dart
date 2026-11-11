@@ -13,6 +13,10 @@ enum ChipStatus {
   deposits('Deposits'),
   planned('Planned'),
 
+  voting('Voting'),
+  ordering('Ordering'),
+  billOpen('Bill open'),
+
   /// An outing that is happening now. Shown with a small dot.
   live('Live');
 
@@ -42,6 +46,12 @@ class StatusChip extends StatelessWidget {
       ChipStatus.deposits => (app.warningContainer, app.onWarningContainer),
       // Planned has no fill, only an outline (see the Home design).
       ChipStatus.planned => (Colors.transparent, scheme.onSurface),
+      ChipStatus.voting => (scheme.primaryContainer, scheme.onPrimaryContainer),
+      ChipStatus.ordering => (
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
+      ),
+      ChipStatus.billOpen => (app.brassContainer, app.onBrassContainer),
       ChipStatus.live => (app.successContainer, app.onSuccessContainer),
     };
 
