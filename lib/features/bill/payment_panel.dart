@@ -1,0 +1,174 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/money.dart';
+import '../../core/split/split.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_theme.dart';
+import 'bill_controller.dart';
+
+/// The bottom panel: Online/Cash, the points switch, and the Pay button.
+class PaymentPanel extends ConsumerWidget {
+  const PaymentPanel({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(billPaymentProvider);
+    final controller = ref.read(billPaymentProvider.notifier);
+    // Watch the split too, so the quote updates if the bill changes.
+    ref.watch(billSplitProvider);
+    final quote = state.payment ?? controller.quote;
+    final isLight = context.theme.brightness == Brightness.light;
+    final isCash = state.method == PaymentMethod.cash;
+
+    final redeemable = PointsRules.redeemable(
+      share: quote.share,
+      balance: state.pointsBalance,
+    );
+    final canUsePoints = !state.hasPaid && !isCash && redeemable > 0;
+
+    return Material(
+      color: context.colors.surface,
+      elevation: isLight ? 8 : 0,
+      shadowColor: context.colors.onSurface.withValues(alpha: 0.3),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
+        side: isLight
+            ? BorderSide.none
+            : BorderSide(color: context.colors.outlineVariant),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<PaymentMethod>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+                ),
+                segments: const [
+                  ButtonSegment(
+                    value: PaymentMethod.online,
+                    label: Text('Online'),
+                    icon: Icon(Icons.credit_card_outlined),
+                  ),
+                  ButtonSegment(
+                    value: PaymentMethod.cash,
+                    label: Text('Cash'),
+                    icon: Icon(Icons.payments_outlined),
+                  ),
+                ],
+                selected: {state.method},
+                onSelectionChanged: state.hasPaid
+                    ? null
+                    : (selection) => controller.selectMethod(selection.first),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const _PointsCoin(),
+                title: Text(
+                  redeemable > 0
+                      ? 'Use $redeemable points '
+                            '(${(-PointsRules.discountFor(redeemable)).format()})'
+                      : 'Use points',
+                ),
+                subtitle: Text(
+                  _pointsSubtitle(
+                    isCash: isCash,
+                    balance: state.pointsBalance,
+                    redeemable: redeemable,
+                  ),
+                ),
+                value: canUsePoints && state.usePoints,
+                onChanged: canUsePoints ? controller.setUsePoints : null,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(AppSizes.payButtonHeight),
+                ),
+                onPressed: state.hasPaid || !quote.share.isPositive
+                    ? null
+                    : () => _pay(context, controller),
+                child: Text(_payLabel(quote, hasPaid: state.hasPaid)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _pointsSubtitle({
+    required bool isCash,
+    required int balance,
+    required int redeemable,
+  }) {
+    if (isCash) return 'Points work with online payments only';
+    if (redeemable == 0 && balance < PointsRules.pointsPerBlock) {
+      return 'Balance $balance points · use them from '
+          '${PointsRules.pointsPerBlock}';
+    }
+    return 'Balance $balance points';
+  }
+
+  static String _payLabel(PaymentQuote quote, {required bool hasPaid}) {
+    final amount = quote.amountToPay.format();
+    if (hasPaid) {
+      return quote.method == PaymentMethod.cash
+          ? 'Cash pending · venue to confirm'
+          : 'Paid $amount online';
+    }
+    if (!quote.share.isPositive) return 'Nothing to pay';
+    if (quote.method == PaymentMethod.cash) return 'Pay $amount in cash';
+    if (quote.pointsEarned == 0) return 'Pay $amount';
+    return 'Pay $amount · earn ${quote.pointsEarned} points';
+  }
+
+  void _pay(BuildContext context, BillPaymentController controller) {
+    final paid = controller.pay();
+    final Money amount = paid.amountToPay;
+    final message = paid.method == PaymentMethod.cash
+        ? 'Pay ${amount.format()} in cash. The venue will confirm it.'
+        : 'Paid ${amount.format()}. You earned ${paid.pointsEarned} points.';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// The brass coin next to the points switch.
+class _PointsCoin extends StatelessWidget {
+  const _PointsCoin();
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: context.appColors.brassContainer,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          Icons.toll_outlined,
+          size: 20,
+          color: context.appColors.onBrassContainer,
+        ),
+      ),
+    );
+  }
+}

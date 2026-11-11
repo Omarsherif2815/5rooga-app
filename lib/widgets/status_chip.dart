@@ -1,0 +1,66 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_spacing.dart';
+import '../theme/app_theme.dart';
+
+/// The statuses a [StatusChip] can show.
+enum ChipStatus {
+  paid('Paid'),
+  notPaid('Not paid'),
+  cashPending('Cash pending'),
+  birthday('Birthday'),
+  booked('Booked'),
+  deposits('Deposits'),
+  planned('Planned');
+
+  const ChipStatus(this.label);
+
+  /// English label. Kept here so it is easy to translate later.
+  final String label;
+}
+
+/// A small 28 dp label with a coloured background. The text always says
+/// the status, so colour is never the only signal.
+class StatusChip extends StatelessWidget {
+  const StatusChip(this.status, {super.key});
+
+  final ChipStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colors;
+    final app = context.appColors;
+    final (Color background, Color foreground) = switch (status) {
+      ChipStatus.paid => (app.successContainer, app.onSuccessContainer),
+      ChipStatus.notPaid => (app.warningContainer, app.onWarningContainer),
+      ChipStatus.cashPending => (app.warningContainer, app.onWarningContainer),
+      ChipStatus.birthday => (app.brassContainer, app.onBrassContainer),
+      ChipStatus.booked => (scheme.primaryContainer, scheme.onPrimaryContainer),
+      ChipStatus.deposits => (
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
+      ),
+      ChipStatus.planned => (scheme.surfaceContainer, scheme.onSurface),
+    };
+
+    return Container(
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadius.small),
+      ),
+      // widthFactor 1 keeps the chip as wide as its label.
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          status.label,
+          style: context.text.bodySmall?.copyWith(
+            color: foreground,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+}
