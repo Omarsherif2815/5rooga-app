@@ -50,3 +50,11 @@ abstract final class Dates {
   static String weekdayAndTime(DateTime date) =>
       '${weekday(date)}, ${time(date)}';
 }
+
+/// "Good morning" (before 12), "Good afternoon" (before 17),
+/// otherwise "Good evening".
+String greetingFor(DateTime time) {
+  if (time.hour < 12) return 'Good morning';
+  if (time.hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}

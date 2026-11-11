@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rooga/router.dart';
 import 'package:rooga/theme/app_theme.dart';
@@ -16,6 +17,7 @@ Future<void> pumpRoute(
   WidgetTester tester,
   String location, {
   ThemeMode mode = ThemeMode.light,
+  List<Override> overrides = const [],
 }) async {
   usePhoneScreen(tester);
   final router = createRouter(initialLocation: location);
@@ -23,6 +25,7 @@ Future<void> pumpRoute(
 
   await tester.pumpWidget(
     ProviderScope(
+      overrides: overrides,
       child: MaterialApp.router(
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,

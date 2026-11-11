@@ -52,7 +52,6 @@ class Outing {
     required this.items,
     required this.paymentStatuses,
     required this.exceptionReasons,
-    required this.pointsBalance,
     this.exceptionsNote,
   });
 
@@ -89,9 +88,6 @@ class Outing {
 
   /// Short summary of the exceptions found (e.g. by AI), if any.
   final String? exceptionsNote;
-
-  /// The current user's points.
-  final int pointsBalance;
 
   /// The bill to split, built from the items, deposits and exceptions.
   Bill get bill => Bill(
@@ -134,7 +130,6 @@ class Outing {
       paymentStatuses: paymentStatuses,
       exceptionReasons: exceptionReasons,
       exceptionsNote: exceptionsNote,
-      pointsBalance: pointsBalance,
     );
   }
 }

@@ -22,4 +22,12 @@ void main() {
     expect(Dates.time(DateTime(2026, 1, 1, 12, 30)), '12:30 PM');
     expect(Dates.time(DateTime(2026, 1, 1, 9, 0)), '9:00 AM');
   });
+
+  test('greeting follows the time of day', () {
+    expect(greetingFor(DateTime(2026, 1, 1, 6)), 'Good morning');
+    expect(greetingFor(DateTime(2026, 1, 1, 11, 59)), 'Good morning');
+    expect(greetingFor(DateTime(2026, 1, 1, 12)), 'Good afternoon');
+    expect(greetingFor(DateTime(2026, 1, 1, 17)), 'Good evening');
+    expect(greetingFor(DateTime(2026, 1, 1, 23)), 'Good evening');
+  });
 }

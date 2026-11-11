@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
 import '../../core/split/split.dart';
+import '../../data/user_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import 'bill_controller.dart';
@@ -17,13 +18,14 @@ class PaymentPanel extends ConsumerWidget {
     final controller = ref.read(billPaymentProvider.notifier);
     // Watch the split too, so the quote updates if the bill changes.
     ref.watch(billSplitProvider);
+    final points = ref.watch(currentUserProvider).points;
     final quote = state.payment ?? controller.quote;
     final isLight = context.theme.brightness == Brightness.light;
     final isCash = state.method == PaymentMethod.cash;
 
     final redeemable = PointsRules.redeemable(
       share: quote.share,
-      balance: state.pointsBalance,
+      balance: points,
     );
     final canUsePoints = !state.hasPaid && !isCash && redeemable > 0;
 
@@ -87,7 +89,7 @@ class PaymentPanel extends ConsumerWidget {
                 subtitle: Text(
                   _pointsSubtitle(
                     isCash: isCash,
-                    balance: state.pointsBalance,
+                    balance: points,
                     redeemable: redeemable,
                   ),
                 ),

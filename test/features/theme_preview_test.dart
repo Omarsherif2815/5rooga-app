@@ -3,17 +3,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rooga/app.dart';
 
+import '../helpers.dart';
+
 void main() {
-  testWidgets('the app opens on the theme preview and toggles dark mode', (
-    tester,
-  ) async {
+  Future<void> openPreview(WidgetTester tester) async {
+    usePhoneScreen(tester);
     await tester.pumpWidget(const ProviderScope(child: RoogaApp()));
     await tester.pumpAndSettle();
 
+    // The app starts on Home; the preview is linked from Profile.
+    expect(find.text('Upcoming'), findsOneWidget);
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open the theme preview'));
+    await tester.pumpAndSettle();
     expect(find.text('Theme preview'), findsOneWidget);
-    final startDark =
-        Theme.of(tester.element(find.text('Theme preview'))).brightness ==
-        Brightness.dark;
+  }
+
+  Brightness brightness(WidgetTester tester) =>
+      Theme.of(tester.element(find.text('Theme preview'))).brightness;
+
+  testWidgets('the preview toggles dark mode for the whole app', (
+    tester,
+  ) async {
+    await openPreview(tester);
+    final startDark = brightness(tester) == Brightness.dark;
 
     await tester.tap(
       find.byTooltip(
@@ -22,20 +36,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final nowDark =
-        Theme.of(tester.element(find.text('Theme preview'))).brightness ==
-        Brightness.dark;
-    expect(nowDark, !startDark);
+    expect(brightness(tester) == Brightness.dark, !startDark);
   });
 
-  testWidgets('the preview opens the bill screen', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: RoogaApp()));
-    await tester.pumpAndSettle();
+  testWidgets('the preview opens the outing and bill screens', (tester) async {
+    await openPreview(tester);
 
     await tester.tap(find.text('Open the bill screen'));
     await tester.pumpAndSettle();
-
     expect(find.text('The bill'), findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open the outing screen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Friday dinner'), findsOneWidget);
   });
 }

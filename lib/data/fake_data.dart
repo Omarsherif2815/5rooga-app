@@ -50,6 +50,5 @@ abstract final class FakeData {
     },
     exceptionReasons: const {'omar': 'Birthday'},
     exceptionsNote: "Omar's birthday, he pays 0",
-    pointsBalance: 240,
   );
 }

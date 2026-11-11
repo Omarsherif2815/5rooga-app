@@ -1,0 +1,313 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/dates.dart';
+import '../../data/home_provider.dart';
+import '../../data/models.dart';
+import '../../data/user_provider.dart';
+import '../../router.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/status_chip.dart';
+import '../../widgets/ticket_card.dart';
+import 'points_card.dart';
+
+/// Home: greeting, points, invites and upcoming outings.
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(currentUserProvider);
+    final invites = ref.watch(homeDataProvider).invites;
+    final upcoming = ref.watch(upcomingProvider);
+    final now = ref.watch(clockProvider)();
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screen,
+            AppSpacing.md,
+            AppSpacing.screen,
+            AppSpacing.xl,
+          ),
+          children: [
+            _Header(greeting: greetingFor(now), name: user.firstName),
+            const SizedBox(height: AppSpacing.lg),
+            PointsCard(points: user.points),
+            const SizedBox(height: AppSpacing.md + 2),
+            FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                ),
+              ),
+              onPressed: () => _comingSoon(context, 'Planning a new outing'),
+              icon: const Icon(Icons.add),
+              label: const Text('New outing'),
+            ),
+            for (final invite in invites) ...[
+              const SizedBox(height: AppSpacing.md + 2),
+              _InviteTicket(invite: invite),
+            ],
+            const SizedBox(height: AppSpacing.xl),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Upcoming', style: context.text.titleLarge),
+                ),
+                TextButton(
+                  onPressed: () => _comingSoon(context, 'The full list'),
+                  child: const Text('See all'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _UpcomingCard(outings: upcoming),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+void _comingSoon(BuildContext context, String what) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text('$what is coming soon.')));
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.greeting, required this.name});
+
+  final String greeting;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                greeting,
+                style: context.text.bodySmall?.copyWith(
+                  color: context.colors.onSurfaceVariant,
+                ),
+              ),
+              Text(name, style: context.text.headlineMedium),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Notifications',
+          style: IconButton.styleFrom(
+            backgroundColor: context.colors.surface,
+            fixedSize: const Size(48, 48),
+          ),
+          icon: const Icon(Icons.notifications_none),
+          onPressed: () => _comingSoon(context, 'Notifications'),
+        ),
+      ],
+    );
+  }
+}
+
+/// An invite, cut like a ticket before the Join button.
+class _InviteTicket extends ConsumerWidget {
+  const _InviteTicket({required this.invite});
+
+  final Invite invite;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final outing = invite.outing;
+    final date = outing.date;
+    return TicketCard.sideways(
+      first: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'Invite · ${invite.fromName}'.toUpperCase(),
+              style: context.text.labelSmall?.copyWith(
+                color: context.colors.primary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(outing.name, style: context.text.titleLarge),
+            Text(
+              date == null
+                  ? outing.venue
+                  : '${outing.venue} · '
+                        '${Dates.weekdayShort(date)} ${Dates.time(date)}',
+              style: context.text.bodySmall?.copyWith(
+                color: context.colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+      second: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Center(
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(64, AppSizes.minTouchTarget),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            ),
+            onPressed: () {
+              ref.read(homeDataProvider.notifier).join(invite);
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(content: Text('You joined ${outing.name}.')),
+                );
+            },
+            child: Text('Join', semanticsLabel: 'Join ${outing.name}'),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UpcomingCard extends StatelessWidget {
+  const _UpcomingCard({required this.outings});
+
+  final List<OutingSummary> outings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < outings.length; i++) ...[
+            if (i > 0) const Divider(),
+            _UpcomingRow(outing: outings[i]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _UpcomingRow extends StatelessWidget {
+  const _UpcomingRow({required this.outing});
+
+  final OutingSummary outing;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = outing.date;
+    final chip = switch (outing.stage) {
+      OutingStage.planned => ChipStatus.planned,
+      OutingStage.deposits => ChipStatus.deposits,
+      OutingStage.booked => ChipStatus.booked,
+      OutingStage.bill => null,
+    };
+
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () {
+          if (outing.id == mainOutingId) {
+            context.push(Routes.outing);
+          } else {
+            _comingSoon(context, 'Details for ${outing.name}');
+          }
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md + 2,
+          ),
+          child: Row(
+            children: [
+              _SmallDateBox(date: date),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      outing.name,
+                      style: context.text.bodyLarge?.copyWith(fontSize: 16),
+                    ),
+                    Text(
+                      date == null
+                          ? outing.venue
+                          : '${outing.venue} · ${Dates.time(date)}',
+                      style: context.text.bodySmall?.copyWith(
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (chip != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                StatusChip(chip),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "THU / 12", or "TBD / • •" when the date is not set yet.
+class _SmallDateBox extends StatelessWidget {
+  const _SmallDateBox({required this.date});
+
+  final DateTime? date;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = this.date;
+    final top = context.text.bodySmall?.copyWith(
+      fontWeight: FontWeight.w500,
+      height: 1.2,
+      color: context.colors.onSurfaceVariant,
+    );
+
+    return Semantics(
+      label: date == null ? 'Date to be decided' : Dates.short(date),
+      excludeSemantics: true,
+      child: Container(
+        width: 48,
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+        decoration: BoxDecoration(
+          color: context.colors.surfaceContainer,
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
+        child: Column(
+          children: [
+            Text(
+              date == null ? 'TBD' : Dates.weekdayShort(date).toUpperCase(),
+              style: top,
+            ),
+            Text(
+              date == null ? '• •' : '${date.day}',
+              style: context.amountStyle(18).copyWith(height: 1.15),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

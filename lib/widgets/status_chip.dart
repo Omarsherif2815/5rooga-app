@@ -38,12 +38,10 @@ class StatusChip extends StatelessWidget {
       ChipStatus.notPaid => (app.warningContainer, app.onWarningContainer),
       ChipStatus.cashPending => (app.warningContainer, app.onWarningContainer),
       ChipStatus.birthday => (app.brassContainer, app.onBrassContainer),
-      ChipStatus.booked => (scheme.primaryContainer, scheme.onPrimaryContainer),
-      ChipStatus.deposits => (
-        scheme.primaryContainer,
-        scheme.onPrimaryContainer,
-      ),
-      ChipStatus.planned => (scheme.surfaceContainer, scheme.onSurface),
+      ChipStatus.booked => (app.successContainer, app.onSuccessContainer),
+      ChipStatus.deposits => (app.warningContainer, app.onWarningContainer),
+      // Planned has no fill, only an outline (see the Home design).
+      ChipStatus.planned => (Colors.transparent, scheme.onSurface),
       ChipStatus.live => (app.successContainer, app.onSuccessContainer),
     };
 
@@ -51,7 +49,7 @@ class StatusChip extends StatelessWidget {
       status.label,
       style: context.text.bodySmall?.copyWith(
         color: foreground,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w600,
       ),
     );
 
@@ -61,6 +59,9 @@ class StatusChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(AppRadius.small),
+        border: status == ChipStatus.planned
+            ? Border.all(color: scheme.outline)
+            : null,
       ),
       // widthFactor 1 keeps the chip as wide as its label.
       child: Center(

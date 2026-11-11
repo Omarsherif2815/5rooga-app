@@ -4,6 +4,7 @@ import '../../core/money.dart';
 import '../../core/split/split.dart';
 import '../../data/models.dart';
 import '../../data/outing_provider.dart';
+import '../../data/user_provider.dart';
 
 /// The split of the outing's bill. Updates when someone pays a deposit.
 final billSplitProvider = Provider<BillSplit>(
@@ -16,14 +17,12 @@ class BillPaymentState {
     required this.method,
     required this.usePoints,
     required this.myStatus,
-    required this.pointsBalance,
     this.payment,
   });
 
   final PaymentMethod method;
   final bool usePoints;
   final PaymentStatus myStatus;
-  final int pointsBalance;
 
   /// The payment the user made on this screen, if any.
   final PaymentQuote? payment;
@@ -34,14 +33,12 @@ class BillPaymentState {
     PaymentMethod? method,
     bool? usePoints,
     PaymentStatus? myStatus,
-    int? pointsBalance,
     PaymentQuote? payment,
   }) {
     return BillPaymentState(
       method: method ?? this.method,
       usePoints: usePoints ?? this.usePoints,
       myStatus: myStatus ?? this.myStatus,
-      pointsBalance: pointsBalance ?? this.pointsBalance,
       payment: payment ?? this.payment,
     );
   }
@@ -61,7 +58,6 @@ class BillPaymentController extends Notifier<BillPaymentState> {
       method: PaymentMethod.online,
       usePoints: true,
       myStatus: outing.statusOf(outing.currentUserId),
-      pointsBalance: outing.pointsBalance,
     );
   }
 
@@ -71,11 +67,14 @@ class BillPaymentController extends Notifier<BillPaymentState> {
     return ref.read(billSplitProvider).shareOf(outing.currentUserId).toPay;
   }
 
+  /// The user's points right now.
+  int get pointsBalance => ref.read(currentUserProvider).points;
+
   /// What paying now would cost and earn.
   PaymentQuote get quote => quotePayment(
     share: myShare,
     method: state.method,
-    pointsBalance: state.pointsBalance,
+    pointsBalance: pointsBalance,
     usePoints: state.usePoints,
   );
 
@@ -93,7 +92,7 @@ class BillPaymentController extends Notifier<BillPaymentState> {
     state = state.copyWith(usePoints: value);
   }
 
-  /// Fake payment: just updates the status (and points when online).
+  /// Fake payment: updates the status, and the user's points when online.
   /// Returns the quote that was paid.
   PaymentQuote pay() {
     final paid = quote;
@@ -102,9 +101,13 @@ class BillPaymentController extends Notifier<BillPaymentState> {
       myStatus: paid.method == PaymentMethod.online
           ? PaymentStatus.paidOnline
           : PaymentStatus.cashPending,
-      pointsBalance: state.pointsBalance - paid.pointsUsed + paid.pointsEarned,
       payment: paid,
     );
+    if (paid.method == PaymentMethod.online) {
+      ref
+          .read(currentUserProvider.notifier)
+          .applyPoints(used: paid.pointsUsed, earned: paid.pointsEarned);
+    }
     return paid;
   }
 }
