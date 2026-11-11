@@ -15,7 +15,7 @@ void main() {
     expect(find.text('Upcoming'), findsOneWidget);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open the theme preview'));
+    await tester.tap(find.text('Theme preview'));
     await tester.pumpAndSettle();
     expect(find.text('Theme preview'), findsOneWidget);
   }

@@ -14,6 +14,7 @@ import '../../widgets/split_bar.dart';
 import '../../widgets/ticket_card.dart';
 import 'bill_controller.dart';
 import 'payment_panel.dart';
+import 'share_breakdown_sheet.dart';
 
 /// "The bill": what is left to pay, how it splits, and paying your share.
 class BillScreen extends ConsumerWidget {
@@ -320,6 +321,10 @@ class _HowItSplitsCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Tap a name to see how their share is worked out.',
+              style: context.text.bodySmall,
+            ),
             for (final share in split.shares)
               _PersonRow(
                 outing: outing,
@@ -383,6 +388,11 @@ class _PersonRow extends StatelessWidget {
         title: Text(outing.displayName(share.personId)),
         subtitle: statusText,
         trailing: AmountText(share.toPay),
+        onTap: () => showShareBreakdown(
+          context,
+          outing: outing,
+          personId: share.personId,
+        ),
       ),
     );
   }

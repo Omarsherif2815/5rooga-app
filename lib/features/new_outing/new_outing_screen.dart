@@ -10,11 +10,15 @@ import '../../router.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/person_avatar.dart';
+import '../../widgets/venue_icon.dart';
 
 /// One simple form: what, when, where (one place or a few to vote on),
 /// and who is coming.
 class NewOutingScreen extends ConsumerStatefulWidget {
-  const NewOutingScreen({super.key});
+  const NewOutingScreen({super.key, this.placeId});
+
+  /// A place to start with already picked (from Explore).
+  final String? placeId;
 
   @override
   ConsumerState<NewOutingScreen> createState() => _NewOutingScreenState();
@@ -29,6 +33,10 @@ class _NewOutingScreenState extends ConsumerState<NewOutingScreen> {
   @override
   void initState() {
     super.initState();
+    final start = widget.placeId;
+    if (start != null) {
+      _places.addAll(FakeData.venues.where((v) => v.id == start));
+    }
     _name.addListener(() => setState(() {}));
   }
 
@@ -162,7 +170,7 @@ class _NewOutingScreenState extends ConsumerState<NewOutingScreen> {
                     onChanged: (on) => setState(() {
                       on == true ? _places.add(venue) : _places.remove(venue);
                     }),
-                    secondary: Icon(_iconFor(venue.kind)),
+                    secondary: Icon(venueIcon(venue.kind)),
                     title: Text(venue.name),
                     subtitle: Text(
                       [
@@ -225,14 +233,6 @@ class _NewOutingScreenState extends ConsumerState<NewOutingScreen> {
       ),
     );
   }
-
-  static IconData _iconFor(VenueKind kind) => switch (kind) {
-    VenueKind.restaurant => Icons.restaurant,
-    VenueKind.cafe => Icons.local_cafe_outlined,
-    VenueKind.padel => Icons.sports_tennis,
-    VenueKind.bowling => Icons.sports_baseball_outlined,
-    VenueKind.escapeRoom => Icons.lock_outline,
-  };
 }
 
 class _Section extends StatelessWidget {

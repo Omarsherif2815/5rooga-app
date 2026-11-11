@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'features/bill/bill_screen.dart';
@@ -8,7 +7,9 @@ import 'features/menu/menu_screen.dart';
 import 'features/new_outing/new_outing_screen.dart';
 import 'features/outing/outing_screen.dart';
 import 'features/shell/app_shell.dart';
-import 'features/shell/coming_soon_screen.dart';
+import 'features/explore/explore_screen.dart';
+import 'features/inbox/inbox_screen.dart';
+import 'features/profile/profile_screen.dart';
 
 abstract final class Routes {
   static const home = '/';
@@ -45,8 +46,7 @@ GoRouter createRouter({String initialLocation = Routes.home}) {
             routes: [
               GoRoute(
                 path: Routes.explore,
-                builder: (context, state) =>
-                    const ComingSoonScreen(title: 'Explore'),
+                builder: (context, state) => const ExploreScreen(),
               ),
             ],
           ),
@@ -54,8 +54,7 @@ GoRouter createRouter({String initialLocation = Routes.home}) {
             routes: [
               GoRoute(
                 path: Routes.inbox,
-                builder: (context, state) =>
-                    const ComingSoonScreen(title: 'Inbox'),
+                builder: (context, state) => const InboxScreen(),
               ),
             ],
           ),
@@ -63,15 +62,7 @@ GoRouter createRouter({String initialLocation = Routes.home}) {
             routes: [
               GoRoute(
                 path: Routes.profile,
-                builder: (context, state) => ComingSoonScreen(
-                  title: 'Profile',
-                  extra: Builder(
-                    builder: (context) => TextButton(
-                      onPressed: () => context.push(Routes.themePreview),
-                      child: const Text('Open the theme preview'),
-                    ),
-                  ),
-                ),
+                builder: (context, state) => const ProfileScreen(),
               ),
             ],
           ),
@@ -80,7 +71,8 @@ GoRouter createRouter({String initialLocation = Routes.home}) {
       // Full-screen pages, shown above the tabs.
       GoRoute(
         path: Routes.newOuting,
-        builder: (context, state) => const NewOutingScreen(),
+        builder: (context, state) =>
+            NewOutingScreen(placeId: state.uri.queryParameters['place']),
       ),
       GoRoute(
         path: '/outing/:id',

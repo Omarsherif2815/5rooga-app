@@ -101,12 +101,12 @@ void main() {
     expect(find.text('84 more for another 10 EGP'), findsOneWidget);
   });
 
-  testWidgets('the other tabs are placeholders', (tester) async {
+  testWidgets('the tabs switch and keep Home', (tester) async {
     await openHome(tester);
 
     await tester.tap(find.text('Explore'));
     await tester.pumpAndSettle();
-    expect(find.text('Explore is coming soon.'), findsOneWidget);
+    expect(find.text('Plan an outing here'), findsWidgets);
 
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
@@ -116,7 +116,7 @@ void main() {
   testWidgets('icon buttons have labels and targets are 48 dp', (tester) async {
     await openHome(tester);
     expect(find.byTooltip('Notifications'), findsOneWidget);
-    expect(find.byTooltip('Inbox, 2 unread'), findsOneWidget);
+    expect(find.byTooltip('Inbox, 3 waiting for you'), findsOneWidget);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });
