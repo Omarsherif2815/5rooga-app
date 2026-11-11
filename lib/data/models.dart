@@ -43,13 +43,75 @@ enum VenueKind {
   final String label;
 }
 
+/// The sections of a menu, in the order they are shown.
+enum MenuSection {
+  starters('Starters'),
+  mains('Mains'),
+  desserts('Desserts'),
+  drinks('Drinks');
+
+  const MenuSection(this.label);
+  final String label;
+}
+
+/// Small labels on a dish. Always shown as text, never colour alone.
+enum DishTag {
+  spicy('Spicy'),
+  vegetarian('Vegetarian'),
+  goodToShare('Good to share');
+
+  const DishTag(this.label);
+  final String label;
+}
+
 /// One thing on a venue's menu.
 class MenuItem {
-  const MenuItem({required this.id, required this.name, required this.price});
+  const MenuItem({
+    required this.id,
+    required this.name,
+    required this.price,
+    this.section = MenuSection.mains,
+    this.description = '',
+    this.tags = const {},
+    this.available = true,
+    this.photoPath,
+  });
 
   final String id;
   final String name;
   final Money price;
+  final MenuSection section;
+  final String description;
+  final Set<DishTag> tags;
+
+  /// False when the venue marks it sold out for today.
+  final bool available;
+
+  /// A photo the venue added, as a file on this phone. Null means no photo
+  /// (a placeholder is shown). Moves to cloud storage with the backend.
+  final String? photoPath;
+
+  MenuItem copyWith({
+    String? name,
+    Money? price,
+    MenuSection? section,
+    String? description,
+    Set<DishTag>? tags,
+    bool? available,
+    String? photoPath,
+    bool clearPhoto = false,
+  }) {
+    return MenuItem(
+      id: id,
+      name: name ?? this.name,
+      price: price ?? this.price,
+      section: section ?? this.section,
+      description: description ?? this.description,
+      tags: tags ?? this.tags,
+      available: available ?? this.available,
+      photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+    );
+  }
 }
 
 /// A place the group can go to.

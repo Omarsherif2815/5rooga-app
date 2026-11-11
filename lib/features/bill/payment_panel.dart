@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
@@ -11,14 +12,24 @@ import '../../theme/app_theme.dart';
 import '../../widgets/confirm_sheet.dart';
 import 'bill_controller.dart';
 
-/// The bottom panel: Online/Cash, the points switch, and the Pay button.
-class PaymentPanel extends ConsumerWidget {
+/// The bottom panel: a one-line summary of how you'll pay (Online or Cash,
+/// points) that opens up when you tap "Change", and the Pay button.
+class PaymentPanel extends ConsumerStatefulWidget {
   const PaymentPanel({super.key, required this.outingId});
 
   final String outingId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PaymentPanel> createState() => _PaymentPanelState();
+}
+
+class _PaymentPanelState extends ConsumerState<PaymentPanel> {
+  var _expanded = false;
+
+  String get outingId => widget.outingId;
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(billPaymentProvider(outingId));
     final controller = ref.read(billPaymentProvider(outingId).notifier);
     // Watch the split too, so the quote updates if the bill changes.
@@ -62,47 +73,71 @@ class PaymentPanel extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SegmentedButton<PaymentMethod>(
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+              if (!hasPaid)
+                _Summary(
+                  isCash: isCash,
+                  pointsUsed: canUsePoints && state.usePoints ? redeemable : 0,
+                  expanded: _expanded,
+                  onToggle: () => setState(() => _expanded = !_expanded),
                 ),
-                segments: const [
-                  ButtonSegment(
-                    value: PaymentMethod.online,
-                    label: Text('Online'),
-                    icon: Icon(Icons.credit_card_outlined),
-                  ),
-                  ButtonSegment(
-                    value: PaymentMethod.cash,
-                    label: Text('Cash'),
-                    icon: Icon(Icons.payments_outlined),
-                  ),
-                ],
-                selected: {state.method},
-                onSelectionChanged: hasPaid
-                    ? null
-                    : (selection) => controller.selectMethod(selection.first),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: const _PointsCoin(),
-                title: Text(
-                  redeemable > 0
-                      ? 'Use $redeemable points '
-                            '(${(-PointsRules.discountFor(redeemable)).format()})'
-                      : 'Use points',
-                ),
-                subtitle: Text(
-                  _pointsSubtitle(
-                    isCash: isCash,
-                    balance: points,
-                    redeemable: redeemable,
-                  ),
-                ),
-                value: canUsePoints && state.usePoints,
-                onChanged: canUsePoints ? controller.setUsePoints : null,
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                child: !_expanded || hasPaid
+                    ? const SizedBox(width: double.infinity)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: AppSpacing.sm),
+                          SegmentedButton<PaymentMethod>(
+                            showSelectedIcon: false,
+                            style: SegmentedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(
+                                AppSizes.buttonHeight,
+                              ),
+                            ),
+                            segments: const [
+                              ButtonSegment(
+                                value: PaymentMethod.online,
+                                label: Text('Online'),
+                                icon: Icon(Icons.credit_card_outlined),
+                              ),
+                              ButtonSegment(
+                                value: PaymentMethod.cash,
+                                label: Text('Cash'),
+                                icon: Icon(Icons.payments_outlined),
+                              ),
+                            ],
+                            selected: {state.method},
+                            onSelectionChanged: hasPaid
+                                ? null
+                                : (selection) =>
+                                      controller.selectMethod(selection.first),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            secondary: const _PointsCoin(),
+                            title: Text(
+                              redeemable > 0
+                                  ? 'Use $redeemable points '
+                                        '(${(-PointsRules.discountFor(redeemable)).format()})'
+                                  : 'Use points',
+                            ),
+                            subtitle: Text(
+                              _pointsSubtitle(
+                                isCash: isCash,
+                                balance: points,
+                                redeemable: redeemable,
+                              ),
+                            ),
+                            value: canUsePoints && state.usePoints,
+                            onChanged: canUsePoints
+                                ? controller.setUsePoints
+                                : null,
+                          ),
+                        ],
+                      ),
               ),
               const SizedBox(height: AppSpacing.md),
               FilledButton(
@@ -179,6 +214,7 @@ class PaymentPanel extends ConsumerWidget {
     );
     if (!ok || !context.mounted) return;
     final paid = controller.pay();
+    HapticFeedback.mediumImpact();
     final Money amount = paid.amountToPay;
     final message = paid.method == PaymentMethod.cash
         ? 'Pay ${amount.format()} in cash. The venue will confirm it.'
@@ -209,6 +245,49 @@ class _PointsCoin extends StatelessWidget {
           color: context.appColors.onBrassContainer,
         ),
       ),
+    );
+  }
+}
+
+/// One line saying how you'll pay, with "Change" to open the options.
+class _Summary extends StatelessWidget {
+  const _Summary({
+    required this.isCash,
+    required this.pointsUsed,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final bool isCash;
+  final int pointsUsed;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = isCash
+        ? 'Paying cash at the venue'
+        : pointsUsed > 0
+        ? 'Paying online · using $pointsUsed points'
+        : 'Paying online';
+    return Row(
+      children: [
+        Icon(
+          isCash ? Icons.payments_outlined : Icons.credit_card_outlined,
+          color: context.colors.onSurfaceVariant,
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(child: Text(text, style: context.text.bodyLarge)),
+        TextButton(
+          onPressed: onToggle,
+          child: Text(
+            expanded ? 'Done' : 'Change',
+            semanticsLabel: expanded
+                ? 'Done choosing how to pay'
+                : 'Change how you pay',
+          ),
+        ),
+      ],
     );
   }
 }

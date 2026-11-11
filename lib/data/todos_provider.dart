@@ -19,6 +19,17 @@ class Todo {
   final String outingId;
   final String title;
   final String subtitle;
+
+  /// The action on its own, for places where the outing name is already
+  /// shown (e.g. the Next up card).
+  String get action => switch (kind) {
+    TodoKind.invite => 'Join or decline',
+    TodoKind.vote => 'Vote on a place',
+    TodoKind.pickPlace => 'Pick the place',
+    TodoKind.order => 'Order from the menu',
+    TodoKind.deposit => 'Pay your deposit',
+    TodoKind.booking => 'Confirm the booking',
+  };
 }
 
 /// Everything waiting for the current user, across all outings. Shown in

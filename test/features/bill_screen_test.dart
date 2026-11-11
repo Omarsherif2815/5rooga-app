@@ -11,6 +11,12 @@ void main() {
   Switch pointsSwitch(WidgetTester tester) =>
       tester.widget<Switch>(find.byType(Switch));
 
+  // The payment options are folded into one line until you tap Change.
+  Future<void> openOptions(WidgetTester tester) async {
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+  }
+
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets('shows the reference bill (${mode.name})', (tester) async {
       await pumpThemed(
@@ -32,6 +38,8 @@ void main() {
       expect(find.text('645 EGP'), findsOneWidget);
       expect(find.text('0 EGP'), findsOneWidget);
       expect(find.text('Not paid'), findsOneWidget);
+      expect(find.text('Paying online · using 200 points'), findsOneWidget);
+      await openOptions(tester);
       expect(find.text('Use 200 points (−20 EGP)'), findsOneWidget);
       expect(find.text('Balance 240 points'), findsOneWidget);
       expect(payLabel(tester), 'Pay 760 EGP · earn 76 points');
@@ -47,6 +55,7 @@ void main() {
 
   testWidgets('turning points off pays the full share', (tester) async {
     await pumpThemed(tester, const BillScreen(outingId: 'friday-dinner'));
+    await openOptions(tester);
 
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
@@ -61,6 +70,7 @@ void main() {
 
   testWidgets('Cash turns points off and disables the switch', (tester) async {
     await pumpThemed(tester, const BillScreen(outingId: 'friday-dinner'));
+    await openOptions(tester);
 
     await tester.tap(find.text('Cash'));
     await tester.pumpAndSettle();
@@ -95,11 +105,13 @@ void main() {
     expect(find.text('Paid 760 EGP. You earned 76 points.'), findsOneWidget);
     expect(find.text('Not paid'), findsNothing);
     // 240 − 200 used + 76 earned.
-    expect(find.text('Balance 116 points'), findsOneWidget);
+    // 240 − 200 + 76 = 116 points; the options are folded away once paid.
+    expect(find.text('Change'), findsNothing);
   });
 
   testWidgets('paying in cash leaves it pending', (tester) async {
     await pumpThemed(tester, const BillScreen(outingId: 'friday-dinner'));
+    await openOptions(tester);
 
     await tester.tap(find.text('Cash'));
     await tester.pumpAndSettle();

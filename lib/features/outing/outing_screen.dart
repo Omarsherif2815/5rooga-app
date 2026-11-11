@@ -8,6 +8,7 @@ import '../../data/outings_provider.dart';
 import '../../router.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/avatar_stack.dart';
 import '../../widgets/confirm_sheet.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/ticket_card.dart';
@@ -121,6 +122,8 @@ class _HeaderTicket extends StatelessWidget {
                         : '${Dates.weekdayAndTime(date)} · table for $people',
                     style: secondary,
                   ),
+                  const SizedBox(height: AppSpacing.sm),
+                  AvatarStack(members: outing.members),
                 ],
               ),
             ),
@@ -233,13 +236,21 @@ class _BottomBar extends ConsumerWidget {
       label = 'Join outing';
       onPressed = () {
         actions.join(outing.id);
-        _snack(context, 'You joined ${outing.name}.');
+        _snack(
+          context,
+          'You joined ${outing.name}.',
+          undo: () => actions.unjoin(outing.id),
+        );
       };
       showBillButton = false;
       secondLabel = 'Not now';
       secondIcon = Icons.close;
       onSecond = () {
-        _snack(context, 'You turned down ${outing.name}.');
+        _snack(
+          context,
+          'You turned down ${outing.name}.',
+          undo: () => actions.undecline(outing.id),
+        );
         context.pop();
         actions.decline(outing.id);
       };
@@ -404,8 +415,15 @@ class _BottomBar extends ConsumerWidget {
   }
 }
 
-void _snack(BuildContext context, String message) {
+void _snack(BuildContext context, String message, {VoidCallback? undo}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: undo == null
+            ? null
+            : SnackBarAction(label: 'Undo', onPressed: undo),
+      ),
+    );
 }

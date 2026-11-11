@@ -123,11 +123,15 @@ void main() {
       await pumpRoute(tester, Routes.venueMenu);
 
       await tapText(tester, 'Add dish');
+      expect(find.text('Add a photo'), findsOneWidget);
       final fields = find.byType(TextField);
       await tester.enterText(fields.at(0), 'Om Ali');
       await tester.enterText(fields.at(1), '95');
+      await tester.enterText(fields.at(2), 'Warm pastry pudding with nuts.');
       await tester.pumpAndSettle();
-      await tapText(tester, 'Save');
+      await tapText(tester, 'Desserts');
+      await tapText(tester, 'Vegetarian');
+      await tapText(tester, 'Save dish');
 
       await tester.scrollUntilVisible(find.text('Om Ali'), 200);
       expect(find.text('Om Ali'), findsOneWidget);
@@ -139,14 +143,17 @@ void main() {
       await pumpRoute(tester, Routes.venueMenu);
       await tapText(tester, 'Add dish');
 
-      FilledButton save() => tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Save'),
-      );
-      expect(save().onPressed, isNull);
+      // The button says what's missing, and stays off until it's fixed.
+      FilledButton button(String label) =>
+          tester.widget<FilledButton>(find.widgetWithText(FilledButton, label));
+      expect(button('Add a name').onPressed, isNull);
       await tester.enterText(find.byType(TextField).at(0), 'Tea');
       await tester.enterText(find.byType(TextField).at(1), '0');
       await tester.pumpAndSettle();
-      expect(save().onPressed, isNull);
+      expect(button('Add a price').onPressed, isNull);
+      await tester.enterText(find.byType(TextField).at(1), '40');
+      await tester.pumpAndSettle();
+      expect(button('Save dish').onPressed, isNotNull);
     });
 
     test('price changes do not touch orders already placed', () {
@@ -172,15 +179,32 @@ void main() {
       );
     });
 
-    testWidgets('remove a dish asks first', (tester) async {
+    testWidgets('remove a dish, then undo', (tester) async {
       await pumpRoute(tester, Routes.venueMenu);
 
-      await tester.tap(find.byTooltip('Remove Fries'));
-      await tester.pumpAndSettle();
-      expect(find.text('Remove Fries?'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
-      await tester.pumpAndSettle();
+      await tapText(tester, 'Fries');
+      await tapText(tester, 'Remove dish');
+      expect(find.text('Fries removed.'), findsOneWidget);
       expect(find.text('Fries'), findsNothing);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fries'), findsOneWidget);
+    });
+
+    testWidgets('mark a dish sold out from the list', (tester) async {
+      await pumpRoute(tester, Routes.venueMenu);
+
+      // Mango juice starts sold out.
+      await tester.scrollUntilVisible(find.text('Mango juice'), 200);
+      expect(find.text('Sold out'), findsOneWidget);
+      final toggle = find.bySemanticsLabel('Fries available today');
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Mango juice'), 200);
+      expect(find.text('Sold out'), findsNWidgets(2));
     });
   });
 

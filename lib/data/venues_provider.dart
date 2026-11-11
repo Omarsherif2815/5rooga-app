@@ -41,21 +41,20 @@ class VenuesController extends Notifier<List<Venue>> {
   void setDeposit(String venueId, Money deposit) =>
       _update(venueId, (v) => v.copyWith(deposit: deposit));
 
-  void addMenuItem(
-    String venueId, {
-    required String name,
-    required Money price,
-  }) {
+  /// Adds a new dish. The [draft]'s id is replaced with a new one.
+  void addMenuItem(String venueId, MenuItem draft) {
     _added++;
-    _update(
-      venueId,
-      (v) => v.copyWith(
-        menu: [
-          ...v.menu,
-          MenuItem(id: 'added-$_added', name: name, price: price),
-        ],
-      ),
+    final item = MenuItem(
+      id: 'added-$_added',
+      name: draft.name,
+      price: draft.price,
+      section: draft.section,
+      description: draft.description,
+      tags: draft.tags,
+      available: draft.available,
+      photoPath: draft.photoPath,
     );
+    _update(venueId, (v) => v.copyWith(menu: [...v.menu, item]));
   }
 
   void updateMenuItem(String venueId, MenuItem item) {
@@ -70,7 +69,24 @@ class VenuesController extends Notifier<List<Venue>> {
     );
   }
 
-  void removeMenuItem(String venueId, String itemId) {
+  void setAvailable(String venueId, String itemId, bool available) {
+    _update(
+      venueId,
+      (v) => v.copyWith(
+        menu: [
+          for (final m in v.menu)
+            if (m.id == itemId) m.copyWith(available: available) else m,
+        ],
+      ),
+    );
+  }
+
+  /// Removes a dish and returns where it was, so it can be put back (Undo).
+  int removeMenuItem(String venueId, String itemId) {
+    final index = state
+        .firstWhere((v) => v.id == venueId)
+        .menu
+        .indexWhere((m) => m.id == itemId);
     _update(
       venueId,
       (v) => v.copyWith(
@@ -80,5 +96,15 @@ class VenuesController extends Notifier<List<Venue>> {
         ],
       ),
     );
+    return index;
+  }
+
+  /// Puts a removed dish back where it was.
+  void restoreMenuItem(String venueId, MenuItem item, int index) {
+    _update(venueId, (v) {
+      final menu = [...v.menu];
+      menu.insert(index.clamp(0, menu.length), item);
+      return v.copyWith(menu: menu);
+    });
   }
 }

@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/money.dart';
 import '../../data/models.dart';
 import '../../data/venues_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/amount_text.dart';
+import '../../widgets/dish_photo.dart';
+import 'dish_editor_sheet.dart';
 
-/// The venue manager's menu: add, edit and remove dishes.
+/// The venue manager's menu, by section: photos, sold out today, and
+/// adding or editing dishes.
 class VenueMenuScreen extends ConsumerWidget {
   const VenueMenuScreen({super.key});
 
@@ -17,19 +18,38 @@ class VenueMenuScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final venue = ref.watch(venueProvider(managedVenueId));
     final actions = ref.read(venuesProvider.notifier);
+    final noPhoto = venue.menu.where((m) => m.photoPath == null).length;
+
+    Future<void> edit(MenuItem? item) async {
+      final result = await showDishEditor(context, initial: item);
+      if (result == null || !context.mounted) return;
+      if (result.remove && item != null) {
+        final index = actions.removeMenuItem(managedVenueId, item.id);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('${item.name} removed.'),
+              action: SnackBarAction(
+                label: 'Undo',
+                onPressed: () =>
+                    actions.restoreMenuItem(managedVenueId, item, index),
+              ),
+            ),
+          );
+      } else if (result.item != null) {
+        if (item == null) {
+          actions.addMenuItem(managedVenueId, result.item!);
+        } else {
+          actions.updateMenuItem(managedVenueId, result.item!);
+        }
+      }
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Menu')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final result = await _editItem(context, title: 'Add a dish');
-          if (result == null) return;
-          actions.addMenuItem(
-            managedVenueId,
-            name: result.$1,
-            price: result.$2,
-          );
-        },
+        onPressed: () => edit(null),
         icon: const Icon(Icons.add),
         label: const Text('Add dish'),
       ),
@@ -41,197 +61,133 @@ class VenueMenuScreen extends ConsumerWidget {
           96,
         ),
         children: [
+          if (noPhoto > 0)
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: context.appColors.warningContainer,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.add_a_photo_outlined,
+                    color: context.appColors.onWarningContainer,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      '$noPhoto ${noPhoto == 1 ? 'dish has' : 'dishes have'} '
+                      'no photo yet. Tap a dish to add one.',
+                      style: context.text.bodyMedium?.copyWith(
+                        color: context.appColors.onWarningContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             'Changes apply to outings planned from now on. Orders already '
             'placed keep their price.',
             style: context.text.bodySmall,
           ),
-          const SizedBox(height: AppSpacing.md),
-          if (venue.menu.isEmpty)
-            Text(
-              'No dishes yet. Tap "Add dish".',
-              style: context.text.bodyMedium,
-            )
-          else
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  for (var i = 0; i < venue.menu.length; i++) ...[
-                    if (i > 0) const Divider(),
-                    _DishRow(
-                      item: venue.menu[i],
-                      onEdit: () async {
-                        final item = venue.menu[i];
-                        final result = await _editItem(
-                          context,
-                          title: 'Edit dish',
-                          initial: item,
-                        );
-                        if (result == null) return;
-                        actions.updateMenuItem(
-                          managedVenueId,
-                          MenuItem(
-                            id: item.id,
-                            name: result.$1,
-                            price: result.$2,
-                          ),
-                        );
-                      },
-                      onRemove: () => _remove(context, actions, venue.menu[i]),
-                    ),
+          for (final section in MenuSection.values)
+            if (venue.menu.any((m) => m.section == section)) ...[
+              const SizedBox(height: AppSpacing.lg),
+              Text(section.label.toUpperCase(), style: context.text.labelSmall),
+              const SizedBox(height: AppSpacing.sm),
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    for (final (i, item)
+                        in venue.menu
+                            .where((m) => m.section == section)
+                            .indexed) ...[
+                      if (i > 0) const Divider(),
+                      _DishRow(
+                        item: item,
+                        onTap: () => edit(item),
+                        onAvailable: (v) =>
+                            actions.setAvailable(managedVenueId, item.id, v),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
+            ],
         ],
       ),
     );
-  }
-
-  Future<void> _remove(
-    BuildContext context,
-    VenuesController actions,
-    MenuItem item,
-  ) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remove ${item.name}?'),
-        content: const Text(
-          'Guests won\'t see it when they order. Orders already placed '
-          'are not changed.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) actions.removeMenuItem(managedVenueId, item.id);
   }
 }
 
 class _DishRow extends StatelessWidget {
   const _DishRow({
     required this.item,
-    required this.onEdit,
-    required this.onRemove,
+    required this.onTap,
+    required this.onAvailable,
   });
 
   final MenuItem item;
-  final VoidCallback onEdit;
-  final VoidCallback onRemove;
+  final VoidCallback onTap;
+  final ValueChanged<bool> onAvailable;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      onTap: onEdit,
-      title: Text(item.name),
-      subtitle: AmountText(
-        item.price,
-        size: 13,
-        color: context.colors.onSurfaceVariant,
-      ),
-      trailing: IconButton(
-        tooltip: 'Remove ${item.name}',
-        onPressed: onRemove,
-        icon: const Icon(Icons.delete_outline),
-      ),
-    );
-  }
-}
-
-/// Asks for a dish name and a whole-pound price. Returns null if cancelled.
-Future<(String, Money)?> _editItem(
-  BuildContext context, {
-  required String title,
-  MenuItem? initial,
-}) {
-  return showDialog<(String, Money)>(
-    context: context,
-    builder: (context) => _DishDialog(title: title, initial: initial),
-  );
-}
-
-class _DishDialog extends StatefulWidget {
-  const _DishDialog({required this.title, this.initial});
-
-  final String title;
-  final MenuItem? initial;
-
-  @override
-  State<_DishDialog> createState() => _DishDialogState();
-}
-
-class _DishDialogState extends State<_DishDialog> {
-  late final _name = TextEditingController(text: widget.initial?.name);
-  late final _price = TextEditingController(
-    text: widget.initial == null
-        ? ''
-        : '${widget.initial!.price.piastres ~/ 100}',
-  );
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _price.dispose();
-    super.dispose();
-  }
-
-  int? get _pounds => int.tryParse(_price.text);
-
-  bool get _valid => _name.text.trim().isNotEmpty && (_pounds ?? 0) > 0;
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _name,
-            autofocus: widget.initial == null,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Name'),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _price,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(
-              labelText: 'Price',
-              suffixText: 'EGP',
-              helperText: 'Whole pounds',
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.xs,
+          AppSpacing.sm,
+        ),
+        child: Row(
+          children: [
+            DishPhoto(item: item, width: 56, height: 56),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.name, style: context.text.bodyLarge),
+                  Row(
+                    children: [
+                      AmountText(
+                        item.price,
+                        size: 13,
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                      if (!item.available) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          'Sold out',
+                          style: context.text.bodySmall?.copyWith(
+                            color: context.appColors.warning,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                      if (item.photoPath == null) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Text('No photo', style: context.text.bodySmall),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
             ),
-            onChanged: (_) => setState(() {}),
-          ),
-        ],
+            Semantics(
+              label: '${item.name} available today',
+              child: Switch(value: item.available, onChanged: onAvailable),
+            ),
+          ],
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _valid
-              ? () => Navigator.pop(context, (
-                  _name.text.trim(),
-                  Money.egp(_pounds!),
-                ))
-              : null,
-          child: const Text('Save'),
-        ),
-      ],
     );
   }
 }

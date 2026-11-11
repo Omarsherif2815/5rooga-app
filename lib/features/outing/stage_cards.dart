@@ -167,8 +167,23 @@ class VoteCard extends ConsumerWidget {
           _VoteOption(
             outing: outing,
             venue: venue,
-            onTap: () =>
-                ref.read(outingsProvider.notifier).vote(outing.id, venue.id),
+            onTap: () {
+              final actions = ref.read(outingsProvider.notifier);
+              final previous = outing.votes[outing.currentUserId];
+              if (previous == venue.id) return;
+              actions.vote(outing.id, venue.id);
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text('You voted for ${venue.name}.'),
+                    action: SnackBarAction(
+                      label: 'Undo',
+                      onPressed: () => actions.restoreVote(outing.id, previous),
+                    ),
+                  ),
+                );
+            },
           ),
       ],
     );

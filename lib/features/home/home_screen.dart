@@ -10,6 +10,7 @@ import '../../data/user_provider.dart';
 import '../../router.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/avatar_stack.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/ticket_card.dart';
 import 'points_card.dart';
@@ -38,6 +39,7 @@ class HomeScreen extends ConsumerWidget {
           children: [
             _Header(greeting: greetingFor(now), name: user.firstName),
             const SizedBox(height: AppSpacing.lg),
+            const _NextUpCard(),
             PointsCard(points: user.points),
             const SizedBox(height: AppSpacing.md + 2),
             FilledButton.tonalIcon(
@@ -172,11 +174,18 @@ class _InviteTicket extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
             ),
             onPressed: () {
-              ref.read(outingsProvider.notifier).join(outing.id);
+              final actions = ref.read(outingsProvider.notifier);
+              actions.join(outing.id);
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
-                  SnackBar(content: Text('You joined ${outing.name}.')),
+                  SnackBar(
+                    content: Text('You joined ${outing.name}.'),
+                    action: SnackBarAction(
+                      label: 'Undo',
+                      onPressed: () => actions.unjoin(outing.id),
+                    ),
+                  ),
                 );
             },
             child: Text('Join', semanticsLabel: 'Join ${outing.name}'),
@@ -302,6 +311,105 @@ class _SmallDateBox extends StatelessWidget {
               style: context.amountStyle(18).copyWith(height: 1.15),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The soonest outing that needs something from you, and what it needs.
+/// Hidden when nothing is waiting (invites have their own ticket below).
+class _NextUpCard extends ConsumerWidget {
+  const _NextUpCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final todos = ref.watch(todosProvider);
+    final upcoming = ref.watch(upcomingProvider);
+    Outing? outing;
+    Todo? todo;
+    for (final o in upcoming) {
+      final match = todos.where((t) => t.outingId == o.id).firstOrNull;
+      if (match != null) {
+        outing = o;
+        todo = match;
+        break;
+      }
+    }
+    if (outing == null || todo == null) return const SizedBox.shrink();
+    final date = outing.date;
+    final onContainer = context.colors.onPrimaryContainer;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md + 2),
+      child: Material(
+        color: context.colors.primaryContainer,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push(Routes.outing(outing!.id)),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Next up'.toUpperCase(),
+                        style: context.text.labelSmall?.copyWith(
+                          color: onContainer,
+                        ),
+                      ),
+                    ),
+                    AvatarStack(members: outing.members, size: 26),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  outing.name,
+                  style: context.text.titleLarge?.copyWith(color: onContainer),
+                ),
+                Text(
+                  [
+                    outing.venue == null
+                        ? 'Voting on ${outing.candidates.length} places'
+                        : outing.venueName,
+                    if (date != null) Dates.short(date),
+                    if (date != null) Dates.time(date),
+                  ].join(' · '),
+                  style: context.text.bodySmall?.copyWith(color: onContainer),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            todo.action,
+                            style: context.text.bodyLarge?.copyWith(
+                              color: onContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            todo.subtitle,
+                            style: context.text.bodySmall?.copyWith(
+                              color: onContainer,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.arrow_forward, color: onContainer),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

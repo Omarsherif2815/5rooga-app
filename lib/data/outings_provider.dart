@@ -99,9 +99,27 @@ class OutingsController extends Notifier<List<Outing>> {
   /// Accepts an invite.
   void join(String id) => _update(id, (o) => o.copyWith(hasJoined: true));
 
+  /// Undo for [join]: back to being an invite (never for the organizer).
+  void unjoin(String id) {
+    _update(id, (o) => o.isOrganizer ? o : o.copyWith(hasJoined: false));
+  }
+
   /// Turns down an invite: it disappears from Home and the Inbox.
   void decline(String id) {
     _update(id, (o) => o.hasJoined ? o : o.copyWith(declined: true));
+  }
+
+  /// Undo for [decline].
+  void undecline(String id) => _update(id, (o) => o.copyWith(declined: false));
+
+  /// Undo for [vote]: puts back [previous] (null means "hadn't voted").
+  void restoreVote(String id, String? previous) {
+    _update(id, (o) {
+      if (!o.isVoting) return o;
+      final votes = {...o.votes}..remove(o.currentUserId);
+      if (previous != null) votes[o.currentUserId] = previous;
+      return o.copyWith(votes: votes);
+    });
   }
 
   /// Organizer only: sets or clears the date.
@@ -127,7 +145,10 @@ class OutingsController extends Notifier<List<Outing>> {
       final reached = o.stages.indexOf(o.stage);
       bool past(OutingStage s) =>
           o.stages.contains(s) && reached >= o.stages.indexOf(s);
-      final menu = o.likelyVenue.menu;
+      final menu = [
+        for (final m in o.likelyVenue.menu)
+          if (m.available) m,
+      ];
 
       return o.copyWith(
         members: [...o.members, ...newcomers],
@@ -264,7 +285,10 @@ class OutingsController extends Notifier<List<Outing>> {
     ];
     switch (stage) {
       case OutingStage.order:
-        final menu = o.likelyVenue.menu;
+        final menu = [
+          for (final m in o.likelyVenue.menu)
+            if (m.available) m,
+        ];
         return o.copyWith(
           stage: stage,
           orders: {

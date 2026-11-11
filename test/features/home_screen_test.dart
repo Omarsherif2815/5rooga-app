@@ -48,7 +48,8 @@ void main() {
   ) async {
     await openHome(tester);
 
-    final friday = tester.getTopLeft(find.text('Friday dinner')).dy;
+    // .last: Friday dinner is also on the Next up card at the top.
+    final friday = tester.getTopLeft(find.text('Friday dinner').last).dy;
     final padel = tester.getTopLeft(find.text('Padel doubles')).dy;
     final escape = tester.getTopLeft(find.text('Escape room')).dy;
     expect(friday, lessThan(padel));
@@ -80,7 +81,7 @@ void main() {
       'the points card', (tester) async {
     await openHome(tester);
 
-    await tester.tap(find.text('Friday dinner'));
+    await tester.tap(find.text('Friday dinner').first);
     await tester.pumpAndSettle();
     expect(find.text('Outing'), findsOneWidget);
 

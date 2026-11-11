@@ -7,8 +7,9 @@ import '../helpers.dart';
 /// The whole flow: create → vote → order → deposit → book → bill.
 void main() {
   Future<void> tapText(WidgetTester tester, String text) async {
-    await tester.ensureVisible(find.text(text));
-    await tester.tap(find.text(text));
+    await tester.ensureVisible(find.text(text).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text).first);
     await tester.pumpAndSettle();
   }
 
@@ -72,15 +73,22 @@ void main() {
     expect(find.text('2 of 3 ordered'), findsOneWidget);
     await tapText(tester, 'Order from the menu');
 
-    expect(find.text('Menu'), findsOneWidget);
-    expect(find.text('Add something first'), findsOneWidget);
-    await tester.tap(find.byTooltip('Add one Mixed grill'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('To share'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add one Mezze platter'));
-    await tester.pumpAndSettle();
-    expect(find.text('285 EGP'), findsWidgets);
+    // The photo menu: friends' picks first, then sections.
+    expect(find.text('Thursday hangout · order ahead'), findsOneWidget);
+    expect(find.text('Popular at your table'), findsOneWidget);
+    expect(find.text('Tap a dish to add it to your order.'), findsOneWidget);
+
+    // Tap a dish, then choose who it's for.
+    await tapText(tester, 'Mixed grill');
+    await tapText(tester, 'Add for me');
+    expect(find.text('Mixed grill added for you.'), findsOneWidget);
+    await tapText(tester, 'Mezze platter');
+    await tapText(tester, 'Share with the table');
+    expect(find.text('2 items · 365 EGP'), findsOneWidget);
+
+    // Review: 285 + 240 ÷ 3 = 365, about 466 with service and VAT.
+    await tapText(tester, 'Review order');
+    expect(find.text('≈ 466 EGP'), findsOneWidget);
     await tapText(tester, 'Confirm my order');
 
     // Everyone ordered, so it moves on to deposits (friends already paid).
