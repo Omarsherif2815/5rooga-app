@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rooga/core/money.dart';
+import 'package:rooga/logic/money.dart';
 import 'package:rooga/widgets/amount_text.dart';
 import 'package:rooga/widgets/person_avatar.dart';
 import 'package:rooga/widgets/split_bar.dart';

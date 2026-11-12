@@ -9,11 +9,20 @@ Two user types:
 - **Venue managers**: restaurants, cafés, padel courts, bowling, escape rooms.
 
 ## Tech stack (do not add other packages without asking me first)
+Follows `5rooga — Implementation Plan.md` and the course lectures.
 - Flutter stable, Dart 3, Material 3 (`useMaterial3: true`)
-- State: `flutter_riverpod`
-- Navigation: `go_router`
-- Fonts: `google_fonts` (IBM Plex Sans + IBM Plex Mono)
-- Backend: Firebase (`firebase_core`, `firebase_auth`, `cloud_firestore`). Not set up yet; use fake data until I say so.
+- State: `provider` (ChangeNotifier, `MultiProvider`, `ChangeNotifierProxyProvider`)
+- Navigation: Navigator named routes with `onGenerateRoute`; ids travel as route arguments
+- Fonts: `google_fonts` (IBM Plex Sans + IBM Plex Mono, bundled)
+- Photos: `image_picker`, uploaded to Cloudinary (from phase 1)
+- Backend, phase by phase as in the plan:
+  - Firebase **REST** with `http`: Auth REST (email/password) and Realtime Database (no Firebase SDK
+    except `firebase_core` + `firebase_messaging` in phase 5)
+  - Vercel API (`backend/`): Gemini, payments, notifications. Secrets only in Vercel env vars
+  - `.env` via `flutter_dotenv` (never committed), `shared_preferences`, `hive` for caching
+- Approved for the plan, added when their phase starts: `http`, `flutter_dotenv`, `shared_preferences`,
+  `hive`, `hive_flutter`, `geolocator`, `intl`
+- Screens use fake data until the phase that replaces it.
 - Tests: `flutter_test`
 
 ## Commands
@@ -27,22 +36,29 @@ Two user types:
 ```
 lib/
   main.dart
-  app.dart                  # MaterialApp.router, light + dark theme, ThemeMode.system
-  router.dart               # go_router routes
+  app.dart                  # AppProviders (MultiProvider) + MaterialApp, light/dark theme
+  router.dart               # Routes (names) + onGenerateRoute; screens read ids with
+                            #   ModalRoute.of(context)!.settings.arguments
   theme/
     app_theme.dart          # ThemeData for light and dark
     app_colors.dart         # ThemeExtension<AppColors> (extra colours below)
     app_spacing.dart        # spacing + radius constants
-  core/
+  models/                   # models (toJson/fromJson added in phase 0)
+  services/                 # fake_data.dart now; phase 0 adds db_api, auth_api, backend_api,
+                            #   cloudinary_api, local_cache
+  providers/                # ChangeNotifiers: settings, user, outings, venues, payments
+  logic/                    # pure Dart, no Flutter imports, unit-tested
     money.dart              # Money stored as int piastres, formatting "780 EGP"
-    split/                  # bill-split logic, pure Dart, no Flutter imports
-  data/                     # models, fake data, later Firebase repositories
+    bill_split.dart         # the split (with bill.dart, largest_remainder.dart, explain_share.dart)
+    points.dart             # paying a share: cash/online, points earned and redeemed
+  screens/                  # one folder per area
+    welcome/ shell/ home/ explore/ inbox/ profile/ new_outing/ outing/ menu/ bill/ venue/ dev/
   widgets/                  # shared widgets (TicketCard, SplitBar, StatusChip, PersonAvatar, ...)
-  features/
-    home/
-    outing/
-    bill/
-test/
+backend/                    # (phase 0) Vercel project: api/health.js, later AI, payments, notify
+test/                       # logic/ (bill_split_test, points_test, ...), providers/, screens/
+
+Routes: `/auth` (start and logout, via pushReplacementNamed), member tabs `/`, `/explore`, `/inbox`,
+`/profile`, pages `/new-outing`, `/outing`, `/bill`, `/menu`, and venue manager routes under `/manage`.
 design/                     # PNG screenshots of the approved design, use as visual reference
 ```
 
@@ -134,7 +150,7 @@ Shared widgets to build in `lib/widgets/`:
 - English UI for now; keep strings easy to translate to Arabic later (no text baked into images).
 
 ## Bill-split rules (core logic, must be unit-tested)
-Lives in `lib/core/split/`, pure Dart, no Flutter imports.
+Lives in `lib/logic/` (`bill_split.dart`, `points.dart`), pure Dart, no Flutter imports.
 
 - Store all money as **int piastres** (1 EGP = 100 piastres). Never use double for money.
 - Each person pays: their own items + an equal part of shared items + their part of service and VAT − their own paid deposit.
@@ -159,5 +175,5 @@ Reference example (must be a test):
 ## How to work with me
 - Plan first for anything bigger than a small fix, and wait for my OK before writing code.
 - Work in small steps; one feature per step. Tell me which files you changed.
-- Use fake data until I say the backend is ready.
+- Follow the phases in `5rooga — Implementation Plan.md`; keep fake data until a phase replaces it.
 - If something in this file is unclear or seems wrong, ask instead of guessing.

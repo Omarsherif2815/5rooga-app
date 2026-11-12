@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/models.dart';
+import '../models/models.dart';
 
 /// An icon for each kind of place.
 IconData venueIcon(VenueKind kind) => switch (kind) {

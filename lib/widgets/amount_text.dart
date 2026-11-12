@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/money.dart';
+import '../logic/money.dart';
 import '../theme/app_theme.dart';
 
 /// Money written as "780 EGP" in IBM Plex Mono.

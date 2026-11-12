@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/models.dart';
+import '../models/models.dart';
 import '../theme/app_theme.dart';
 import 'person_avatar.dart';
 

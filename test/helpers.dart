@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rooga/app.dart';
+import 'package:rooga/providers/outings_provider.dart';
+import 'package:rooga/providers/user_provider.dart';
+import 'package:rooga/providers/venues_provider.dart';
 import 'package:rooga/router.dart';
 import 'package:rooga/theme/app_theme.dart';
 
@@ -12,43 +14,53 @@ void usePhoneScreen(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-/// Opens the app's router at [location], for screens that navigate.
+/// Opens the app at the named route [name] (with its [arguments], e.g. an
+/// outing id), using the app's real `onGenerateRoute`.
+///
+/// Pass [outings], [venues] or [user] to start from changed data, and
+/// [clock] to fix the time of day.
 Future<void> pumpRoute(
   WidgetTester tester,
-  String location, {
+  String name, {
+  Object? arguments,
   ThemeMode mode = ThemeMode.light,
-  List<Override> overrides = const [],
+  OutingsProvider? outings,
+  VenuesProvider? venues,
+  UserProvider? user,
+  Clock clock = const Clock(),
 }) async {
   usePhoneScreen(tester);
-  final router = createRouter(initialLocation: location);
-  addTearDown(router.dispose);
-
   await tester.pumpWidget(
-    ProviderScope(
-      overrides: overrides,
-      child: MaterialApp.router(
+    AppProviders(
+      outings: outings,
+      venues: venues,
+      user: user,
+      clock: clock,
+      child: MaterialApp(
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: mode,
         debugShowCheckedModeBanner: false,
-        routerConfig: router,
+        onGenerateInitialRoutes: (_) => [
+          onGenerateRoute(RouteSettings(name: name, arguments: arguments)),
+        ],
+        onGenerateRoute: onGenerateRoute,
       ),
     ),
   );
   await tester.pumpAndSettle();
 }
 
-/// Pumps [child] inside the app's light and dark themes, on a phone-sized
-/// screen.
+/// Pumps [child] inside the app's providers and light or dark theme, on a
+/// phone-sized screen.
 Future<void> pumpThemed(
   WidgetTester tester,
   Widget child, {
   ThemeMode mode = ThemeMode.light,
 }) async {
   usePhoneScreen(tester);
-
   await tester.pumpWidget(
-    ProviderScope(
+    AppProviders(
       child: MaterialApp(
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,

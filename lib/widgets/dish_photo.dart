@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../data/models.dart';
+import '../models/models.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 

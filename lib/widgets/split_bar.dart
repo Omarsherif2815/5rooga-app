@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/money.dart';
+import '../logic/money.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 

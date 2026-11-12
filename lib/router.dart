@@ -1,153 +1,75 @@
-import 'package:go_router/go_router.dart';
+import 'package:flutter/material.dart';
 
-import 'features/bill/bill_screen.dart';
-import 'features/dev/theme_preview_screen.dart';
-import 'features/explore/explore_screen.dart';
-import 'features/home/home_screen.dart';
-import 'features/inbox/inbox_screen.dart';
-import 'features/menu/menu_screen.dart';
-import 'features/new_outing/new_outing_screen.dart';
-import 'features/outing/outing_screen.dart';
-import 'features/profile/profile_screen.dart';
-import 'features/shell/app_shell.dart';
-import 'features/venue/booking_detail_screen.dart';
-import 'features/venue/bookings_screen.dart';
-import 'features/venue/venue_menu_screen.dart';
-import 'features/venue/venue_settings_screen.dart';
-import 'features/venue/venue_shell.dart';
-import 'features/welcome/welcome_screen.dart';
+import 'screens/bill/bill_screen.dart';
+import 'screens/dev/theme_preview_screen.dart';
+import 'screens/menu/menu_screen.dart';
+import 'screens/new_outing/new_outing_screen.dart';
+import 'screens/outing/outing_screen.dart';
+import 'screens/shell/app_shell.dart';
+import 'screens/venue/booking_detail_screen.dart';
+import 'screens/venue/venue_shell.dart';
+import 'screens/welcome/welcome_screen.dart';
 
+/// Route names. Screens that need an id get it as the route's arguments,
+/// e.g. `Navigator.pushNamed(context, Routes.outing, arguments: id)`.
 abstract final class Routes {
-  /// Where the app starts: choose member or venue manager.
-  static const welcome = '/welcome';
+  /// Where the app starts, and where logout goes: sign in as a member or a
+  /// venue manager.
+  static const auth = '/auth';
+
+  // The member's four tabs.
   static const home = '/';
   static const explore = '/explore';
   static const inbox = '/inbox';
   static const profile = '/profile';
+
+  /// Arguments: an optional venue id to start with (String?).
   static const newOuting = '/new-outing';
 
-  static String outing(String id) => '/outing/$id';
-  static String bill(String id) => '/outing/$id/bill';
-  static String menu(String id) => '/outing/$id/menu';
+  /// Arguments: the outing id (String).
+  static const outing = '/outing';
 
-  // Venue manager side (demo: switched to from Profile).
-  static const venue = '/venue';
-  static const venueMenu = '/venue/menu';
-  static const venueSettings = '/venue/settings';
-  static String venueBooking(String id) => '/venue/booking/$id';
+  /// Arguments: the outing id (String).
+  static const bill = '/bill';
+
+  /// Arguments: the outing id (String).
+  static const menu = '/menu';
+
+  // The venue manager's three tabs. Only managers may open /manage routes
+  // (guarded in phase 1).
+  static const manage = '/manage';
+  static const manageMenu = '/manage/menu';
+  static const manageSettings = '/manage/settings';
+
+  /// Arguments: the outing id (String).
+  static const manageBooking = '/manage/booking';
 
   /// Developer-only: the theme and shared widgets preview.
   static const themePreview = '/dev/theme';
 }
 
-GoRouter createRouter({String initialLocation = Routes.home}) {
-  return GoRouter(
-    initialLocation: initialLocation,
-    routes: [
-      GoRoute(
-        path: Routes.welcome,
-        builder: (context, state) => const WelcomeScreen(),
-      ),
-      // The four tabs, each keeping its own history.
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => AppShell(navigationShell: shell),
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.home,
-                builder: (context, state) => const HomeScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.explore,
-                builder: (context, state) => const ExploreScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.inbox,
-                builder: (context, state) => const InboxScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.profile,
-                builder: (context, state) => const ProfileScreen(),
-              ),
-            ],
-          ),
-        ],
-      ),
-      // The venue manager's three tabs.
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => VenueShell(navigationShell: shell),
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.venue,
-                builder: (context, state) => const BookingsScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.venueMenu,
-                builder: (context, state) => const VenueMenuScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.venueSettings,
-                builder: (context, state) => const VenueSettingsScreen(),
-              ),
-            ],
-          ),
-        ],
-      ),
-      GoRoute(
-        path: '/venue/booking/:id',
-        builder: (context, state) =>
-            BookingDetailScreen(outingId: state.pathParameters['id']!),
-      ),
-      // Full-screen pages, shown above the tabs.
-      GoRoute(
-        path: Routes.newOuting,
-        builder: (context, state) =>
-            NewOutingScreen(placeId: state.uri.queryParameters['place']),
-      ),
-      GoRoute(
-        path: '/outing/:id',
-        builder: (context, state) =>
-            OutingScreen(outingId: state.pathParameters['id']!),
-        routes: [
-          GoRoute(
-            path: 'bill',
-            builder: (context, state) =>
-                BillScreen(outingId: state.pathParameters['id']!),
-          ),
-          GoRoute(
-            path: 'menu',
-            builder: (context, state) =>
-                MenuScreen(outingId: state.pathParameters['id']!),
-          ),
-        ],
-      ),
-      GoRoute(
-        path: Routes.themePreview,
-        builder: (context, state) => const ThemePreviewScreen(),
-      ),
-    ],
-  );
+/// Builds the page for a named route (used by MaterialApp.onGenerateRoute).
+/// The [settings] (with any arguments, such as an outing id) go to the
+/// route, and the screen reads them with `ModalRoute.of(context)`.
+/// Route guards come here in phase 1: logged-out users go to [Routes.auth],
+/// and only managers can open the /manage routes.
+Route<dynamic> onGenerateRoute(RouteSettings settings) {
+  final Widget page = switch (settings.name) {
+    Routes.auth => const WelcomeScreen(),
+    Routes.home => const MemberShell(),
+    Routes.explore => const MemberShell(initialTab: MemberTab.explore),
+    Routes.inbox => const MemberShell(initialTab: MemberTab.inbox),
+    Routes.profile => const MemberShell(initialTab: MemberTab.profile),
+    Routes.newOuting => const NewOutingScreen(),
+    Routes.outing => const OutingScreen(),
+    Routes.bill => const BillScreen(),
+    Routes.menu => const MenuScreen(),
+    Routes.manage => const VenueShell(),
+    Routes.manageMenu => const VenueShell(initialTab: VenueTab.menu),
+    Routes.manageSettings => const VenueShell(initialTab: VenueTab.venue),
+    Routes.manageBooking => const BookingDetailScreen(),
+    Routes.themePreview => const ThemePreviewScreen(),
+    _ => const WelcomeScreen(),
+  };
+  return MaterialPageRoute<void>(settings: settings, builder: (_) => page);
 }
