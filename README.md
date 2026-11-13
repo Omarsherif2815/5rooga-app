@@ -257,3 +257,20 @@ Importing at a node replaces only that node (it doesn't touch `venueManagers`). 
 still works after publishing the rules, because the console is not limited by them.
 `seed/database.json` holds both nodes for an **empty** database only: importing it at the root
 replaces the whole database, users included.
+
+## Fresh test data (reset the database)
+
+Old test data (outings, friend codes, accounts from before usernames) can get in the way.
+`tool/fresh_database.dart` builds a clean database: the 6 venues with menus and working hours,
+and one manager account per venue. It only writes a local file.
+
+1. Firebase console → Authentication → Users: delete the old test users. Then **Add user** once
+   per venue: `nile@`, `sakia@`, `strike@`, `padel@`, `locked@`, `puzzle@` + `5rooga.test`.
+2. Run it with each manager's **User UID**:
+   ```
+   dart run tool/fresh_database.dart cafe-nile=<uid> sakia-rooftop=<uid> strike-alley=<uid> smash-padel=<uid> locked-room=<uid> puzzle-box=<uid>
+   ```
+3. Realtime Database → Data → the **root** → ⋮ → Import JSON → `build/fresh_database.json`.
+   This replaces everything in the database.
+4. Publish `database.rules.json` again if it changed, then sign up the members in the app
+   (Create account) so their usernames and search entries are made the normal way.

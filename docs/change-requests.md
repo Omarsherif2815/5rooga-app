@@ -21,6 +21,9 @@ Status: 📝 to do · 🔨 in progress · ✅ done.
 | 12 | 12-hour times with AM / PM everywhere | ✅ |
 | 13 | Venue working hours; booking requests outside them are rejected automatically | ✅ |
 | 14 | Make the full workflow (including payments) testable | ✅ |
+| 15 | Bug: "Unhandled Exception: Request aborted" in the log when a live stream closes | 📝 |
+| 16 | Friend search by part of a name or username, as you type | ✅ |
+| 17 | Fresh test data: a tool that builds a clean database (6 venues, a manager each) | ✅ |
 
 ---
 
@@ -203,6 +206,17 @@ Online payment is simulated (no real money), so it only needs the backend, which
   one pays online with points, one pays cash → manager confirms → settled.
 - Add a small `tool/` script that creates the test accounts and the Café Nile manager in the test
   database, so the test can be repeated quickly.
+
+---
+
+## 15. Bug: unhandled "Request aborted" when a live stream closes
+
+**Seen Nov 13 on the phone log:** when the app leaves an outing (or the stream restarts), pending
+database reads are cancelled and Dart prints `Unhandled Exception: ClientException: Request aborted
+by abortTrigger` with the full request address. That address includes the user's sign-in token, so
+the debug log shows it.
+**Fix:** catch the cancellation where the read is started (it's expected, not an error), and never
+print request URLs that carry `?auth=`. Add a test that closing a stream logs no error.
 
 ---
 

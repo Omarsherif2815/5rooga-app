@@ -169,6 +169,7 @@ class UserProvider extends ChangeNotifier {
       if (profile != null) {
         _user = _withSessionVenue(profile.user);
         _friends = profile.friends;
+        _publish(api, _user);
       }
       _points = points;
       _requests = requests;
@@ -229,6 +230,7 @@ class UserProvider extends ChangeNotifier {
       // Signed out (or someone else signed in) meanwhile: drop it.
       if (_disposed || uid != _session?.uid || _user.id != uid) return;
       _user = _user.copyWith(photoUrl: url);
+      _publish(api, _user);
     } finally {
       if (!_disposed) {
         _uploadingPhoto = false;
@@ -263,6 +265,7 @@ class UserProvider extends ChangeNotifier {
       await api.saveDetails(next);
       // Signed out (or someone else signed in) meanwhile: drop it.
       if (_disposed || uid != _session?.uid || _user.id != uid) return;
+      _publish(api, next);
     }
     _user = next;
     notifyListeners();
@@ -283,58 +286,87 @@ class UserProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Looks up who has the username [text] ("@Sara" works too) and how
-  /// they stand with the user. Null when nobody has it.
+  /// Keeps a member's entry in the people list up to date, so friend
+  /// search finds them (also gives accounts made before the list one).
+  /// Managers aren't listed. A failure is ignored: it's tried again on the
+  /// next sign-in.
+  void _publish(UsersApi api, AppUser user) {
+    if (user.isManager || (user.username ?? '').isEmpty) return;
+    api.publish(user).catchError((Object e) {
+      debugPrint('Updating the people list failed: $e');
+    });
+  }
+
+  /// People whose username or name contains [text] ("@sa" and "sa" both
+  /// work), each with how they stand with the user. Someone who blocked
+  /// the user doesn't show up (change #11).
   ///
-  /// Throws a [FriendException] for text that can't be a username; a failed
-  /// request throws as it came (e.g. `ClientException` offline). In demo
-  /// mode the fake friends' usernames are their names in lowercase.
-  Future<({FoundUser user, FriendStatus status})?> findPerson(
+  /// Throws a [FriendException] for fewer than 2 letters; a failed request
+  /// throws as it came (e.g. `ClientException` offline). In demo mode the
+  /// fake friends and the user are searched.
+  Future<List<({FoundUser user, FriendStatus status})>> searchPeople(
     String text,
   ) async {
-    final username = UsersApi.cleanUsername(text);
-    final error = UsersApi.usernameError(username);
-    if (error != null) throw FriendException(error);
+    final query = UsersApi.cleanUsername(text);
+    if (query.length < 2) {
+      throw const FriendException('Type at least 2 letters.');
+    }
     final api = _api;
     final me = _session?.uid;
-    if (api == null || me == null) return _findDemo(username);
+    if (api == null || me == null) return _searchDemo(query);
 
-    final found = await api.findByUsername(username);
-    // Someone who blocked the user simply doesn't show up (change #11).
-    if (found == null) return null;
-    if (found.uid != me && await api.hasBlocked(found.uid, me)) return null;
+    final found = await api.searchPeople(query);
+    final results = await Future.wait([
+      for (final person in found) _withStatus(api, me, person),
+    ]);
+    return [for (final r in results) ?r];
+  }
+
+  /// [person] with how they stand with [me]; null when they blocked [me].
+  Future<({FoundUser user, FriendStatus status})?> _withStatus(
+    UsersApi api,
+    String me,
+    FoundUser person,
+  ) async {
+    final uid = person.uid;
+    if (uid == me) return (user: person, status: FriendStatus.you);
+    if (await api.hasBlocked(uid, me)) return null;
     final FriendStatus status;
-    if (found.uid == me) {
-      status = FriendStatus.you;
-    } else if (_friends.any((f) => f.id == found.uid)) {
+    if (_friends.any((f) => f.id == uid)) {
       status = FriendStatus.friend;
-    } else if (_requests.any((r) => r.uid == found.uid)) {
+    } else if (_requests.any((r) => r.uid == uid)) {
       // They already asked: accept on Friends, not a second request.
       status = FriendStatus.askedYou;
-    } else if (await api.hasRequest(found.uid, me)) {
+    } else if (await api.hasRequest(uid, me)) {
       status = FriendStatus.requested;
     } else {
       status = FriendStatus.none;
     }
-    return (user: found, status: status);
+    return (user: person, status: status);
   }
 
-  ({FoundUser user, FriendStatus status})? _findDemo(String username) {
-    if (username == _user.username) {
-      return (
-        user: (uid: _user.id, name: _user.name, photoUrl: null),
-        status: FriendStatus.you,
-      );
-    }
-    for (final f in _friends) {
-      if (f.name.toLowerCase() == username) {
-        return (
-          user: (uid: f.id, name: f.name, photoUrl: null),
-          status: FriendStatus.friend,
-        );
-      }
-    }
-    return null;
+  List<({FoundUser user, FriendStatus status})> _searchDemo(String query) {
+    bool matches(String name, String username) =>
+        username.contains(query) || name.toLowerCase().contains(query);
+    final me = _user.username ?? '';
+    return [
+      if (matches(_user.name, me))
+        (
+          user: (uid: _user.id, name: _user.name, username: me, photoUrl: null),
+          status: FriendStatus.you,
+        ),
+      for (final f in _friends)
+        if (matches(f.name, f.name.toLowerCase()))
+          (
+            user: (
+              uid: f.id,
+              name: f.name,
+              username: f.name.toLowerCase(),
+              photoUrl: null,
+            ),
+            status: FriendStatus.friend,
+          ),
+    ];
   }
 
   /// Reads the friends, friend requests and blocked people again (Profile

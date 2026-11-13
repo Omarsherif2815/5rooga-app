@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../providers/user_provider.dart';
+import '../../services/backend_api.dart';
 import '../../services/users_api.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
@@ -45,6 +46,9 @@ class _FriendsScreenState extends State<FriendsScreen> {
       await action();
       text = done;
     } on FriendException catch (e) {
+      text = e.message;
+    } on BackendException catch (e) {
+      // The server's own message, e.g. "You're already friends."
       text = e.message;
     } on http.ClientException {
       text = 'No internet connection.';

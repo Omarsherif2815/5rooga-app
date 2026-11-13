@@ -66,6 +66,13 @@ MockClient server(
       if (friends.isNotEmpty) 'friends': friends,
     },
     'friendRequests/uid-sara' => requests.isEmpty ? null : requests,
+    'people' => {
+      'uid-sara': {'name': 'Sara Hassan', 'username': 'sara'},
+      'uid-omar': {'name': 'Omar Khaled', 'username': 'omar_k'},
+      'uid-ali': {'name': 'Ali Hassan', 'username': 'ali'},
+      'uid-mona': {'name': 'Mona', 'username': 'mona'},
+      'uid-mariam': {'name': 'Mariam Adel', 'username': 'mimi'},
+    },
     'usernames/sara' => 'uid-sara',
     'usernames/omar_k' => 'uid-omar',
     'usernames/ali' => 'uid-ali',
@@ -112,10 +119,33 @@ void main() {
       expect((body['users/uid-sara'] as Map)['username'], 'sara');
     });
 
-    test('findByUsername reads the name of whoever has it', () async {
-      final found = await api([]).findByUsername('omar_k');
-      expect(found, (uid: 'uid-omar', name: 'Omar Khaled', photoUrl: null));
-      expect(await api([]).findByUsername('nobody'), isNull);
+    test('searchPeople matches part of a username or name', () async {
+      List<String> names(List<FoundUser> found) => [
+        for (final p in found) p.name,
+      ];
+      // "has" is in two names; "ali" is a username and part of a name.
+      expect(names(await api([]).searchPeople('has')), [
+        'Ali Hassan',
+        'Sara Hassan',
+      ]);
+      // The exact username comes first, then the rest by name.
+      expect(names(await api([]).searchPeople('ali')), ['Ali Hassan']);
+      expect(names(await api([]).searchPeople('mar')), [
+        'Mariam Adel',
+        'Omar Khaled',
+      ]);
+      expect(await api([]).searchPeople('nobody'), isEmpty);
+    });
+
+    test('createProfile also adds the people entry', () async {
+      final log = <http.Request>[];
+      await api(log).createProfile(session, 'Sara Hassan', 'sara');
+      final body = jsonDecode(log.single.body) as Map<String, dynamic>;
+      expect(body['people/uid-sara'], {
+        'name': 'Sara Hassan',
+        'username': 'sara',
+        'photoUrl': null,
+      });
     });
 
     test('fetchRequests lists the requests, oldest first', () async {
@@ -155,33 +185,52 @@ void main() {
       return (user, log);
     }
 
-    test('findPerson tells how someone stands with you', () async {
+    /// How the one person [text] finds stands with Sara.
+    Future<FriendStatus> statusOf(UserProvider user, String text) async =>
+        (await user.searchPeople(text)).single.status;
+
+    test('searchPeople tells how each person stands with you', () async {
       final (user, _) = await signedIn(
         friends: {
           'uid-omar': {'name': 'Omar'},
         },
       );
-      expect((await user.findPerson('@Sara'))!.status, FriendStatus.you);
-      expect((await user.findPerson('omar_k'))!.status, FriendStatus.friend);
-      expect((await user.findPerson('ali'))!.status, FriendStatus.requested);
-      expect(await user.findPerson('mariam'), isNull);
+      expect(await statusOf(user, '@Sara'), FriendStatus.you);
+      expect(await statusOf(user, 'omar'), FriendStatus.friend);
+      expect(await statusOf(user, 'ali h'), FriendStatus.requested);
+      expect(await statusOf(user, 'mimi'), FriendStatus.none);
       // Mona blocked Sara, so Sara can't find her.
-      expect(await user.findPerson('mona'), isNull);
-      expect(user.findPerson('no'), throwsA(isA<FriendException>()));
+      expect(await user.searchPeople('mona'), isEmpty);
+      expect(user.searchPeople('m'), throwsA(isA<FriendException>()));
+    });
+
+    test('signing in keeps the people entry up to date', () async {
+      final log = <http.Request>[];
+      final client = server(log);
+      UserProvider(
+        UsersApi(DbApi(baseUrl: dbUrl, client: client)),
+        null,
+        null,
+      ).useSession(session);
+      await settle();
+      final publish = log.singleWhere((r) => dbPath(r) == 'people/uid-sara');
+      expect(publish.method, 'PATCH');
+      expect(jsonDecode(publish.body), {
+        'name': 'Sara Hassan',
+        'username': 'sara',
+        'photoUrl': null,
+      });
     });
 
     test(
-      'findPerson: someone who already asked you is not asked back',
+      'searchPeople: someone who already asked you is not asked back',
       () async {
         final (user, _) = await signedIn(
           requests: {
             'uid-omar': {'name': 'Omar Khaled', 'username': 'omar_k'},
           },
         );
-        expect(
-          (await user.findPerson('omar_k'))!.status,
-          FriendStatus.askedYou,
-        );
+        expect(await statusOf(user, 'omar_k'), FriendStatus.askedYou);
       },
     );
 
@@ -253,13 +302,13 @@ void main() {
     });
   });
 
-  test('demo: the fake friends are found by their lowercase names', () async {
+  test('demo: the fake friends are found by part of their names', () async {
     final user = UserProvider();
     expect(user.friends, FakeData.friends);
     expect(user.user.username, 'youssef');
-    expect((await user.findPerson('sara'))!.status, FriendStatus.friend);
-    expect((await user.findPerson('youssef'))!.status, FriendStatus.you);
-    expect(await user.findPerson('nobody'), isNull);
+    expect((await user.searchPeople('sar')).single.status, FriendStatus.friend);
+    expect((await user.searchPeople('yous')).single.status, FriendStatus.you);
+    expect(await user.searchPeople('nobody'), isEmpty);
     expect(user.sendRequest('x'), throwsA(isA<FriendException>()));
   });
 
@@ -283,7 +332,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'nobody');
     await tester.tap(find.byTooltip('Find'));
     await tester.pumpAndSettle();
-    expect(find.text('No one has that username.'), findsOneWidget);
+    expect(find.text('No one matches that.'), findsOneWidget);
 
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
@@ -389,19 +438,23 @@ void main() {
       return log;
     }
 
-    testWidgets('Friends sends a request by username', (tester) async {
+    testWidgets('Friends finds people as you type and sends a request', (
+      tester,
+    ) async {
       final log = await pumpLive(tester, const FriendsScreen());
       await tester.tap(find.text('Add a friend'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'omar_k');
-      await tester.tap(find.byTooltip('Find'));
+      await tester.enterText(find.byType(TextField), 'omar');
+      // The search starts by itself after a short pause.
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       expect(find.text('Omar Khaled'), findsOneWidget);
+      expect(find.text('@omar_k'), findsOneWidget);
 
-      await tester.tap(find.text('Send request'));
+      await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
       expect(find.text('Request sent'), findsOneWidget);
-      expect(find.text('Cancel request'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
       expect(log.last.url.path, '/api/friends/request');
       expect(tester.takeException(), isNull);
     });

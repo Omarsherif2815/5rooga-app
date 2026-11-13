@@ -59,6 +59,11 @@ void main() {
           'createdAt': '2026-11-15T18:02:11.000Z',
         },
         'usernames/sara': 'uid-sara',
+        'people/uid-sara': {
+          'name': 'Sara Hassan',
+          'username': 'sara',
+          'photoUrl': null,
+        },
       });
       expect(user.username, 'sara');
       expect(user.firstName, 'Sara');
@@ -76,6 +81,7 @@ void main() {
         'omar',
       );
       expect(((body as Map)['users/uid-sara'] as Map)['role'], 'venueManager');
+      expect((body as Map).containsKey('people/uid-sara'), isFalse);
     });
 
     test('a taken username (refused by the rules) throws', () async {
@@ -234,6 +240,7 @@ void main() {
     expect((jsonDecode(patch.body) as Map).keys, [
       'users/uid-sara',
       'usernames/sara',
+      'people/uid-sara',
     ]);
     expect(auth.needsProfile, isFalse);
   });

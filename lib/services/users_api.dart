@@ -5,8 +5,14 @@ import 'db_api.dart';
 /// A user's profile and friend list, read from `users/{uid}` in one request.
 typedef UserProfile = ({AppUser user, List<Member> friends});
 
-/// Someone found by their username: their uid, name and photo.
-typedef FoundUser = ({String uid, String name, String? photoUrl});
+/// Someone in the people list (`people/{uid}`): the name, username and
+/// photo that friend search shows.
+typedef FoundUser = ({
+  String uid,
+  String name,
+  String username,
+  String? photoUrl,
+});
 
 /// A friend request someone sent the user: `friendRequests/{me}/{uid}`.
 typedef FriendRequest = ({String uid, String name, String username});
@@ -15,8 +21,8 @@ typedef FriendRequest = ({String uid, String name, String username});
 typedef BlockedUser = ({String uid, String name, String username});
 
 /// Profiles, usernames, friend requests and points: `users/{uid}`,
-/// `usernames/{username}`, `friendRequests/{toUid}/{fromUid}` and
-/// `loyalty/{uid}`.
+/// `usernames/{username}`, `people/{uid}` (the public list friend search
+/// reads), `friendRequests/{toUid}/{fromUid}` and `loyalty/{uid}`.
 ///
 /// Sending and accepting a friend request go through the backend
 /// (`BackendApi`), because they write someone else's data.
@@ -73,32 +79,71 @@ class UsersApi {
   }
 
   /// The root PATCH that creates [user]'s profile and username:
-  /// `users/{uid}` and `usernames/{username}: uid`.
+  /// `users/{uid}`, `usernames/{username}: uid` and a member's `people`
+  /// entry.
   Map<String, Object?> profilePaths(AppUser user) => {
     'users/${user.id}': {
       ...user.toJson(),
       'createdAt': _now().toUtc().toIso8601String(),
     },
     'usernames/${user.username}': user.id,
+    // Managers aren't in friend search (the rules refuse them).
+    if (!user.isManager) 'people/${user.id}': personJson(user),
   };
+
+  /// What friend search shows about [user] (`people/{uid}`).
+  static Map<String, Object?> personJson(AppUser user) => {
+    'name': user.name,
+    'username': user.username,
+    'photoUrl': user.photoUrl,
+  };
+
+  /// Puts [user]'s current name, username and photo in the people list, so
+  /// friend search finds them (a null photo is removed).
+  Future<void> publish(AppUser user) =>
+      _db.patch('people/${user.id}', personJson(user));
+
+  /// Up to [limit] people whose username or name contains [query]
+  /// (lowercase, no "@"). Best matches first: the exact username, then
+  /// usernames and names that start with it, then the rest by name.
+  ///
+  /// Reads the whole people list and filters it here: simple, and fine for
+  /// the number of users a course project has.
+  Future<List<FoundUser>> searchPeople(String query, {int limit = 20}) async {
+    final json = jsonMap(await _db.get('people'));
+    int rank(FoundUser p) {
+      final name = p.name.toLowerCase();
+      if (p.username == query) return 0;
+      if (p.username.startsWith(query) || name.startsWith(query)) return 1;
+      return 2;
+    }
+
+    final found =
+        [
+          for (final e in json.entries)
+            if (e.value is Map)
+              (
+                uid: e.key,
+                name: jsonMap(e.value)['name'] as String? ?? '',
+                username: jsonMap(e.value)['username'] as String? ?? '',
+                photoUrl: jsonMap(e.value)['photoUrl'] as String?,
+              ),
+        ].where(
+          (p) =>
+              p.username.contains(query) ||
+              p.name.toLowerCase().contains(query),
+        );
+    final sorted = found.toList()
+      ..sort((a, b) {
+        final byRank = rank(a).compareTo(rank(b));
+        return byRank != 0 ? byRank : a.name.compareTo(b.name);
+      });
+    return sorted.take(limit).toList();
+  }
 
   /// Gives an older account (made before usernames) its [username].
   Future<void> claimUsername(String uid, String username) =>
       _db.update({'users/$uid/username': username, 'usernames/$username': uid});
-
-  /// The name and photo of whoever has [username], or null when nobody
-  /// has it. (The rules let signed-in users read anyone's name and photo.)
-  Future<FoundUser?> findByUsername(String username) async {
-    final uid = await uidOf(username);
-    if (uid == null) return null;
-    final name = await _db.get('users/$uid/name');
-    final photo = await _db.get('users/$uid/photoUrl');
-    return (
-      uid: uid,
-      name: name is String ? name : '',
-      photoUrl: photo is String ? photo : null,
-    );
-  }
 
   /// The friend requests sent to [uid], oldest first.
   Future<List<FriendRequest>> fetchRequests(String uid) async {

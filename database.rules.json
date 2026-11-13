@@ -64,6 +64,25 @@
         }
       }
     },
+    "people": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'username']) && newData.child('username').val() === newData.parent().parent().child('users/' + $uid + '/username').val() && newData.parent().parent().child('users/' + $uid + '/role').val() === 'member'",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+        },
+        "username": {
+          ".validate": "newData.isString()"
+        },
+        "photoUrl": {
+          ".validate": "newData.isString() && newData.val().beginsWith('https://')"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "usernames": {
       "$username": {
         ".read": true,

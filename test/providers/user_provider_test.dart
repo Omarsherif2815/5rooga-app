@@ -107,7 +107,13 @@ void main() {
     expect([for (final f in user.friends) f.name], ['Omar']);
     expect(
       [for (final r in requests) dbPath(r)],
-      ['users/uid-sara', 'loyalty/uid-sara', 'friendRequests/uid-sara'],
+      // The people list is updated once the profile is known.
+      [
+        'users/uid-sara',
+        'loyalty/uid-sara',
+        'friendRequests/uid-sara',
+        'people/uid-sara',
+      ],
     );
   });
 
@@ -128,7 +134,8 @@ void main() {
     await settle();
     user.useSession(sessionFor('uid-sara'));
     await settle();
-    expect(requests, hasLength(3));
+    // Profile, points, requests and the people list: once, not twice.
+    expect(requests, hasLength(4));
   });
 
   test('live: sign-out empties everything', () async {

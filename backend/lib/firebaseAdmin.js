@@ -7,22 +7,59 @@ import { getDatabase } from 'firebase-admin/database';
 import { getMessaging } from 'firebase-admin/messaging';
 import { HttpError } from './http.js';
 
-// True when both env vars are there (used by /api/health; never shows values).
+// Reads the service account key the way it is usually pasted into Vercel:
+// as the JSON file (one line or many), wrapped in quotes by mistake, or
+// with real line breaks inside "private_key" instead of \n. Returns null
+// when it still isn't a key.
+export function parseServiceAccount(raw) {
+  if (!raw) return null;
+  let text = raw.trim();
+  if ((text.startsWith("'") && text.endsWith("'")) || (text.startsWith('"') && text.endsWith('"'))) {
+    text = text.slice(1, -1);
+  }
+  const attempts = [
+    text,
+    // Line breaks pasted inside the strings: make them \n again.
+    text.replace(/\r?\n/g, '\\n'),
+    // Escaped quotes, e.g. {\"type\": ...}.
+    text.replace(/\\"/g, '"'),
+  ];
+  for (const attempt of attempts) {
+    try {
+      const account = JSON.parse(attempt);
+      if (account && account.private_key && account.client_email) {
+        // A doubly escaped key has "\\n" left in it: make those real breaks.
+        account.private_key = account.private_key.replace(/\\n/g, '\n');
+        return account;
+      }
+    } catch {
+      // try the next form
+    }
+  }
+  return null;
+}
+
+// True when both env vars are there and the key can be read (used by
+// /api/health; never shows values).
 export function firebaseConfigured() {
-  return Boolean(process.env.FIREBASE_SERVICE_ACCOUNT && process.env.DATABASE_URL);
+  return Boolean(
+    process.env.DATABASE_URL && parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT),
+  );
 }
 
 // The admin app. Without the env vars it throws a 503 instead of crashing.
 function app() {
   if (getApps().length > 0) return getApps()[0];
-  if (!firebaseConfigured()) {
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT || !process.env.DATABASE_URL) {
     throw new HttpError(503, 'NOT_SET_UP', "The server isn't connected to Firebase yet.");
   }
-  let account;
-  try {
-    account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-  } catch {
-    throw new HttpError(503, 'NOT_SET_UP', 'FIREBASE_SERVICE_ACCOUNT is not valid JSON.');
+  const account = parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT);
+  if (!account) {
+    throw new HttpError(
+      503,
+      'NOT_SET_UP',
+      'The server key (FIREBASE_SERVICE_ACCOUNT in Vercel) is not valid. Paste the whole service account JSON file again.',
+    );
   }
   return initializeApp({ credential: cert(account), databaseURL: process.env.DATABASE_URL });
 }
