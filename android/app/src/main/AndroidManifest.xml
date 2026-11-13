@@ -4,7 +4,7 @@
     <!-- "Near me" on Explore: a rough position (about a city block) is enough. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
-        android:label="rooga"
+        android:label="5rooga"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "674019697690",
+    "firebase_url": "https://rooga-e5a9d-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "rooga-e5a9d",
+    "storage_bucket": "rooga-e5a9d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:674019697690:android:e4e910dbd6e34109cedda3",
+        "android_client_info": {
+          "package_name": "com.example.rooga"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAeaFM7mBLeTwaxKFR_-zjuGsCPMu38Sm4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
