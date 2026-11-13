@@ -20,15 +20,12 @@ Future<void> pumpPhoto(
   MenuItem item, {
   double? width = 56,
   double? height = 56,
-  ThemeMode mode = ThemeMode.light,
 }) async {
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: mode,
+      theme: AppTheme.dark,
       home: Scaffold(
         body: Center(
           child: DishPhoto(item: item, width: width, height: height),
@@ -88,9 +85,7 @@ void main() {
       final fallback = image.errorBuilder!(context, Exception('404'), null);
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          themeMode: ThemeMode.dark,
+          theme: AppTheme.dark,
           home: Scaffold(body: Center(child: fallback)),
         ),
       );

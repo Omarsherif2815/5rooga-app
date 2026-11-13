@@ -176,7 +176,7 @@ void main() {
       name: 'Youssef Adel',
       email: 'youssef@5rooga.test',
       role: UserRole.member,
-      friendCode: 'K7P2QX',
+      username: 'youssef',
     );
     final json = user.toJson();
     // Points live at loyalty/{uid}, not in the profile.
@@ -184,7 +184,7 @@ void main() {
     final userBack = AppUser.fromJson('u1', roundTrip(json));
     expect(userBack.role, UserRole.member);
     expect(userBack.email, 'youssef@5rooga.test');
-    expect(userBack.friendCode, 'K7P2QX');
+    expect(userBack.username, 'youssef');
     expect(userBack.firstName, 'Youssef');
     expect(userBack.photoUrl, isNull);
 

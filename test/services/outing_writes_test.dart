@@ -240,37 +240,29 @@ void main() {
         OutingWrites.firstStatus(const [
           FakeData.cafeNile,
           FakeData.smashPadel,
-        ], venueHasManager: true),
+        ]),
         OutingStatus.vote,
       );
     });
 
     test('otherwise it starts with the place\'s first step', () {
       expect(
-        OutingWrites.firstStatus(const [
-          FakeData.cafeNile,
-        ], venueHasManager: true),
+        OutingWrites.firstStatus(const [FakeData.cafeNile]),
         OutingStatus.order,
       );
       expect(
-        OutingWrites.firstStatus(const [
-          FakeData.smashPadel,
-        ], venueHasManager: true),
+        OutingWrites.firstStatus(const [FakeData.smashPadel]),
         OutingStatus.deposits,
       );
       expect(
-        OutingWrites.firstStatus(const [plain], venueHasManager: true),
+        OutingWrites.firstStatus(const [plain]),
         OutingStatus.pendingVenue,
-      );
-      expect(
-        OutingWrites.firstStatus(const [plain], venueHasManager: false),
-        OutingStatus.confirmed,
       );
     });
 
     test('statusAfter walks order, deposits, then the booking', () {
-      OutingStatus after(OutingStatus from, Venue v, {bool manager = true}) =>
-          OutingWrites.statusAfter(from, v, venueHasManager: manager);
+      OutingStatus after(OutingStatus from, Venue v) =>
+          OutingWrites.statusAfter(from, v);
 
       expect(after(OutingStatus.vote, FakeData.cafeNile), OutingStatus.order);
       expect(
@@ -280,10 +272,6 @@ void main() {
       expect(
         after(OutingStatus.deposits, FakeData.cafeNile),
         OutingStatus.pendingVenue,
-      );
-      expect(
-        after(OutingStatus.deposits, FakeData.cafeNile, manager: false),
-        OutingStatus.confirmed,
       );
       expect(
         after(OutingStatus.vote, FakeData.smashPadel),

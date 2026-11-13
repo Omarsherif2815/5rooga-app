@@ -67,29 +67,23 @@ void main() {
     expect(tester.getSize(find.byType(PersonAvatar)), const Size(36, 36));
   });
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('TicketCard lays out both ways (${mode.name})', (tester) async {
-      await pumpThemed(
-        tester,
-        const Scaffold(
-          body: Padding(
-            padding: EdgeInsets.all(16),
-            child: Column(
-              children: [
-                TicketCard(first: Text('Top'), second: Text('Bottom')),
-                TicketCard.sideways(
-                  first: Text('Invite'),
-                  second: Text('Join'),
-                ),
-              ],
-            ),
+  testWidgets('TicketCard lays out both ways', (tester) async {
+    await pumpThemed(
+      tester,
+      const Scaffold(
+        body: Padding(
+          padding: EdgeInsets.all(16),
+          child: Column(
+            children: [
+              TicketCard(first: Text('Top'), second: Text('Bottom')),
+              TicketCard.sideways(first: Text('Invite'), second: Text('Join')),
+            ],
           ),
         ),
-        mode: mode,
-      );
-      expect(find.text('Top'), findsOneWidget);
-      expect(find.text('Join'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
+      ),
+    );
+    expect(find.text('Top'), findsOneWidget);
+    expect(find.text('Join'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

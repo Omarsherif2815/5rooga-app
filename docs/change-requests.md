@@ -1,0 +1,223 @@
+# Change requests
+
+Changes asked for after the first full build (Nov 13, 2026). Built on Nov 13 except #5 (needs the
+icon image). Known small gap: the Friends list shows name and photo, not the @username.
+Each item: what you asked for, what it means in the app, and what has to be decided or checked.
+Status: 📝 to do · 🔨 in progress · ✅ done.
+
+| # | Change | Status |
+|---|---|---|
+| 1 | Venue managers don't sign up; the admin creates their accounts, and every venue has a manager | ✅ |
+| 2 | Dark mode only (remove light mode) | ✅ |
+| 3 | Unique username at sign-up; friend requests by username that both people accept | ✅ |
+| 4 | Remove "Theme preview" from Profile | ✅ |
+| 5 | New app icon | 📝 |
+| 6 | Redesign sign in / sign up (friendlier, better looking) | ✅ |
+| 7 | No first screen asking "venue manager or friend group" | ✅ |
+| 8 | Richer Edit profile | ✅ |
+| 9 | AI suggestions don't work | ✅ |
+| 10 | Notifications get their own screen; the Inbox tab is replaced by another screen | ✅ |
+| 11 | Friends list in Profile: see friends, remove a friend, block someone | ✅ |
+| 12 | 12-hour times with AM / PM everywhere | ✅ |
+| 13 | Venue working hours; booking requests outside them are rejected automatically | ✅ |
+| 14 | Make the full workflow (including payments) testable | ✅ |
+
+---
+
+## 1. Venue manager accounts come from the admin
+
+**Asked:** venue managers don't sign up. The admin gives them an account. Every venue is linked to a
+manager.
+
+**What changes**
+- Remove the manager sign-up path and the "claim or create a venue" setup screen.
+- The admin (you) creates each manager account in the Firebase console: Authentication → Add user, then
+  in the Realtime Database set `users/{uid}/role = "manager"` and `venueManagers/{venueId} = uid`.
+  A short step-by-step goes in the README. (Optional later: a small admin script in `tool/`.)
+- After sign-in the app reads the role and opens the member tabs or the manager screens.
+- Every venue has a manager, so the "venue with no manager" code goes: automatic booking, the
+  organizer confirming cash (`OrganizerCashCard`), and the matching rules and backend branches.
+  This makes the code smaller.
+- Update the security rules so nobody can make themselves a manager or claim a venue from the app.
+
+**To check:** the seed venues need a manager each for the demo (at least Café Nile).
+
+## 2. Dark mode only
+
+**What changes:** the app always uses the dark theme. Remove the light theme, the theme switch in
+Profile and the saved theme setting. Update CLAUDE.md ("every screen must work in both light and dark
+mode" becomes dark only) and the tests that run in light mode.
+
+## 3. Usernames and friend requests
+
+**Problem found (Nov 13):** adding a friend doesn't work. Friend codes are only written when an
+account's profile is first created; accounts made before the rules were published (or before the
+code index existed) have no code anyone can find. Friendship is also one-way today. This whole path
+is replaced below, so it isn't patched.
+
+**Asked:** a unique username at sign-up; add friends by username; the other person gets a
+notification "X sent you a friend request"; when they accept, **both** are friends.
+
+**What changes**
+- Sign-up asks for a username: 3–20 characters, lowercase letters, numbers and `_`, checked as you
+  type ("taken" / "available"). Stored at `users/{uid}/username` plus an index
+  `usernames/{username} = uid`; a security rule makes the index first come, first served, so two
+  people can't take the same name.
+- **Add friend:** type a username, see the match (name and photo), tap **Send request**.
+- **Friend requests:** stored at `friendRequests/{toUid}/{fromUid}`. The other person gets an
+  in-app notification and a push ("Sara sent you a friend request") with **Accept** / **Decline**.
+- **Accept** makes the friendship two-way: `users/A/friends/B` and `users/B/friends/A` are written
+  together. That write touches someone else's data, so it goes through the backend
+  (`POST /api/friends/accept`), which checks that the request exists first. The same endpoint sends
+  the "accepted" notification back to the sender.
+- Friend codes are removed (model, API, rules, Profile card, tests).
+- Existing accounts without a username are asked to pick one the next time they open the app.
+
+**Defaults:** search by exact username only; a pending request can be cancelled by the sender; you
+can't send a request to someone who blocked you (#11) — they simply don't show up.
+
+## 4. Remove Theme preview from Profile
+
+Remove the Profile entry, the `/dev/theme` route and `lib/screens/dev/theme_preview_screen.dart`,
+plus its test. CLAUDE.md's folder list is updated.
+
+## 5. New app icon
+
+**Needs from you:** the icon image (a square PNG, 1024 × 1024, no text), or ask me to design one in
+the Ledger style (deep teal, ticket cut, "5").
+**How:** either by hand (Android `mipmap-*` sizes + adaptive icon, iOS `AppIcon` set), or with the
+`flutter_launcher_icons` dev package, which needs your OK because it's a new package.
+
+## 6. Better sign in / sign up screens
+
+**Asked:** more user friendly and better looking.
+**Plan:** one screen with a clear header (logo + "Split the bill, not the friendship" style line),
+Sign in / Create account as a SegmentedButton, large fields with icons, show/hide password, inline
+error messages, "Forgot password?" (Firebase sends the reset email), a loading state on the button,
+and a friendly error when there's no internet. Sign-up asks for name, username (#3), email and
+password. Matches the Ledger design and the screenshots in `design/`.
+
+## 7. No "manager or friend group" first screen
+
+**What changes:** the app opens straight to sign in. Members create an account there; managers just
+sign in with the account the admin gave them (#1). The app picks the right home from the role.
+**Demo mode (no keys):** the sign-in screen shows two small "Try the demo as Youssef" /
+"Try the demo as Café Nile" buttons instead, so the demo still works without a database.
+
+## 8. Richer Edit profile
+
+**Today:** only the name and the photo.
+**Proposed fields:** name, username (#3), photo, phone number (optional), bio / one line about you,
+favourite kinds of places (cafés, padel, bowling, escape rooms...), and dietary notes (vegetarian,
+no pork...). The favourites can feed the AI venue suggestions (#9), which makes the AI use real
+member data. Email stays read-only; "Change password" sends a reset email.
+**To decide:** which of these you want (default: all of them).
+
+## 9. AI suggestions don't work
+
+**Checked on Nov 13:**
+- The backend answers: `/api/health` shows Gemini and Firebase as set up.
+- The AI endpoint is up and correctly refuses a request without a sign-in token (401).
+- Vercel shows **no AI errors** in its logs, so the app's requests probably never reach the backend.
+
+**Likely causes to check, in order**
+1. The app was started before `BACKEND_URL` was added to `.env`. `.env` is packed into the app when
+   it's built, so a hot reload isn't enough: stop the app and run it again.
+2. The app was in demo mode (no `DATABASE_URL` / `FIREBASE_API_KEY`), where AI is off by design.
+3. The Gemini model name or key is refused by Google (would show as a 502 in the Vercel logs).
+
+**Fix:** reproduce on the phone with the logs open, fix the cause, and make the error message in the
+app say which of these happened.
+
+## 10. Notifications screen, and a new tab instead of Inbox
+
+**What the Inbox is today:** not messaging. It has two parts:
+- **Needs you:** things waiting for you (an invite to answer, a vote, your order, a deposit or
+  payment).
+- **Updates:** the notifications (booking accepted, bill closed, cash confirmed...).
+
+**Asked:** notifications open their own screen, and the Inbox tab is replaced by something else.
+
+**Plan**
+- New **Notifications** screen, opened from a bell icon (with an unread badge) in the Home app bar.
+  Tapping a push notification opens the outing it's about, as now; the Notifications screen lists
+  them all.
+- "Needs you" moves to the top of **Home** (it already shows the most urgent things).
+- The Inbox tab becomes an **Outings** tab: all your outings, split into Upcoming and Past, with
+  search. Past outings show what you paid, so it doubles as a history.
+
+**To decide:** Outings tab [default], or something else (for example Friends).
+
+---
+
+## 11. Friends list in Profile (remove, block)
+
+**Asked:** see your friends, remove a friend, or block someone, from the Profile section.
+
+**What changes**
+- Profile gets a **Friends** row ("12 friends") that opens a Friends screen: the list (photo, name,
+  username), plus a **Requests** section on top for pending requests (#3).
+- Each friend has a menu: **Remove friend** (removes it on both sides, through the backend) and
+  **Block** (also removes the friendship).
+- Blocked people are stored at `users/{uid}/blocked/{otherUid}`. A blocked person can't find you by
+  username, can't send you requests and can't invite you to outings. A **Blocked** section lets you
+  unblock.
+- Each of these asks for confirmation first.
+
+## 12. 12-hour times with AM / PM
+
+**Asked:** no 24-hour times; the user picks AM or PM.
+
+**What changes:** every time shown in the app uses the 12-hour format ("8:30 PM"), and every time
+picker (New outing, Edit outing, venue hours in #13) is the 12-hour picker with AM / PM.
+Times are still stored the same way in the database, so nothing else breaks.
+
+## 13. Venue working hours, outside hours rejected automatically
+
+**Asked:** the venue manager sets working hours; any booking outside them is rejected automatically.
+
+**What changes**
+- Venue settings get **Working hours**: for each day, open / closed and an opening and closing time
+  (12-hour, AM / PM). Late nights are allowed ("6:00 PM – 2:00 AM" runs past midnight).
+- Stored at `venues/{venueId}/hours/{mon..sun} = {open: "18:00", close: "02:00"}` (or closed).
+- The venue page in Explore shows the hours and "Open now" / "Closed".
+- On **New outing**, places that are closed at the chosen time are marked "Closed then", and you
+  can't send a booking request for that time.
+- If a request still arrives outside the hours (for example the hours changed in between), the
+  backend rejects it automatically with the reason "Outside working hours", and the organizer gets
+  the usual "Booking rejected" notification.
+- A pure function `isOpenAt(hours, dateTime)` in `lib/logic/` (and the same check in the backend),
+  unit-tested for normal days, past-midnight hours and closed days.
+
+**Default:** the seed venues get sensible hours (cafés 9 AM – 1 AM, padel 7 AM – 12 AM...).
+
+## 14. Testing the full workflow, including payments
+
+**Today:** the workflow can't be tested end to end because adding friends fails (#3), and payments
+can't be tried yet.
+
+**After #1 and #3** the full test is: two members who are friends, plus the Café Nile manager.
+Online payment is simulated (no real money), so it only needs the backend, which works now.
+**To do then:**
+- Write a step-by-step test in `docs/live-checks.md`: invite → vote → order → book → close bill →
+  one pays online with points, one pays cash → manager confirms → settled.
+- Add a small `tool/` script that creates the test accounts and the Café Nile manager in the test
+  database, so the test can be repeated quickly.
+
+---
+
+## Suggested order
+
+1. #4 Remove Theme preview and #2 Dark mode only (small, removes code).
+2. #1 + #7 Admin-made manager accounts and no role screen (they change the same files).
+3. #3 Usernames and friend requests, then #6 the new sign in / sign up (it uses usernames).
+4. #11 Friends list with remove and block.
+5. #14 Test the whole workflow end to end, including payments.
+6. #12 12-hour times, then #13 working hours.
+7. #10 Notifications screen + Outings tab.
+8. #8 Richer profile, then #9 AI (the profile data can feed the AI).
+9. #5 App icon (when the image is ready).
+
+Every step ends with `dart format .`, `flutter analyze`, `flutter test`, and an update to
+`docs/requirements.md` if a course row is affected (the course needs registration: members still
+sign up, so B1 stays met).

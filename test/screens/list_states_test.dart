@@ -73,7 +73,6 @@ class _ManagerAuth extends AuthProvider {
 Future<_ListApi> _open(
   WidgetTester tester,
   String route, {
-  ThemeMode mode = ThemeMode.light,
   bool manager = false,
 }) async {
   final api = _ListApi();
@@ -83,9 +82,7 @@ Future<_ListApi> _open(
       auth: manager ? _ManagerAuth() : null,
       outings: OutingsProvider(null, api),
       child: MaterialApp(
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        themeMode: mode,
+        theme: AppTheme.dark,
         onGenerateInitialRoutes: (_) => [
           onGenerateRoute(RouteSettings(name: route)),
         ],
@@ -103,7 +100,7 @@ void main() {
     testWidgets('spinner, then an error with Retry, then empty', (
       tester,
     ) async {
-      final api = await _open(tester, Routes.home, mode: ThemeMode.dark);
+      final api = await _open(tester, Routes.home);
       expect(find.bySemanticsLabel('Loading your outings'), findsOneWidget);
       expect(find.textContaining('No outings yet'), findsNothing);
 
@@ -154,20 +151,23 @@ void main() {
     });
   });
 
-  group('Inbox', () {
-    testWidgets('an empty list says "All done!"', (tester) async {
-      final api = await _open(tester, Routes.inbox);
-      expect(find.bySemanticsLabel('Loading your inbox'), findsOneWidget);
+  group('Outings tab', () {
+    testWidgets('an empty list says so', (tester) async {
+      final api = await _open(tester, Routes.outings);
+      expect(find.bySemanticsLabel('Loading your outings'), findsOneWidget);
 
       api.index.add({});
       await tester.pump();
-      expect(find.text('All done!'), findsOneWidget);
+      expect(
+        find.text('No upcoming outings. Plan one from Home.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a refused list shows the error with Retry (dark)', (
       tester,
     ) async {
-      final api = await _open(tester, Routes.inbox, mode: ThemeMode.dark);
+      final api = await _open(tester, Routes.outings);
       api.index.addError(const DbReadDenied());
       await tester.pump();
 
@@ -206,7 +206,7 @@ void main() {
     // though the whole 56 dp bar is labelled "Search places or areas".
     for (final route in [
       Routes.home,
-      Routes.inbox,
+      Routes.notifications,
       Routes.profile,
       Routes.manage,
       Routes.manageMenu,
@@ -215,7 +215,7 @@ void main() {
       testWidgets('$route: 48 dp targets, every button labelled (dark)', (
         tester,
       ) async {
-        await pumpRoute(tester, route, mode: ThemeMode.dark);
+        await pumpRoute(tester, route);
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       });

@@ -14,7 +14,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   GoogleFonts.config.allowRuntimeFetching = false;
 
   // Creating the styles starts loading every font the app uses.
-  AppTheme.light;
   AppTheme.dark;
   GoogleFonts.ibmPlexMono(fontWeight: FontWeight.w600);
   await GoogleFonts.pendingFonts();

@@ -1,19 +1,22 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/models.dart';
+import '../services/backend_api.dart';
 import '../services/cloudinary_api.dart';
 import '../services/fake_data.dart';
 import '../services/users_api.dart';
 
-/// The signed-in user: their profile, points balance and friends.
+/// The signed-in user: their profile, points balance, friends and the
+/// friend requests sent to them.
 ///
 /// Without a [UsersApi] (demo mode and widget tests) it is always Youssef
-/// with 240 points and the fake friends. In live mode it follows the
+/// with 240 points and the fake friends (whose usernames are their names in
+/// lowercase, e.g. "sara"). In live mode it follows the
 /// session (see [useSession]): it reads `users/{uid}` and `loyalty/{uid}`
 /// after sign-in and empties itself after sign-out. With a [CloudinaryApi]
 /// as well, the user can set a profile photo ([setPhoto]).
 class UserProvider extends ChangeNotifier {
-  UserProvider([this._api, this._cloudinary])
+  UserProvider([this._api, this._cloudinary, this._backend])
     : _user = _api == null ? demoUser : _blank(null),
       _points = _api == null ? demoPoints : 0,
       _friends = _api == null ? FakeData.friends : const [],
@@ -25,7 +28,7 @@ class UserProvider extends ChangeNotifier {
     name: 'Youssef',
     email: 'youssef@5rooga.test',
     role: UserRole.member,
-    friendCode: 'K7P2QX',
+    username: 'youssef',
   );
 
   /// The demo points balance, from the reference example.
@@ -33,9 +36,14 @@ class UserProvider extends ChangeNotifier {
 
   final UsersApi? _api;
   final CloudinaryApi? _cloudinary;
+
+  /// Sends and accepts friend requests (they write someone else's data).
+  final BackendApi? _backend;
   AppUser _user;
   int _points;
   List<Member> _friends;
+  List<FriendRequest> _requests = const [];
+  List<BlockedUser> _blocked = const [];
   List<PointsEntry> _history;
   var _historyLoading = false;
   String? _historyError;
@@ -53,6 +61,14 @@ class UserProvider extends ChangeNotifier {
 
   /// People the user can invite to an outing.
   List<Member> get friends => _friends;
+
+  /// Friend requests waiting for the user's answer, oldest first
+  /// (`friendRequests/{uid}`; none in demo mode).
+  List<FriendRequest> get requests => _requests;
+
+  /// People the user blocked (`users/{uid}/blocked`), read by
+  /// [refreshFriends]; they can't find or invite the user.
+  List<BlockedUser> get blocked => _blocked;
 
   /// Points earned and used, newest first (`pointsHistory/{uid}`). Live,
   /// it is read when Rewards opens ([loadHistory]).
@@ -111,8 +127,8 @@ class UserProvider extends ChangeNotifier {
     Future.microtask(uid == null ? _clear : load);
   }
 
-  /// A manager who has just claimed or added a venue: the session has the
-  /// new venue before `users/{uid}` is read again, so take it from there.
+  /// A manager whose session already has their venue (read at sign-in)
+  /// before `users/{uid}` is read here, so take it from there.
   /// (This runs during a build, so the notify waits for a microtask.)
   void _followVenue() {
     final next = _withSessionVenue(_user);
@@ -147,6 +163,7 @@ class UserProvider extends ChangeNotifier {
     try {
       final profile = await api.fetch(uid);
       final points = await api.fetchPoints(uid);
+      final requests = await api.fetchRequests(uid);
       // Signed out (or someone else signed in) while loading: drop it.
       if (_disposed || uid != _session?.uid) return;
       if (profile != null) {
@@ -154,6 +171,7 @@ class UserProvider extends ChangeNotifier {
         _friends = profile.friends;
       }
       _points = points;
+      _requests = requests;
       _loaded = profile != null;
     } on Exception catch (e) {
       if (_disposed || uid != _session?.uid) return;
@@ -219,23 +237,34 @@ class UserProvider extends ChangeNotifier {
     }
   }
 
-  /// Changes the display name to [name] (trimmed). Live, it is saved at
-  /// `users/{uid}/name` first and throws when that fails (the old name then
-  /// stays); in demo mode it only changes in memory.
-  Future<void> setName(String name) async {
-    final trimmed = name.trim();
+  /// Saves the Edit profile fields (text is trimmed; an empty field is
+  /// cleared). Live, they are saved at `users/{uid}` first and this throws
+  /// when that fails (the old profile then stays); in demo mode they only
+  /// change in memory.
+  Future<void> saveDetails({
+    required String name,
+    String phone = '',
+    String bio = '',
+    String diet = '',
+    Set<String> favourites = const {},
+  }) async {
+    String? orNull(String text) => text.trim().isEmpty ? null : text.trim();
+    final next = _user.withDetails(
+      name: name.trim(),
+      phone: orNull(phone),
+      bio: orNull(bio),
+      diet: orNull(diet),
+      favourites: favourites,
+    );
     final api = _api;
-    if (api == null) {
-      _user = _user.copyWith(name: trimmed);
-      notifyListeners();
-      return;
+    if (api != null) {
+      final uid = _session?.uid;
+      if (uid == null || _disposed || _user.id != uid) return;
+      await api.saveDetails(next);
+      // Signed out (or someone else signed in) meanwhile: drop it.
+      if (_disposed || uid != _session?.uid || _user.id != uid) return;
     }
-    final uid = _session?.uid;
-    if (uid == null || _disposed) return;
-    await api.setName(uid, trimmed);
-    // Signed out (or someone else signed in) meanwhile: drop it.
-    if (_disposed || uid != _session?.uid || _user.id != uid) return;
-    _user = _user.copyWith(name: trimmed);
+    _user = next;
     notifyListeners();
   }
 
@@ -244,6 +273,8 @@ class UserProvider extends ChangeNotifier {
     _user = _blank(null);
     _points = 0;
     _friends = const [];
+    _requests = const [];
+    _blocked = const [];
     _history = const [];
     _historyError = null;
     _loaded = false;
@@ -252,47 +283,173 @@ class UserProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Adds the person whose friend code is [text] to the friend list
-  /// (`users/{me}/friends/{uid}`), so they can be invited to outings.
-  /// Friends are one-way: they don't get the user back until they add the
-  /// user's code too.
+  /// Looks up who has the username [text] ("@Sara" works too) and how
+  /// they stand with the user. Null when nobody has it.
   ///
-  /// Returns the friend. Someone who is already a friend is returned as is,
-  /// with nothing written. Throws a [FriendCodeException] (with the text to
-  /// show) for a code that can't be added; a failed request throws as it
-  /// came (e.g. `ClientException` offline). In demo mode no code belongs to
-  /// anyone, so only the error texts can be seen.
-  Future<Member> addFriend(String text) async {
-    final code = UsersApi.normalizeCode(text);
-    if (code == null) throw const FriendCodeException.badFormat();
-    if (code == _user.friendCode) throw const FriendCodeException.own();
+  /// Throws a [FriendException] for text that can't be a username; a failed
+  /// request throws as it came (e.g. `ClientException` offline). In demo
+  /// mode the fake friends' usernames are their names in lowercase.
+  Future<({FoundUser user, FriendStatus status})?> findPerson(
+    String text,
+  ) async {
+    final username = UsersApi.cleanUsername(text);
+    final error = UsersApi.usernameError(username);
+    if (error != null) throw FriendException(error);
+    final api = _api;
+    final me = _session?.uid;
+    if (api == null || me == null) return _findDemo(username);
+
+    final found = await api.findByUsername(username);
+    // Someone who blocked the user simply doesn't show up (change #11).
+    if (found == null) return null;
+    if (found.uid != me && await api.hasBlocked(found.uid, me)) return null;
+    final FriendStatus status;
+    if (found.uid == me) {
+      status = FriendStatus.you;
+    } else if (_friends.any((f) => f.id == found.uid)) {
+      status = FriendStatus.friend;
+    } else if (_requests.any((r) => r.uid == found.uid)) {
+      // They already asked: accept on Friends, not a second request.
+      status = FriendStatus.askedYou;
+    } else if (await api.hasRequest(found.uid, me)) {
+      status = FriendStatus.requested;
+    } else {
+      status = FriendStatus.none;
+    }
+    return (user: found, status: status);
+  }
+
+  ({FoundUser user, FriendStatus status})? _findDemo(String username) {
+    if (username == _user.username) {
+      return (
+        user: (uid: _user.id, name: _user.name, photoUrl: null),
+        status: FriendStatus.you,
+      );
+    }
+    for (final f in _friends) {
+      if (f.name.toLowerCase() == username) {
+        return (
+          user: (uid: f.id, name: f.name, photoUrl: null),
+          status: FriendStatus.friend,
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Reads the friends, friend requests and blocked people again (Profile
+  /// and Friends do it when they open, so changes since sign-in show).
+  /// Errors are ignored: the old lists stay.
+  Future<void> refreshFriends() async {
     final api = _api;
     final uid = _session?.uid;
-    if (api == null || uid == null) throw const FriendCodeException.notFound();
+    if (api == null || uid == null || _disposed) return;
+    try {
+      final profile = await api.fetch(uid);
+      final requests = await api.fetchRequests(uid);
+      final blocked = await api.fetchBlocked(uid);
+      if (_disposed || uid != _session?.uid) return;
+      if (profile != null) _friends = profile.friends;
+      _requests = requests;
+      _blocked = blocked;
+      notifyListeners();
+    } on Exception {
+      return;
+    }
+  }
 
-    final owner = await api.lookupCode(code);
-    if (owner == null) throw const FriendCodeException.notFound();
-    if (owner.uid == uid) throw const FriendCodeException.own();
-    for (final f in _friends) {
-      if (f.id == owner.uid) return f;
+  /// Sends a friend request to [uid] through the backend, which tells
+  /// them. Throws when it fails. In demo mode there is no one to send to.
+  Future<void> sendRequest(String uid) async {
+    final backend = _backend;
+    if (_api == null || backend == null) {
+      throw const FriendException("Friend requests need the server.");
     }
-    final name = AppUser(
-      id: owner.uid,
-      name: owner.name,
-      role: UserRole.member,
-    ).firstName;
-    final shown = name.isEmpty ? 'Friend' : name;
-    await api.addFriend(uid, owner.uid, shown);
+    await backend.sendFriendRequest(uid);
+  }
+
+  /// Cancels the request the user sent to [uid].
+  Future<void> cancelRequest(String uid) async {
+    final me = _session?.uid;
+    if (me == null) return;
+    await _api?.deleteRequest(uid, me);
+  }
+
+  /// Accepts [request]: the backend makes the friendship two-way, then the
+  /// person shows in [friends]. Throws when it fails (the request stays).
+  Future<void> accept(FriendRequest request) async {
+    final backend = _backend;
+    final uid = _session?.uid;
+    if (backend == null || uid == null) {
+      throw const FriendException("Friend requests need the server.");
+    }
+    await backend.acceptFriendRequest(request.uid);
     // Signed out (or someone else signed in) meanwhile: drop it.
-    if (_disposed || uid != _session?.uid) {
-      return Member(id: owner.uid, name: shown, colorIndex: 1);
-    }
+    if (_disposed || uid != _session?.uid) return;
+    _requests = [..._requests]..removeWhere((r) => r.uid == request.uid);
     _friends = UsersApi.sortFriends([
-      for (final f in _friends) (id: f.id, name: f.name),
-      (id: owner.uid, name: shown),
+      for (final f in _friends)
+        if (f.id != request.uid) (id: f.id, name: f.name),
+      (id: request.uid, name: _shortName(request.name)),
     ]);
     notifyListeners();
-    return _friends.firstWhere((f) => f.id == owner.uid);
+  }
+
+  /// Declines [request]: it is removed, and nobody is told.
+  Future<void> decline(FriendRequest request) async {
+    final uid = _session?.uid;
+    if (uid == null) return;
+    await _api?.deleteRequest(uid, request.uid);
+    if (_disposed || uid != _session?.uid) return;
+    _requests = [..._requests]..removeWhere((r) => r.uid == request.uid);
+    notifyListeners();
+  }
+
+  /// Ends the friendship with [friend] on both sides (through the backend).
+  /// With [block] they are also blocked. In demo mode only the lists here
+  /// change. Throws when it fails (nothing changes then).
+  Future<void> removeFriend(Member friend, {bool block = false}) async {
+    final uid = _session?.uid;
+    if (_api != null) {
+      final backend = _backend;
+      if (backend == null || uid == null) {
+        throw const FriendException('Removing friends needs the server.');
+      }
+      await backend.removeFriend(friend.id, block: block);
+      if (_disposed || uid != _session?.uid) return;
+    }
+    _friends = UsersApi.sortFriends([
+      for (final f in _friends)
+        if (f.id != friend.id) (id: f.id, name: f.name),
+    ]);
+    if (block) {
+      final username = _api == null ? friend.name.toLowerCase() : '';
+      _blocked = [
+        ..._blocked,
+        (uid: friend.id, name: friend.name, username: username),
+      ];
+    }
+    notifyListeners();
+  }
+
+  /// Unblocks [person]: they can find and invite the user again (they are
+  /// not a friend again until a new request is accepted).
+  Future<void> unblock(BlockedUser person) async {
+    final uid = _session?.uid;
+    final api = _api;
+    if (api != null) {
+      if (uid == null) return;
+      await api.unblock(uid, person.uid);
+      if (_disposed || uid != _session?.uid) return;
+    }
+    _blocked = [..._blocked]..removeWhere((b) => b.uid == person.uid);
+    notifyListeners();
+  }
+
+  /// The first name, as friends are shown in outings ("Friend" if none).
+  static String _shortName(String name) {
+    final first = AppUser(id: '', name: name, role: UserRole.member).firstName;
+    return first.isEmpty ? 'Friend' : first;
   }
 
   /// After an online payment: take off the points used, add the ones earned.
@@ -317,15 +474,12 @@ class UserProvider extends ChangeNotifier {
   }
 }
 
-/// Why [UserProvider.addFriend] couldn't add a friend code; [message] is
-/// the text shown under the code field.
-class FriendCodeException implements Exception {
-  const FriendCodeException(this.message);
+/// How someone found by username stands with the user.
+enum FriendStatus { you, friend, requested, askedYou, none }
 
-  const FriendCodeException.notFound() : message = 'No one has that code';
-  const FriendCodeException.own() : message = "That's your own code";
-  const FriendCodeException.badFormat()
-    : message = 'A friend code has 6 letters and numbers, like H4TR9B';
+/// Why a friend action can't be done; [message] is the text to show.
+class FriendException implements Exception {
+  const FriendException(this.message);
 
   final String message;
 

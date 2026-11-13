@@ -125,10 +125,10 @@ export function buildUpdate(outingId, outing, uid, kind, payment) {
 }
 
 // Where the outing moves after this payment, as { from, to }, or null.
-// `managed` is true when the venue has a manager on 5rooga.
-export function nextStatus(outing, kind, managed) {
+// The last deposit sends the booking request to the venue's manager.
+export function nextStatus(outing, kind) {
   if (kind === 'deposit' && outing.status === 'deposits' && allDepositsPaid(outing)) {
-    return { from: 'deposits', to: managed ? 'pendingVenue' : 'confirmed' };
+    return { from: 'deposits', to: 'pendingVenue' };
   }
   if (kind === 'share' && outing.status === 'billClosed' && allSettled(outing)) {
     return { from: 'billClosed', to: 'settled' };

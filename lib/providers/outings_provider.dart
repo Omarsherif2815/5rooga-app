@@ -107,7 +107,7 @@ class OutingsProvider extends ChangeNotifier with LastError {
   /// True when outings come from the database.
   bool get isLive => _api != null;
 
-  /// How long Home, Inbox and Bookings wait for the list before saying it
+  /// How long Home, Outings and Bookings wait for the list before saying it
   /// couldn't load (the live stream itself keeps reconnecting meanwhile).
   static const listTimeout = Duration(seconds: 15);
 
@@ -164,12 +164,27 @@ class OutingsProvider extends ChangeNotifier with LastError {
     return null;
   }
 
-  /// Outings the user has joined: dated ones first (soonest first), then
-  /// the ones whose date is still to be decided.
+  /// Outings the user has joined that aren't over: dated ones first
+  /// (soonest first), then the ones whose date is still to be decided.
   List<Outing> get upcoming => [
     for (final o in _outings)
-      if (o.hasJoined && o.status != OutingStatus.cancelled) o,
+      if (o.hasJoined && !_isOver(o)) o,
   ]..sort(_soonestFirst);
+
+  /// Joined outings that are over (everyone paid, or cancelled), newest
+  /// first, then undated ones. The Outings tab shows them under "Past".
+  List<Outing> get past =>
+      [
+        for (final o in _outings)
+          if (o.hasJoined && _isOver(o)) o,
+      ]..sort(
+        (a, b) => a.date == null || b.date == null
+            ? _soonestFirst(a, b)
+            : b.date!.compareTo(a.date!),
+      );
+
+  static bool _isOver(Outing o) =>
+      o.status == OutingStatus.settled || o.status == OutingStatus.cancelled;
 
   /// Invites the user hasn't accepted or declined yet.
   List<Outing> get invites => [
@@ -177,7 +192,7 @@ class OutingsProvider extends ChangeNotifier with LastError {
       if (!o.hasJoined && !o.declined && o.status != OutingStatus.cancelled) o,
   ];
 
-  /// Everything waiting for the user (shown in the Inbox).
+  /// Everything waiting for the user (shown under "Needs you" on Home).
   List<Todo> get todos => todosFor(_outings);
 
   /// Outings booked at [venueId] (for the venue manager), soonest first.
@@ -745,7 +760,7 @@ class OutingsProvider extends ChangeNotifier with LastError {
     var next = fresh.status;
     final venue = fresh.venue;
     if (fresh.status == from && venue != null && complete(fresh)) {
-      next = await _statusAfter(api, from, venue);
+      next = OutingWrites.statusAfter(from, venue);
       if (next != from) {
         await api.update(OutingWrites.advance(id, next));
         _notifyIfRequested(id, next);
@@ -791,19 +806,6 @@ class OutingsProvider extends ChangeNotifier with LastError {
     }
   }
 
-  /// The status after the planning step [from] at [venue]. Only when the
-  /// next step is the booking does it ask whether the venue has a manager
-  /// (`afterPlanning`).
-  static Future<OutingStatus> _statusAfter(
-    OutingsApi api,
-    OutingStatus from,
-    Venue venue,
-  ) async {
-    final next = OutingWrites.statusAfter(from, venue, venueHasManager: false);
-    if (next == from || next != afterPlanning(false)) return next;
-    return afterPlanning(await api.hasManager(venue.id));
-  }
-
   /// Shows [to] instead of [from] once the database has the real status.
   void _settleStatus(String id, OutingStatus from, OutingStatus to) {
     if (from == to) return;
@@ -811,7 +813,7 @@ class OutingsProvider extends ChangeNotifier with LastError {
   }
 
   /// Live, after the user's write has landed: asks the backend to tell the
-  /// others about [event] (an Inbox update and a push, architecture §7.4).
+  /// others about [event] (a notification and a push, architecture §7.4).
   /// Fire and forget: if it fails, the user's change is still saved and
   /// nothing is shown. Nothing happens in the demo or without a backend.
   void _notify(String event, String outingId, {List<String>? to}) {
@@ -917,8 +919,7 @@ class OutingsProvider extends ChangeNotifier with LastError {
       name: name,
       date: date,
       organizerId: uid,
-      // Shown until the database says whether the venue has a manager.
-      status: OutingWrites.firstStatus(places, venueHasManager: true),
+      status: OutingWrites.firstStatus(places),
       members: [
         _organizer,
         for (final (i, f) in others.indexed)
@@ -934,17 +935,13 @@ class OutingsProvider extends ChangeNotifier with LastError {
     _unsaved.add(id);
     _state = [outing, ..._state];
     _write(id, "Couldn't create the outing. $_offline", (api, _) async {
-      final status = places.length > 1
-          ? OutingStatus.vote
-          : await _statusAfter(api, OutingStatus.vote, places.single);
-      await api.update(OutingWrites.create(outing.copyWith(status: status)));
+      await api.update(OutingWrites.create(outing));
       _unsaved.remove(id);
-      _settleStatus(id, outing.status, status);
       _syncStreams();
       if (others.isNotEmpty) {
         _notify('invited', id, to: [for (final f in others) f.id]);
       }
-      _notifyIfRequested(id, status);
+      _notifyIfRequested(id, outing.status);
     });
     return id;
   }
@@ -975,7 +972,7 @@ class OutingsProvider extends ChangeNotifier with LastError {
     }
   }
 
-  /// Turns down an invite: it disappears from Home and the Inbox.
+  /// Turns down an invite: it disappears from Home.
   ///
   /// Live, an unanswered invite holds up the order step (see
   /// `Outing.awaitedIds`), so after declining it the outing moves on if
@@ -1181,21 +1178,16 @@ class OutingsProvider extends ChangeNotifier with LastError {
       if (!o.isVoting || !o.isOrganizer) return o;
       final chosen = o.copyWith(venue: o.leadingVenue);
       if (!live) return _enterStage(chosen, chosen.nextStage(OutingStage.vote));
-      // Shown until the database says whether the venue has a manager.
       return chosen.copyWith(
         venueId: o.leadingVenue.id,
-        status: OutingWrites.statusAfter(
-          OutingStatus.vote,
-          o.leadingVenue,
-          venueHasManager: true,
-        ),
+        status: OutingWrites.statusAfter(OutingStatus.vote, o.leadingVenue),
       );
     });
     if (!changed || !live) return;
     final shown = byId(id);
     final venue = shown.venue!;
     _write(id, "Couldn't close the vote. $_offline", (api, _) async {
-      final next = await _statusAfter(api, OutingStatus.vote, venue);
+      final next = OutingWrites.statusAfter(OutingStatus.vote, venue);
       await api.update(OutingWrites.closeVote(id, venue, next));
       _settleStatus(id, shown.status, next);
       _notify('placeChosen', id);
@@ -1331,8 +1323,7 @@ class OutingsProvider extends ChangeNotifier with LastError {
   // ---- The booking handshake ----
 
   /// The venue accepts a booking that is waiting for it, optionally with a
-  /// table (e.g. "table 7"). (When a venue has no manager the organizer
-  /// acts as the venue, but such an outing is confirmed straight away.)
+  /// table (e.g. "table 7").
   ///
   /// Completes with true when it is saved. Live, the change shows only
   /// once the database has it, so the venue knows it really went through;
@@ -1403,7 +1394,7 @@ class OutingsProvider extends ChangeNotifier with LastError {
   }
 
   /// Organizer only: cancels the outing (any time before the bill is
-  /// closed). It disappears from Home and the Inbox; there is no undo.
+  /// closed). It moves to Past on the Outings tab; there is no undo.
   void cancel(String id) {
     final changed = _update(id, (o) {
       if (!o.isOrganizer || !o.status.canCancel) return o;
@@ -1422,7 +1413,7 @@ class OutingsProvider extends ChangeNotifier with LastError {
   ///
   /// Demo: there is no real venue to accept, so the place is booked at
   /// once. Live: moves the outing on like the last deposit does (to the
-  /// venue's answer, or `confirmed` when the venue has no manager), without
+  /// venue's answer), without
   /// waiting for friends who haven't answered the invite. It is also the
   /// way to retry when moving on failed after the last deposit.
   ///
@@ -1532,17 +1523,6 @@ class OutingsProvider extends ChangeNotifier with LastError {
     });
   }
 
-  /// Live: true when the outing's venue has a manager on 5rooga. Without
-  /// one the organizer acts as the venue on the bill screen (confirms cash,
-  /// marks the bill as settled). Demo: always true (the demo's venue
-  /// screens do it). Throws when the database can't be read.
-  Future<bool> venueHasManager(String id) async {
-    final api = _api;
-    final venueId = tryById(id)?.venueId;
-    if (api == null || venueId == null) return true;
-    return api.hasManager(venueId);
-  }
-
   /// Reads the outing [id] again (after the backend refused a payment, so
   /// the new share or status shows).
   Future<void> refresh(String id) async {
@@ -1553,7 +1533,7 @@ class OutingsProvider extends ChangeNotifier with LastError {
     if (!_disposed) notifyListeners();
   }
 
-  /// Venue only (or the organizer when the venue has no manager): the cash
+  /// Venue only: the cash
   /// from [memberId] has been received. Nothing happens while payments
   /// aren't open ([paymentsOpen]).
   ///
@@ -1592,7 +1572,7 @@ class OutingsProvider extends ChangeNotifier with LastError {
     await settle(id);
   }
 
-  /// Venue only (or the organizer when the venue has no manager): moves a
+  /// Venue only: moves a
   /// closed bill that everyone has paid to `settled`. Shown at once; live,
   /// if the write fails the outing is read again and [lastError] says so.
   /// [confirmCash] calls it after the last cash payment; the "Mark as

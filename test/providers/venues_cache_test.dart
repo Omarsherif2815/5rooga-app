@@ -95,7 +95,7 @@ void main() {
       venues.byId('cafe-nile').menu,
       hasLength(FakeData.cafeNile.menu.length),
     );
-    expect(venues.loadError, 'Offline. Showing places saved 12:40');
+    expect(venues.loadError, 'Offline. Showing places saved 12:40 PM');
     expect(venues.loaded, isFalse, reason: 'not the database copy');
     expect(venues.loading, isFalse);
   });
@@ -107,7 +107,7 @@ void main() {
     offline = true;
     final venues = provider();
     await venues.load();
-    expect(venues.loadError, 'Offline. Showing places saved 3 Nov, 09:05');
+    expect(venues.loadError, 'Offline. Showing places saved 3 Nov, 9:05 AM');
   });
 
   test('the cache shows at once, then the fetch replaces it', () async {

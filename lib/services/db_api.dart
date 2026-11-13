@@ -89,7 +89,7 @@ class DbApi {
       _request('PATCH', path, body: jsonEncode(values));
 
   /// Writes several places at once: one `PATCH` of the root, keyed by full
-  /// paths, e.g. `{'users/u1/name': 'Sara', 'friendCodes/K7P2QX': {...}}`.
+  /// paths, e.g. `{'users/u1/name': 'Sara', 'usernames/sara': 'u1'}`.
   /// Either every path is written or none (the rules check each one).
   Future<void> update(Map<String, Object?> paths) => patch('', paths);
 

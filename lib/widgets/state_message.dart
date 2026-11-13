@@ -4,7 +4,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 
 /// A note for a list with nothing to show: an icon, a title, an optional
-/// line of text and, for an error, a Retry button. Used by Home, Inbox and
+/// line of text and, for an error, a Retry button. Used by Home, Outings and
 /// Bookings for their empty and error states.
 class StateMessage extends StatelessWidget {
   const StateMessage({

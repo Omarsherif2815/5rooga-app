@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 
+import '../logic/hours.dart';
 import '../logic/money.dart';
 import '../services/cloudinary_api.dart';
 import '../services/fake_data.dart';
@@ -23,7 +24,7 @@ const managedVenueId = 'cafe-nile';
 ///
 /// Without a [VenuesApi] (demo mode and widget tests) it holds the fake
 /// venues. With one it starts empty and shows only what the database has:
-/// fake venues in a live build could be claimed or booked, and the rules
+/// fake venues in a live build could be booked, and the rules
 /// would refuse them.
 ///
 /// A manager's changes show at once. With a [VenuesApi] they are also saved
@@ -102,11 +103,6 @@ class VenuesProvider extends ChangeNotifier with LastError {
   var _editCount = 0;
   final _lastEdit = <String, int>{};
   final _pendingSaves = <String, int>{};
-
-  /// Venues added with [addVenue] that no [load] has returned yet. A load
-  /// that started before the venue was written keeps them, so it can't
-  /// wipe out a venue the manager has just created.
-  final _localOnly = <String, Venue>{};
 
   List<Venue> get venues => _venues;
   bool get loading => _loading;
@@ -235,7 +231,7 @@ class VenuesProvider extends ChangeNotifier with LastError {
     try {
       final fetched = await api.fetchAll();
       if (!current()) return;
-      _venues = _keepEdits(_withLocalOnly(fetched), editsAtStart);
+      _venues = _keepEdits(fetched, editsAtStart);
       _loaded = true;
       _savedAt = DateTime.now();
       fetchedOk = true;
@@ -296,7 +292,7 @@ class VenuesProvider extends ChangeNotifier with LastError {
     if (cache == null || _loaded || _savedAt != null) return;
     final cached = cache.loadVenues();
     if (cached == null) return;
-    _venues = _withLocalOnly(cached.venues);
+    _venues = cached.venues;
     _savedAt = cached.savedAt;
   }
 
@@ -314,23 +310,14 @@ class VenuesProvider extends ChangeNotifier with LastError {
     }
   }
 
-  /// [venues] plus the ones added with [addVenue] that they don't have yet,
-  /// sorted by name.
-  List<Venue> _withLocalOnly(List<Venue> venues) {
-    final ids = {for (final v in venues) v.id};
-    _localOnly.removeWhere((id, _) => ids.contains(id));
-    return [...venues, ..._localOnly.values]
-      ..sort((a, b) => a.name.compareTo(b.name));
-  }
-
-  /// "12:40" today, "3 Nov, 12:40" on an earlier day.
+  /// "12:40 PM" today, "3 Nov, 12:40 PM" on an earlier day.
   static String _savedLabel(DateTime savedAt) {
     final now = DateTime.now();
     final today =
         savedAt.year == now.year &&
         savedAt.month == now.month &&
         savedAt.day == now.day;
-    return DateFormat(today ? 'HH:mm' : 'd MMM, HH:mm').format(savedAt);
+    return DateFormat(today ? 'h:mm a' : 'd MMM, h:mm a').format(savedAt);
   }
 
   /// Called by the provider tree whenever the `AuthProvider` changes.
@@ -352,7 +339,6 @@ class VenuesProvider extends ChangeNotifier with LastError {
     if (_disposed || _api == null) return;
     _loadSeq++;
     _running = null;
-    _localOnly.clear();
     _lastEdit.clear();
     _venues = _initial;
     _loading = false;
@@ -375,18 +361,6 @@ class VenuesProvider extends ChangeNotifier with LastError {
   set _state(List<Venue> value) {
     _venues = value;
     notifyListeners();
-  }
-
-  /// Adds a venue a manager has just created (or replaces it by id), so its
-  /// pages can show it before the next [load]. A load that is still running
-  /// keeps it too.
-  void addVenue(Venue venue) {
-    if (_api != null) _localOnly[venue.id] = venue;
-    _state = [
-      for (final v in _state)
-        if (v.id != venue.id) v,
-      venue,
-    ]..sort((a, b) => a.name.compareTo(b.name));
   }
 
   /// One venue by id.
@@ -626,6 +600,13 @@ class VenuesProvider extends ChangeNotifier with LastError {
   /// Zero means no deposit.
   void setDeposit(String venueId, Money deposit) {
     if (_edit(venueId, (v) => v.copyWith(deposit: deposit))) {
+      _saveVenue(venueId);
+    }
+  }
+
+  /// Working hours by day key ("mon" .. "sun"); a missing day is closed.
+  void setHours(String venueId, Map<String, DayHours> hours) {
+    if (_edit(venueId, (v) => v.copyWith(hours: hours))) {
       _saveVenue(venueId);
     }
   }

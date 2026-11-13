@@ -1,25 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rooga/models/models.dart';
+import 'package:rooga/providers/outings_provider.dart';
 import 'package:rooga/router.dart';
+import 'package:rooga/services/fake_data.dart';
 
 import '../helpers.dart';
 
 void main() {
-  group('Inbox', () {
-    testWidgets('lists what is waiting for you, and the badge counts it', (
-      tester,
-    ) async {
-      await pumpRoute(tester, Routes.inbox);
-
-      expect(find.text('NEEDS YOU'), findsOneWidget);
-      expect(find.text('Pay your deposit for Friday dinner'), findsOneWidget);
-      expect(find.text('Vote on a place for Escape room'), findsOneWidget);
-      expect(find.text('Mariam invited you to Bowling night'), findsOneWidget);
-      expect(find.byTooltip('Inbox, 3 waiting for you'), findsOneWidget);
-    });
-
+  group('Needs you (Home)', () {
     testWidgets('doing a task removes it', (tester) async {
-      await pumpRoute(tester, Routes.inbox);
+      await pumpRoute(tester, Routes.home);
 
       await tester.tap(find.text('Vote on a place for Escape room'));
       await tester.pumpAndSettle();
@@ -29,8 +20,54 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Vote on a place for Escape room'), findsNothing);
-      expect(find.byTooltip('Inbox, 2 waiting for you'), findsOneWidget);
     });
+  });
+
+  group('Outings', () {
+    testWidgets('Upcoming lists your outings, and search filters them', (
+      tester,
+    ) async {
+      await pumpRoute(tester, Routes.outings);
+
+      expect(find.text('Friday dinner'), findsOneWidget);
+      expect(find.text('Padel doubles'), findsOneWidget);
+      expect(find.text('Escape room'), findsOneWidget);
+      // An invite not joined yet isn't one of your outings.
+      expect(find.text('Bowling night'), findsNothing);
+
+      await tester.enterText(find.byType(SearchBar), 'padel');
+      await tester.pumpAndSettle();
+      expect(find.text('Padel doubles'), findsOneWidget);
+      expect(find.text('Friday dinner'), findsNothing);
+
+      await tester.enterText(find.byType(SearchBar), 'xyz');
+      await tester.pumpAndSettle();
+      expect(find.text('No outings match your search.'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Past shows settled and cancelled outings, with what you paid',
+      (tester) async {
+        final outings = OutingsProvider([
+          FakeData.fridayDinner.copyWith(status: OutingStatus.settled),
+          FakeData.padelDoubles.copyWith(status: OutingStatus.cancelled),
+          FakeData.escapeRoom,
+        ]);
+        await pumpRoute(tester, Routes.outings, outings: outings);
+        expect(find.text('Escape room'), findsOneWidget);
+        expect(find.text('Friday dinner'), findsNothing);
+
+        await tester.tap(find.text('Past'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Escape room'), findsNothing);
+        expect(find.text('Friday dinner'), findsOneWidget);
+        expect(find.text('Padel doubles'), findsOneWidget);
+        expect(find.text('Cancelled'), findsOneWidget);
+        expect(find.text('Your share '), findsOneWidget);
+        expect(find.text('780 EGP'), findsOneWidget);
+      },
+    );
   });
 
   group('Explore', () {
@@ -75,27 +112,16 @@ void main() {
   });
 
   group('Profile', () {
-    testWidgets('shows points and switches the appearance', (tester) async {
+    testWidgets('shows points', (tester) async {
       await pumpRoute(tester, Routes.profile);
 
       expect(find.text('Youssef'), findsOneWidget);
       expect(find.text('240'), findsOneWidget);
-      expect(find.text('Appearance'), findsOneWidget);
-
-      final segmented = tester.widget<SegmentedButton<ThemeMode>>(
-        find.byType(SegmentedButton<ThemeMode>),
-      );
-      expect(segmented.selected, {ThemeMode.system});
-
-      await tester.tap(find.text('Dark'));
-      await tester.pumpAndSettle();
+      // The app is dark only: no appearance switch.
+      expect(find.text('Appearance'), findsNothing);
       expect(
-        tester
-            .widget<SegmentedButton<ThemeMode>>(
-              find.byType(SegmentedButton<ThemeMode>),
-            )
-            .selected,
-        {ThemeMode.dark},
+        Theme.of(tester.element(find.text('240'))).brightness,
+        Brightness.dark,
       );
     });
   });

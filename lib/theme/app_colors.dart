@@ -54,28 +54,6 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color person3;
   final Color onPerson3;
 
-  static const light = AppColors(
-    scaffoldBackground: Color(0xFFF5F7F9),
-    success: Color(0xFF1B6E3E),
-    successContainer: Color(0xFFD5F0DE),
-    onSuccessContainer: Color(0xFF11522C),
-    warning: Color(0xFF8A5300),
-    warningContainer: Color(0xFFFDEBD3),
-    onWarningContainer: Color(0xFF6B4000),
-    brassContainer: Color(0xFFFBE7B0),
-    onBrassContainer: Color(0xFF3D2C00),
-    brassAccent: Color(0xFFFBE7B0),
-    pointsCard: Color(0xFF0A5868),
-    onPointsCard: Color(0xFFFFFFFF),
-    pointsCardMuted: Color(0xFFCDEBF2),
-    person1: Color(0xFF0A5868),
-    onPerson1: Color(0xFFFFFFFF),
-    person2: Color(0xFFE0A43A),
-    onPerson2: Color(0xFF121D24),
-    person3: Color(0xFF7CC4D2),
-    onPerson3: Color(0xFF001F26),
-  );
-
   static const dark = AppColors(
     scaffoldBackground: Color(0xFF0D1418),
     success: Color(0xFF7FD6A0),

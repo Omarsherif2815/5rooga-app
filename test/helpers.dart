@@ -58,7 +58,6 @@ Future<void> pumpRoute(
   WidgetTester tester,
   String name, {
   Object? arguments,
-  ThemeMode mode = ThemeMode.light,
   OutingsProvider? outings,
   VenuesProvider? venues,
   UserProvider? user,
@@ -76,9 +75,7 @@ Future<void> pumpRoute(
       user: user,
       clock: clock,
       child: MaterialApp(
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        themeMode: mode,
+        theme: AppTheme.dark,
         debugShowCheckedModeBanner: false,
         // With an [auth], the route guards run, as in the app.
         onGenerateInitialRoutes: (_) => [
@@ -94,22 +91,13 @@ Future<void> pumpRoute(
   await tester.pumpAndSettle();
 }
 
-/// Pumps [child] inside the app's providers and light or dark theme, on a
+/// Pumps [child] inside the app's providers and the dark theme, on a
 /// phone-sized screen.
-Future<void> pumpThemed(
-  WidgetTester tester,
-  Widget child, {
-  ThemeMode mode = ThemeMode.light,
-}) async {
+Future<void> pumpThemed(WidgetTester tester, Widget child) async {
   usePhoneScreen(tester);
   await tester.pumpWidget(
     AppProviders(
-      child: MaterialApp(
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        themeMode: mode,
-        home: child,
-      ),
+      child: MaterialApp(theme: AppTheme.dark, home: child),
     ),
   );
   await tester.pumpAndSettle();

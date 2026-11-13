@@ -4,28 +4,31 @@ import '../app.dart' show navigatorKey;
 import '../providers/auth_provider.dart';
 import '../router.dart';
 
-/// The pages a push message may open. All but the Inbox
-/// need the outing's id.
+/// The pages a push message may open. All but Friends and the
+/// Notifications screen need the outing's id.
 const linkRoutes = {
   Routes.outing,
   Routes.bill,
   Routes.menu,
   Routes.manageBooking,
-  Routes.inbox,
+  Routes.notifications,
+  Routes.friends,
 };
 
 /// The page for a push message's data (`{route, outingId, event}`), with
 /// the outing id as its arguments. A route that isn't in [linkRoutes], or
-/// one without an outing id, opens the Inbox instead.
+/// one without an outing id, opens the Notifications screen instead.
+/// Friend requests open Friends, where they are accepted or declined.
 RouteSettings routeFor(Map<String, dynamic> data) {
   final route = data['route'];
+  if (route == Routes.friends) return const RouteSettings(name: Routes.friends);
   final outingId = data['outingId'];
   final ok =
       linkRoutes.contains(route) &&
-      route != Routes.inbox &&
+      route != Routes.notifications &&
       outingId is String &&
       outingId.isNotEmpty;
-  if (!ok) return const RouteSettings(name: Routes.inbox);
+  if (!ok) return const RouteSettings(name: Routes.notifications);
   return RouteSettings(name: route as String, arguments: outingId);
 }
 

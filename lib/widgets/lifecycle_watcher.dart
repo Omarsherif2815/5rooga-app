@@ -15,8 +15,8 @@ import '../providers/venues_provider.dart';
 ///   so a phone in a pocket keeps no sockets open. What is on screen stays.
 /// - `resumed`: refreshes the sign-in token if it expires soon, then opens
 ///   the live connections again ([OutingsProvider.resumeLive]; each starts
-///   with the whole value, so nothing missed is lost), reloads the Inbox's
-///   updates, then reloads the venues if they are older than 10 minutes.
+///   with the whole value, so nothing missed is lost), reloads the
+///   Notifications updates, then reloads the venues if they are older than 10 minutes.
 ///
 /// In demo mode all of these do nothing.
 class LifecycleWatcher extends StatefulWidget {

@@ -98,68 +98,62 @@ void main() {
     expect(sara.lastError, isNull);
   });
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets(
-      'a draft survives leaving the menu; confirming adds it to the bill '
-      '(${mode.name})',
-      (tester) async {
-        // In memory: real file writes never finish inside a widget test's
-        // fake clock.
-        final box = (await tester.runAsync(
-          () => Hive.openBox<String>(LocalCache.boxName, bytes: Uint8List(0)),
-        ))!;
-        final cache = LocalCache(box);
-        final outings = OutingsProvider([booked], null, cache);
-        await pumpRoute(
-          tester,
-          Routes.outing,
-          arguments: booked.id,
-          outings: outings,
-          mode: mode,
-        );
+  testWidgets(
+    'a draft survives leaving the menu; confirming adds it to the bill',
+    (tester) async {
+      // In memory: real file writes never finish inside a widget test's
+      // fake clock.
+      final box = (await tester.runAsync(
+        () => Hive.openBox<String>(LocalCache.boxName, bytes: Uint8List(0)),
+      ))!;
+      final cache = LocalCache(box);
+      final outings = OutingsProvider([booked], null, cache);
+      await pumpRoute(
+        tester,
+        Routes.outing,
+        arguments: booked.id,
+        outings: outings,
+      );
 
-        // Booked: the outing offers ordering at the table.
-        await tapText(tester, 'Add to the bill');
-        expect(find.text('Friday dinner · add to the bill'), findsOneWidget);
-        expect(find.textContaining('2 items'), findsOneWidget);
-        await tapText(tester, 'Fries');
-        await tapText(tester, 'Add for me');
-        expect(find.textContaining('3 items'), findsOneWidget);
+      // Booked: the outing offers ordering at the table.
+      await tapText(tester, 'Add to the bill');
+      expect(find.text('Friday dinner · add to the bill'), findsOneWidget);
+      expect(find.textContaining('2 items'), findsOneWidget);
+      await tapText(tester, 'Fries');
+      await tapText(tester, 'Add for me');
+      expect(find.textContaining('3 items'), findsOneWidget);
 
-        // Leave without confirming, then come back: the fries are still
-        // there, but not on the bill yet.
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        expect(outings.byId(booked.id).orders['youssef'], {
-          'grill': 1,
-          'lemon': 1,
-        });
-        await tapText(tester, 'Add to the bill');
-        expect(find.textContaining('3 items'), findsOneWidget);
-        expect(
-          find.text("Your order from last time isn't confirmed yet."),
-          findsOneWidget,
-        );
+      // Leave without confirming, then come back: the fries are still
+      // there, but not on the bill yet.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(outings.byId(booked.id).orders['youssef'], {
+        'grill': 1,
+        'lemon': 1,
+      });
+      await tapText(tester, 'Add to the bill');
+      expect(find.textContaining('3 items'), findsOneWidget);
+      expect(
+        find.text("Your order from last time isn't confirmed yet."),
+        findsOneWidget,
+      );
 
-        // Confirm: the dish joins the bill and the draft is gone.
-        await tapText(tester, 'Review order');
-        await tester.tap(find.widgetWithText(FilledButton, 'Add to the bill'));
-        await tester.pumpAndSettle();
-        expect(find.text('Added to the bill.'), findsOneWidget);
-        final outing = outings.byId(booked.id);
-        expect(outing.status, OutingStatus.confirmed);
-        expect(outing.orders['youssef'], {'grill': 1, 'lemon': 1, 'fries': 1});
-        expect(
-          outing.items.where(
-            (i) => i.name == 'Fries' && i.ownerId == 'youssef',
-          ),
-          hasLength(1),
-        );
-        expect(outings.loadDraft(booked.id), isNull);
-        expect(tester.takeException(), isNull);
-      },
-    );
-  }
+      // Confirm: the dish joins the bill and the draft is gone.
+      await tapText(tester, 'Review order');
+      await tester.tap(find.widgetWithText(FilledButton, 'Add to the bill'));
+      await tester.pumpAndSettle();
+      expect(find.text('Added to the bill.'), findsOneWidget);
+      final outing = outings.byId(booked.id);
+      expect(outing.status, OutingStatus.confirmed);
+      expect(outing.orders['youssef'], {'grill': 1, 'lemon': 1, 'fries': 1});
+      expect(
+        outing.items.where((i) => i.name == 'Fries' && i.ownerId == 'youssef'),
+        hasLength(1),
+      );
+      expect(outings.loadDraft(booked.id), isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('no "Add to the bill" before the booking', (tester) async {
     // Friday dinner is still collecting deposits.

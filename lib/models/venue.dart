@@ -1,3 +1,4 @@
+import '../logic/hours.dart';
 import '../logic/money.dart';
 import 'json.dart';
 import 'menu_item.dart';
@@ -27,6 +28,7 @@ class Venue {
     this.lat,
     this.lng,
     this.photoUrl,
+    this.hours,
   });
 
   final String id;
@@ -47,6 +49,13 @@ class Venue {
 
   /// An optional cover photo (an `https://` URL).
   final String? photoUrl;
+
+  /// Working hours by day key ("mon" .. "sun"); a missing day is closed.
+  /// Null when the venue hasn't set them (then it counts as always open).
+  final Map<String, DayHours>? hours;
+
+  /// True when the venue is open at [time] (see [isOpenAt]).
+  bool isOpen(DateTime time) => isOpenAt(hours, time);
 
   bool get needsDeposit => deposit.isPositive;
   bool get hasMenu => menu.isNotEmpty;
@@ -82,7 +91,22 @@ class Venue {
       lat: (json['lat'] as num?)?.toDouble(),
       lng: (json['lng'] as num?)?.toDouble(),
       photoUrl: json['photoUrl'] as String?,
+      hours: _hoursFromJson(json['hours']),
     );
+  }
+
+  static Map<String, DayHours>? _hoursFromJson(Object? json) {
+    if (json is! Map) return null;
+    return {
+      for (final e in json.entries)
+        // A day without both times is skipped (closed), never a crash.
+        if (e.value is Map &&
+            (e.value as Map)['open'] is String &&
+            (e.value as Map)['close'] is String)
+          e.key as String: DayHours.fromJson(
+            Map<String, dynamic>.from(e.value as Map),
+          ),
+    };
   }
 
   /// The venue without its menu, for `venues/{id}`.
@@ -95,6 +119,8 @@ class Venue {
     'lat': ?lat,
     'lng': ?lng,
     'photoUrl': ?photoUrl,
+    if (hours != null)
+      'hours': {for (final e in hours!.entries) e.key: e.value.toJson()},
   };
 
   /// Reads a menu stored at `menus/{venueId}`, in its saved order.
@@ -122,6 +148,7 @@ class Venue {
     double? lat,
     double? lng,
     String? photoUrl,
+    Map<String, DayHours>? hours,
   }) {
     return Venue(
       id: id,
@@ -134,6 +161,7 @@ class Venue {
       lat: lat ?? this.lat,
       lng: lng ?? this.lng,
       photoUrl: photoUrl ?? this.photoUrl,
+      hours: hours ?? this.hours,
     );
   }
 }

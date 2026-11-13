@@ -6,11 +6,11 @@ The "How" column says where in the app each row is met.
 
 | # | Requirement (from the project description) | How 5rooga meets it | Status |
 |---|---|---|---|
-| A1 | Consistent modern design, usable forms, input validation, feedback | Ledger design (Material 3, light + dark); validated sign-in/up, edit profile, add friend, dish, new outing and reject-reason forms; SnackBars, confirm sheets | ✅ |
-| A2 | Responsive/adaptive layouts, loading/empty/error states, smooth interactions | Loading, empty and error-with-Retry states on Home, Inbox, Bookings, Explore, Rewards, venue pages, Profile and the outing pages (`LiveOuting`); NavigationRail from 600 dp (`nav_scaffold.dart`, tablets and landscape) | ✅ ⚠️ live checks P6-T1, P6-T2 |
+| A1 | Consistent modern design, usable forms, input validation, feedback | Ledger design (Material 3, dark only); validated sign-in/up, edit profile, add friend, dish, new outing and reject-reason forms; SnackBars, confirm sheets | ✅ |
+| A2 | Responsive/adaptive layouts, loading/empty/error states, smooth interactions | Loading, empty and error-with-Retry states on Home, Outings, Bookings, Explore, Rewards, venue pages, Profile and the outing pages (`LiveOuting`); NavigationRail from 600 dp (`nav_scaffold.dart`, tablets and landscape) | ✅ ⚠️ live checks P6-T1, P6-T2 |
 | B1 | Firebase Auth: register, login, logout, persistent session | Auth REST; session in shared_preferences, refreshed before expiry; logout on Profile and Venue settings | ✅ ⚠️ live check P1-T10 |
-| B2 | Editable profile with profile image; roles/permissions | Edit profile (name); photo by camera/gallery; roles member / venue manager (route guards + rules) | ✅ ⚠️ Cloudinary for photos |
-| C1 | Persistent data in Realtime Database | users, friendCodes, venueManagers, venues, menus, outings, userOutings, notifications, loyalty, pointsHistory | ✅ |
+| B2 | Editable profile with profile image; roles/permissions | Edit profile (name, phone, bio, favourite places for the AI, dietary notes; password reset email); photo by camera/gallery; roles member / venue manager (route guards + rules) | ✅ ⚠️ Cloudinary for photos |
+| C1 | Persistent data in Realtime Database | users, usernames, friendRequests, venueManagers, venues, menus, outings, userOutings, notifications, loyalty, pointsHistory | ✅ |
 | C2 | Media storage + at least one REST API | Cloudinary ("any other storage backend") + our Vercel REST API (payments, AI, notify) + Gemini through it | ✅ ⚠️ Cloudinary preset, Vercel deploy + env vars |
 | C3 | Database design, authorization, security rules | `database.rules.json` (final phase-4 version), architecture §1 and §9 | ✅ ⚠️ publish rules + Rules Playground matrix (P6-T3) |
 | D1 | Provider + StreamProvider for a meaningful live stream | MultiProvider + proxies; `StreamProvider<Outing?>` on the outing, bill, menu and booking pages; `StreamProvider<List<Outing>>` for the manager's bookings (SSE) | ✅ ⚠️ two-device check P3-T9 |
@@ -19,9 +19,9 @@ The "How" column says where in the app each row is met.
 | F1 | Functional AI through an LLM API on real app data | Gemini: organizer's sentence → split exceptions (Bill → Review); venue suggestions from the group's description over the venues and menus in the database (New outing → Suggest places); manual fallback on both | ✅ ⚠️ `GEMINI_API_KEY` in Vercel, live checks P4-T10, P5-T7 |
 | G1 | Camera and/or gallery; upload and display images | Profile, dish and venue cover photos (image_picker → Cloudinary) | ✅ ⚠️ Cloudinary, live check P1-T9 |
 | G2 | One more device capability | GPS: "Near me" on Explore, "Use my location" for a venue | ✅ |
-| H1 | FCM event-driven notifications | Backend `/api/notify` (9 events), called by the app after each event and by the payment endpoint | ✅ ⚠️ `flutterfire configure`, `FIREBASE_SERVICE_ACCOUNT`, live check P5-T5 |
-| H2 | Foreground and background handling; tap opens the right screen | Foreground SnackBar with Open; `onMessageOpenedApp` / `getInitialMessage` → `deep_links.dart` → the outing, bill or booking | ✅ ⚠️ live check P5-T8 (Android) |
-| I1 | Hive / SharedPreferences for settings, drafts or cache | Session + theme (shared_preferences); venue cache + cart drafts (Hive) | ✅ |
+| H1 | FCM event-driven notifications | Backend `/api/notify` (9 events), called by the app after each event and by the payment endpoint (which, like notify, turns down a booking outside working hours with bookingRejected); `/api/friends/request` and `/accept` send friendRequest and friendAccepted | ✅ ⚠️ `flutterfire configure`, `FIREBASE_SERVICE_ACCOUNT`, live check P5-T5 |
+| H2 | Foreground and background handling; tap opens the right screen | Foreground SnackBar with Open; `onMessageOpenedApp` / `getInitialMessage` → `deep_links.dart` → the outing, bill or booking, Friends for friend requests, otherwise the Notifications screen | ✅ ⚠️ live check P5-T8 (Android) |
+| I1 | Hive / SharedPreferences for settings, drafts or cache | Session (shared_preferences); venue cache + cart drafts (Hive) | ✅ |
 | J1 | One complete workflow between two accounts | Member plans and books → manager accepts → orders at the table, "Served" → bill closed → online pay / cash confirmed by the manager → settled | ✅ ⚠️ live check P4-T11, rehearse `docs/demo-script.md` |
 | J2 | Persisted and updated in real time | Realtime Database + SSE streams + StreamProvider | ✅ ⚠️ two-device check P3-T9 |
 | Opt | Optional extras | search/filtering ✅, simulated payments with points ✅, offline cache ✅, accessibility ✅, deep link from push ✅ | |

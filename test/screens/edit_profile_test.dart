@@ -56,7 +56,28 @@ void main() {
     expect(validateName('x' * 40), isNull);
   });
 
-  test('live: save patches users/{uid}/name with the trimmed name', () async {
+  test('validatePhone: optional, 7-15 digits', () {
+    expect(validatePhone(''), isNull);
+    expect(validatePhone('010 1234 5678'), isNull);
+    expect(validatePhone('+20 10 1234 5678'), isNull);
+    expect(validatePhone('12345'), 'Use digits only, e.g. 010 1234 5678.');
+    expect(validatePhone('010-1234'), 'Use digits only, e.g. 010 1234 5678.');
+  });
+
+  test('AppUser keeps the details through JSON', () {
+    final user = AppUser.fromJson('u1', {
+      'name': 'Sara',
+      'role': 'member',
+      'bio': 'Padel on Fridays',
+      'favourites': {'padel': true, 'cafe': true},
+    });
+    expect(user.bio, 'Padel on Fridays');
+    expect(user.favourites, {'padel', 'cafe'});
+    expect(user.toJson()['favourites'], {'padel': true, 'cafe': true});
+    expect(user.toJson().containsKey('phone'), isFalse);
+  });
+
+  test('live: save patches users/{uid} with the trimmed details', () async {
     final patches = <http.Request>[];
     final user = liveUser(patches);
     user.useSession(
@@ -70,12 +91,24 @@ void main() {
     );
     await settle();
 
-    await user.setName('  Sara Ali ');
+    await user.saveDetails(
+      name: '  Sara Ali ',
+      bio: ' Padel on Fridays ',
+      diet: '  ',
+      favourites: {'padel'},
+    );
 
     expect(patches, hasLength(1));
     expect(patches.single.url.path, '/users/uid-sara.json');
-    expect(jsonDecode(patches.single.body), {'name': 'Sara Ali'});
+    expect(jsonDecode(patches.single.body), {
+      'name': 'Sara Ali',
+      'phone': null,
+      'bio': 'Padel on Fridays',
+      'diet': null,
+      'favourites': {'padel': true},
+    });
     expect(user.user.name, 'Sara Ali');
+    expect(user.user.favourites, {'padel'});
   });
 
   test('live: a failed save throws and keeps the old name', () async {
@@ -91,48 +124,58 @@ void main() {
     );
     await settle();
 
-    await expectLater(user.setName('Sara Ali'), throwsA(isA<DbException>()));
+    await expectLater(
+      user.saveDetails(name: 'Sara Ali'),
+      throwsA(isA<DbException>()),
+    );
     expect(user.user.name, 'Sara Hassan');
   });
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('demo: edit the name on Profile, greeting follows '
-        '(${mode.name})', (tester) async {
-      await pumpRoute(
-        tester,
-        Routes.profile,
-        mode: mode,
-        clock: FixedClock(now),
-      );
+  testWidgets('demo: edit the profile on Profile, greeting follows', (
+    tester,
+  ) async {
+    await pumpRoute(tester, Routes.profile, clock: FixedClock(now));
 
-      await tester.tap(find.byTooltip('Edit profile'));
-      await tester.pumpAndSettle();
-      final field = find.byType(TextFormField);
-      expect(field, findsOneWidget);
+    await tester.tap(find.byTooltip('Edit profile'));
+    await tester.pumpAndSettle();
+    final field = find.widgetWithText(TextFormField, 'Your name');
+    final sheet = find.byType(BottomSheet);
+    expect(
+      find.descendant(of: sheet, matching: find.text('@youssef')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('youssef@5rooga.test')),
+      findsOneWidget,
+    );
 
-      // Validation messages.
-      await tester.enterText(field, '   ');
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      expect(find.text('Enter your name.'), findsOneWidget);
+    // Validation messages.
+    await tester.enterText(field, '   ');
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter your name.'), findsOneWidget);
 
-      await tester.enterText(field, 'Y');
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Your name needs at least 2 characters.'),
-        findsOneWidget,
-      );
+    await tester.enterText(field, 'Y');
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your name needs at least 2 characters.'), findsOneWidget);
 
-      await tester.enterText(field, '  Yousef Adel ');
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      expect(find.text('Name saved.'), findsOneWidget);
-      expect(find.text('Yousef Adel'), findsOneWidget);
+    await tester.enterText(field, '  Yousef Adel ');
+    await tester.tap(find.text('Padel court'));
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Dietary notes (optional)'),
+      'No pork',
+    );
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Profile saved.'), findsOneWidget);
+    expect(find.text('Yousef Adel'), findsOneWidget);
 
-      await tester.tap(find.text('Home'));
-      await tester.pumpAndSettle();
-      expect(find.text('Yousef'), findsOneWidget);
-    });
-  }
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Yousef'), findsOneWidget);
+  });
 }

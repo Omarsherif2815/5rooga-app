@@ -43,7 +43,7 @@ final database = <String, Object?>{
     'name': 'Sara Hassan',
     'email': 'sara@5rooga.test',
     'role': 'member',
-    'friendCode': 'ABCDEF',
+    'username': 'sara',
     'friends': {
       'uid-omar': {'name': 'Omar'},
     },
@@ -102,12 +102,12 @@ void main() {
 
     expect(user.user.name, 'Sara Hassan');
     expect(user.user.firstName, 'Sara');
-    expect(user.user.friendCode, 'ABCDEF');
+    expect(user.user.username, 'sara');
     expect(user.points, 316);
     expect([for (final f in user.friends) f.name], ['Omar']);
     expect(
       [for (final r in requests) dbPath(r)],
-      ['users/uid-sara', 'loyalty/uid-sara'],
+      ['users/uid-sara', 'loyalty/uid-sara', 'friendRequests/uid-sara'],
     );
   });
 
@@ -128,7 +128,7 @@ void main() {
     await settle();
     user.useSession(sessionFor('uid-sara'));
     await settle();
-    expect(requests, hasLength(2));
+    expect(requests, hasLength(3));
   });
 
   test('live: sign-out empties everything', () async {
@@ -155,7 +155,7 @@ void main() {
     user.useSession(sessionFor('uid-new'));
     await settle();
     expect(user.user.name, 'Mariam');
-    expect(requests, hasLength(4));
+    expect(requests, hasLength(6));
   });
 
   test('live: an error keeps what is shown and says why', () async {
@@ -198,7 +198,7 @@ void main() {
   });
 
   test('live: a profile that has not loaded still follows the venue', () async {
-    // The first load fails (offline), then the manager claims a venue.
+    // The first load fails (offline), then the admin links a venue.
     final user = UserProvider(
       UsersApi(
         DbApi(
@@ -247,7 +247,7 @@ void main() {
         services: services,
         auth: auth,
         clock: FixedClock(now),
-        child: MaterialApp(theme: AppTheme.light, home: const ProfileScreen()),
+        child: MaterialApp(theme: AppTheme.dark, home: const ProfileScreen()),
       ),
     );
     await tester.pumpAndSettle();
@@ -295,7 +295,7 @@ void main() {
         services: services,
         auth: auth,
         clock: FixedClock(now),
-        child: MaterialApp(theme: AppTheme.light, home: const ProfileScreen()),
+        child: MaterialApp(theme: AppTheme.dark, home: const ProfileScreen()),
       ),
     );
     await tester.pump();

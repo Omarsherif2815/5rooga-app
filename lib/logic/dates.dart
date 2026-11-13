@@ -1,7 +1,8 @@
 /// Small date helpers (English for now; swap for the intl package when
 /// Arabic is added).
 abstract final class Dates {
-  static const _weekdays = [
+  /// Monday first, like DateTime.weekday - 1.
+  static const weekdays = [
     'Monday',
     'Tuesday',
     'Wednesday',
@@ -26,7 +27,7 @@ abstract final class Dates {
   ];
 
   /// "Thursday".
-  static String weekday(DateTime date) => _weekdays[date.weekday - 1];
+  static String weekday(DateTime date) => weekdays[date.weekday - 1];
 
   /// "Thu".
   static String weekdayShort(DateTime date) => weekday(date).substring(0, 3);

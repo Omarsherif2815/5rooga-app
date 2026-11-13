@@ -31,9 +31,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 class SharedDb {
   Object? tree;
 
-  /// Venues with a manager on 5rooga (`venueManagers/{id}`).
-  final managers = <String>{};
-
   /// Every write, in order.
   final writes = <Map<String, Object?>>[];
 
@@ -152,10 +149,6 @@ class FakeOutingsApi extends OutingsApi {
               _outing(e.key, e.value, managerUid)!,
         ],
       );
-
-  @override
-  Future<bool> hasManager(String venueId) async =>
-      shared.managers.contains(venueId);
 }
 
 Session session(String uid, {UserRole role = UserRole.member, String? venue}) =>
@@ -375,26 +368,12 @@ void main() {
         ...orderJson(venue: venue),
         'declined': {'omar': true},
         'ordersConfirmed': {'sara': true},
-      })..managers.add('cafe-nile');
-      final outings = await phone(db, 'youssef');
-
-      outings.confirmMyOrder('-N2', own: {'mezze': 1}, shared: {});
-      await outings.pendingWrites;
-      expect(db.writes.last, {'outings/-N2/status': 'pendingVenue'});
-    });
-
-    test('no deposit and no manager: order → confirmed', () async {
-      final venue = FakeData.cafeNile.copyWith(deposit: Money.zero);
-      final db = seeded('-N2', {
-        ...orderJson(venue: venue),
-        'declined': {'omar': true},
-        'ordersConfirmed': {'sara': true},
       });
       final outings = await phone(db, 'youssef');
 
       outings.confirmMyOrder('-N2', own: {'mezze': 1}, shared: {});
       await outings.pendingWrites;
-      expect(db.writes.last, {'outings/-N2/status': 'confirmed'});
+      expect(db.writes.last, {'outings/-N2/status': 'pendingVenue'});
     });
 
     test('not the last one: the status stays, no fake replies', () async {
@@ -588,8 +567,8 @@ void main() {
     });
     final json = write['outings/$id'] as Map<String, dynamic>;
     expect(json['organizerId'], 'youssef');
-    // No manager for this venue: the booking is simply noted.
-    expect(json['status'], 'confirmed');
+    // Every venue has a manager: the booking goes to them.
+    expect(json['status'], 'pendingVenue');
     expect(json['joined'], {'youssef': true});
     expect(json.containsKey('votes'), isFalse, reason: 'no fake votes');
     expect(json['members'], {
@@ -597,7 +576,7 @@ void main() {
       'sara': {'name': 'Sara', 'colorIndex': 1, 'position': 1},
     });
 
-    expect(youssef.byId(id).status, OutingStatus.confirmed);
+    expect(youssef.byId(id).status, OutingStatus.pendingVenue);
     expect(youssef.upcoming.map((o) => o.id), contains(id));
     // Sara's phone gets it through her index, as an invite.
     expect(sara.invites.map((o) => o.id), [id]);
@@ -859,7 +838,7 @@ Future<OutingsProvider> venuePhone(SharedDb db, {FakeOutingsApi? api}) async {
 /// Accept, reject, ask again, cancel, and the last deposit.
 void bookingTests() {
   test('the venue accepts with a table; the organizer sees it', () async {
-    final db = seeded('-N4', pendingJson())..managers.add('cafe-nile');
+    final db = seeded('-N4', pendingJson());
     final venue = await venuePhone(db);
     final youssef = await phone(db, 'youssef');
 
@@ -881,7 +860,7 @@ void bookingTests() {
   });
 
   test('accepting without a table writes only the status', () async {
-    final db = seeded('-N4', pendingJson())..managers.add('cafe-nile');
+    final db = seeded('-N4', pendingJson());
     final venue = await venuePhone(db);
 
     expect(await venue.acceptBooking('-N4', tableLabel: '  '), isTrue);
@@ -893,7 +872,7 @@ void bookingTests() {
   });
 
   test('the venue rejects with a reason; members see it', () async {
-    final db = seeded('-N4', pendingJson())..managers.add('cafe-nile');
+    final db = seeded('-N4', pendingJson());
     final venue = await venuePhone(db);
     final sara = await phone(db, 'sara');
 
@@ -913,8 +892,7 @@ void bookingTests() {
   });
 
   test('the venue marks a line served, then takes it back', () async {
-    final db = seeded('-N4', {...pendingJson(), 'status': 'confirmed'})
-      ..managers.add('cafe-nile');
+    final db = seeded('-N4', {...pendingJson(), 'status': 'confirmed'});
     final venue = await venuePhone(db);
     final sara = await phone(db, 'sara');
     expect(venue.byId('-N4').remainingToServe, 2);
@@ -944,7 +922,7 @@ void bookingTests() {
   });
 
   test('a failed answer keeps the request and says so', () async {
-    final db = seeded('-N4', pendingJson())..managers.add('cafe-nile');
+    final db = seeded('-N4', pendingJson());
     final venue = await venuePhone(db, api: _FailingWrites(db));
 
     expect(await venue.rejectBooking('-N4', 'Fully booked'), isFalse);
@@ -1040,7 +1018,7 @@ void bookingTests() {
         final db = seeded('-N5', {
           ...depositsJson()..remove('declined'),
           'depositsPaid': {'sara': true, 'youssef': true},
-        })..managers.add('cafe-nile');
+        });
         final sara = await phone(db, 'sara');
         final youssef = await phone(db, 'youssef');
         expect(youssef.byId('-N5').unansweredCount, 1);
@@ -1087,14 +1065,14 @@ void bookingTests() {
 
       youssef.confirmBooking('-N5');
       await youssef.pendingWrites;
-      expect(db.writes.last, {'outings/-N5/status': 'confirmed'});
+      expect(db.writes.last, {'outings/-N5/status': 'pendingVenue'});
     });
 
     test('a slow re-read that advances applies only the status', () async {
       final db = seeded('-N5', {
         ...depositsJson(),
         'depositsPaid': {'sara': true, 'youssef': true},
-      })..managers.add('cafe-nile');
+      });
       final api = _HeldReads(db)..hold = Completer<void>();
       final youssef = await phone(db, 'youssef', api: api);
 
@@ -1115,17 +1093,17 @@ void bookingTests() {
       final db = seeded('-N5', {
         ...depositsJson(),
         'depositsPaid': {'sara': true, 'youssef': true},
-      })..managers.add('cafe-nile');
-      final api = _NoManagerAnswer(db);
-      final youssef = await phone(db, 'youssef', api: api);
+      });
+      final youssef = await phone(db, 'youssef');
 
+      db.offline = true;
       youssef.confirmBooking('-N5');
       await youssef.pendingWrites;
       expect(db.writes, isEmpty);
       expect(youssef.lastError, isNotNull);
       expect(youssef.byId('-N5').status, OutingStatus.deposits);
 
-      api.failing = false;
+      db.offline = false;
       youssef.confirmBooking('-N5');
       await youssef.pendingWrites;
       expect(db.writes.single, {'outings/-N5/status': 'pendingVenue'});
@@ -1166,19 +1144,5 @@ class _HeldReads extends FakeOutingsApi {
     final answer = _outing(id, shared.at('outings/$id'), currentUserId);
     await hold?.future;
     return answer;
-  }
-}
-
-/// `hasManager` fails (offline) while [failing], so moving on fails after
-/// the user's own write landed.
-class _NoManagerAnswer extends FakeOutingsApi {
-  _NoManagerAnswer(super.shared);
-
-  var failing = true;
-
-  @override
-  Future<bool> hasManager(String venueId) async {
-    if (failing) throw http.ClientException('offline');
-    return super.hasManager(venueId);
   }
 }

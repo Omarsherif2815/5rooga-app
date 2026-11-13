@@ -37,11 +37,11 @@ Follows `5rooga — Implementation Plan.md` and the course lectures.
 ```
 lib/
   main.dart
-  app.dart                  # AppProviders (MultiProvider) + MaterialApp, light/dark theme
+  app.dart                  # AppProviders (MultiProvider) + MaterialApp, dark theme
   router.dart               # Routes (names) + onGenerateRoute; screens read ids with
                             #   ModalRoute.of(context)!.settings.arguments
   theme/
-    app_theme.dart          # ThemeData for light and dark
+    app_theme.dart          # ThemeData (dark only)
     app_colors.dart         # ThemeExtension<AppColors> (extra colours below)
     app_spacing.dart        # spacing + radius constants
   models/                   # one file per model, each with toJson/fromJson; models.dart exports
@@ -49,20 +49,21 @@ lib/
   services/                 # env, db_api (Realtime Database REST), venues_api, fake_data; later
                             #   auth_api, backend_api,
                             #   cloudinary_api, local_cache
-  providers/                # ChangeNotifiers: settings, user, outings, venues, payments
+  providers/                # ChangeNotifiers: user, outings, venues, payments
   logic/                    # pure Dart, no Flutter imports, unit-tested
     money.dart              # Money stored as int piastres, formatting "780 EGP"
     bill_split.dart         # the split (with bill.dart, largest_remainder.dart, explain_share.dart)
     points.dart             # paying a share: cash/online, points earned and redeemed
   screens/                  # one folder per area
-    welcome/ shell/ home/ explore/ inbox/ profile/ new_outing/ outing/ menu/ bill/ venue/ dev/
+    welcome/ shell/ home/ explore/ outings/ notifications/ profile/ new_outing/ outing/ menu/
+    bill/ venue/
   widgets/                  # shared widgets (TicketCard, SplitBar, StatusChip, PersonAvatar, ...)
 backend/                    # Vercel project (root dir `backend`): api/health.js, later AI, payments, notify
 seed/database.json          # venues + menus to import in the Firebase console (dart run tool/make_seed.dart)
 test/                       # logic/ (bill_split_test, points_test, ...), providers/, screens/
 
-Routes: `/auth` (start and logout, via pushReplacementNamed), member tabs `/`, `/explore`, `/inbox`,
-`/profile`, pages `/new-outing`, `/outing`, `/bill`, `/menu`, and venue manager routes under `/manage`.
+Routes: `/auth` (start and logout, via pushReplacementNamed), member tabs `/`, `/explore`, `/outings`,
+`/profile`, pages `/notifications` (the bell on Home), `/new-outing`, `/outing`, `/bill`, `/menu`, and venue manager routes under `/manage`.
 design/                     # PNG screenshots of the approved design, use as visual reference
 ```
 
@@ -73,41 +74,41 @@ Screenshots of the approved screens are in `design/`. Match them.
 
 ### Colours
 Never hard-code colours inside widgets. Use `Theme.of(context).colorScheme` and the `AppColors` extension.
-Every screen must work in both light and dark mode.
+The app is **dark mode only** (no light theme, no theme switch).
 
 ColorScheme:
 
-| Role | Light | Dark |
-|---|---|---|
-| primary | #0A5868 | #84D2E4 |
-| onPrimary | #FFFFFF | #00363F |
-| primaryContainer | #CDEBF2 | #004E5C |
-| onPrimaryContainer | #001F26 | #CDEBF2 |
-| surface (cards, sheets, nav bar) | #FFFFFF | #151F24 |
-| onSurface | #121D24 | #DDE4E8 |
-| onSurfaceVariant (secondary text) | #44535C | #A9B8BF |
-| surfaceContainer (avatars, tracks, date boxes) | #EAF0F3 | #1E2A30 |
-| outline (control borders) | #73838C | #8A9BA4 |
-| outlineVariant (dashed lines, dividers) | #D5DEE3 | #2A3840 |
-| error | #B3261E | #FFB4AB |
-| onError | #FFFFFF | #690005 |
+| Role | Dark |
+|---|---|
+| primary | #84D2E4 |
+| onPrimary | #00363F |
+| primaryContainer | #004E5C |
+| onPrimaryContainer | #CDEBF2 |
+| surface (cards, sheets, nav bar) | #151F24 |
+| onSurface | #DDE4E8 |
+| onSurfaceVariant (secondary text) | #A9B8BF |
+| surfaceContainer (avatars, tracks, date boxes) | #1E2A30 |
+| outline (control borders) | #8A9BA4 |
+| outlineVariant (dashed lines, dividers) | #2A3840 |
+| error | #FFB4AB |
+| onError | #690005 |
 
-Scaffold background (behind the cards): light #F5F7F9, dark #0D1418.
+Scaffold background (behind the cards): #0D1418.
 
 AppColors (ThemeExtension):
 
-| Token | Light | Dark |
-|---|---|---|
-| success (text, icons) | #1B6E3E | #7FD6A0 |
-| successContainer / onSuccessContainer | #D5F0DE / #11522C | #1D4A31 / #C4F0D3 |
-| warning (text, e.g. "Not paid") | #8A5300 | #FFB95C |
-| warningContainer / onWarningContainer | #FDEBD3 / #6B4000 | #4A3410 / #FFDDB0 |
-| brassContainer / onBrassContainer (points) | #FBE7B0 / #3D2C00 | #4A3A10 / #FBE7B0 |
-| brassAccent (progress bar on points card) | #FBE7B0 | #F2C46D |
-| pointsCard background / text / muted text | #0A5868 / #FFFFFF / #CDEBF2 | #004E5C / #E6F7FA / #A8DCE7 |
-| person1 / onPerson1 | #0A5868 / #FFFFFF | #84D2E4 / #00363F |
-| person2 / onPerson2 | #E0A43A / #121D24 | #F2C46D / #3D2C00 |
-| person3 / onPerson3 | #7CC4D2 / #001F26 | #4FA3B4 / #00242B |
+| Token | Dark |
+|---|---|
+| success (text, icons) | #7FD6A0 |
+| successContainer / onSuccessContainer | #1D4A31 / #C4F0D3 |
+| warning (text, e.g. "Not paid") | #FFB95C |
+| warningContainer / onWarningContainer | #4A3410 / #FFDDB0 |
+| brassContainer / onBrassContainer (points) | #4A3A10 / #FBE7B0 |
+| brassAccent (progress bar on points card) | #F2C46D |
+| pointsCard background / text / muted text | #004E5C / #E6F7FA / #A8DCE7 |
+| person1 / onPerson1 | #84D2E4 / #00363F |
+| person2 / onPerson2 | #F2C46D / #3D2C00 |
+| person3 / onPerson3 | #4FA3B4 / #00242B |
 
 Person colours are assigned to group members in order and repeat after 3.
 Person colours are also used in the split bar. Never use colour alone to show a status: always add a text label.
@@ -122,7 +123,7 @@ Person colours are also used in the split bar. Never use colour alone to show a 
 ### Shape and spacing
 - Radius: 8 (status chips, small boxes) · 12 (SegmentedButton, inputs, small buttons) · 14 (main FilledButton) · 16 (cards) · 20 (points card) · 24 (top corners of the bottom payment panel).
 - Spacing scale: 4, 8, 12, 16, 24. Screen side padding 16. Gap between cards 12–14.
-- Cards: no border. Light mode uses a very soft shadow; dark mode uses no shadow (the lighter surface separates it).
+- Cards: no border and no shadow (the lighter surface separates them).
 - Main buttons: height 56 (pay) or 52. List rows: 56 high (ListTile).
 
 ### Components (Material 3 only)

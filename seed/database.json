@@ -7,7 +7,37 @@
       "needsPreorder": true,
       "deposit": 20000,
       "lat": 30.0609,
-      "lng": 31.2234
+      "lng": 31.2234,
+      "hours": {
+        "mon": {
+          "open": "12:00",
+          "close": "01:00"
+        },
+        "tue": {
+          "open": "12:00",
+          "close": "01:00"
+        },
+        "wed": {
+          "open": "12:00",
+          "close": "01:00"
+        },
+        "thu": {
+          "open": "12:00",
+          "close": "01:00"
+        },
+        "fri": {
+          "open": "12:00",
+          "close": "01:00"
+        },
+        "sat": {
+          "open": "12:00",
+          "close": "01:00"
+        },
+        "sun": {
+          "open": "12:00",
+          "close": "01:00"
+        }
+      }
     },
     "sakia-rooftop": {
       "name": "Sakia Rooftop",
@@ -16,7 +46,37 @@
       "needsPreorder": false,
       "deposit": 0,
       "lat": 30.0366,
-      "lng": 31.2317
+      "lng": 31.2317,
+      "hours": {
+        "mon": {
+          "open": "09:00",
+          "close": "01:00"
+        },
+        "tue": {
+          "open": "09:00",
+          "close": "01:00"
+        },
+        "wed": {
+          "open": "09:00",
+          "close": "01:00"
+        },
+        "thu": {
+          "open": "09:00",
+          "close": "01:00"
+        },
+        "fri": {
+          "open": "09:00",
+          "close": "01:00"
+        },
+        "sat": {
+          "open": "09:00",
+          "close": "01:00"
+        },
+        "sun": {
+          "open": "09:00",
+          "close": "01:00"
+        }
+      }
     },
     "strike-alley": {
       "name": "Strike Alley Maadi",
@@ -25,7 +85,37 @@
       "needsPreorder": false,
       "deposit": 15000,
       "lat": 29.9602,
-      "lng": 31.2569
+      "lng": 31.2569,
+      "hours": {
+        "mon": {
+          "open": "12:00",
+          "close": "02:00"
+        },
+        "tue": {
+          "open": "12:00",
+          "close": "02:00"
+        },
+        "wed": {
+          "open": "12:00",
+          "close": "02:00"
+        },
+        "thu": {
+          "open": "12:00",
+          "close": "02:00"
+        },
+        "fri": {
+          "open": "12:00",
+          "close": "02:00"
+        },
+        "sat": {
+          "open": "12:00",
+          "close": "02:00"
+        },
+        "sun": {
+          "open": "12:00",
+          "close": "02:00"
+        }
+      }
     },
     "smash-padel": {
       "name": "Zamalek Smash Padel",
@@ -34,7 +124,37 @@
       "needsPreorder": false,
       "deposit": 10000,
       "lat": 30.0665,
-      "lng": 31.216
+      "lng": 31.216,
+      "hours": {
+        "mon": {
+          "open": "07:00",
+          "close": "00:00"
+        },
+        "tue": {
+          "open": "07:00",
+          "close": "00:00"
+        },
+        "wed": {
+          "open": "07:00",
+          "close": "00:00"
+        },
+        "thu": {
+          "open": "07:00",
+          "close": "00:00"
+        },
+        "fri": {
+          "open": "07:00",
+          "close": "00:00"
+        },
+        "sat": {
+          "open": "07:00",
+          "close": "00:00"
+        },
+        "sun": {
+          "open": "07:00",
+          "close": "00:00"
+        }
+      }
     },
     "locked-room": {
       "name": "The Locked Room",
@@ -43,7 +163,37 @@
       "needsPreorder": false,
       "deposit": 25000,
       "lat": 30.0911,
-      "lng": 31.3225
+      "lng": 31.3225,
+      "hours": {
+        "mon": {
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "tue": {
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "wed": {
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "thu": {
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "fri": {
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "sat": {
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "sun": {
+          "open": "12:00",
+          "close": "00:00"
+        }
+      }
     },
     "puzzle-box": {
       "name": "Puzzle Box",
@@ -52,7 +202,37 @@
       "needsPreorder": false,
       "deposit": 20000,
       "lat": 30.0074,
-      "lng": 31.4913
+      "lng": 31.4913,
+      "hours": {
+        "mon": {
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "tue": {
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "wed": {
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "thu": {
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "fri": {
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "sat": {
+          "open": "12:00",
+          "close": "00:00"
+        },
+        "sun": {
+          "open": "12:00",
+          "close": "00:00"
+        }
+      }
     }
   },
   "menus": {

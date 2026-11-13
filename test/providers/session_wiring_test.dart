@@ -32,7 +32,7 @@ http.Response json(Object? body) => http.Response(
 final seed = <String, Object?>{
   'venues': {'cafe-nile': FakeData.cafeNile.toJson()},
   'menus': {'cafe-nile': FakeData.cafeNile.menuToJson()},
-  'users/uid-sara': {'name': 'Sara', 'role': 'member'},
+  'users/uid-sara': {'name': 'Sara', 'role': 'member', 'username': 'sara'},
   'users/uid-omar': {
     'name': 'Omar',
     'role': 'venueManager',
@@ -236,47 +236,6 @@ void main() {
       expect(venues.loading, isFalse);
     });
 
-    test('a load that started before addVenue keeps the new venue', () async {
-      final answer = Completer<http.Response>();
-      final db = DbApi(
-        baseUrl: dbUrl,
-        client: MockClient((request) {
-          if (dbPath(request) == 'venues') return answer.future;
-          return Future.value(json(seed[dbPath(request)]));
-        }),
-      );
-      final venues = VenuesProvider(null, VenuesApi(db));
-      venues.useSession(session('uid-mariam'));
-      await pumpEventQueue();
-      expect(venues.loading, isTrue);
-
-      // The manager creates her venue while the first load still runs.
-      const created = Venue(
-        id: 'venue-mariam',
-        name: 'Corniche Corner',
-        area: 'Maadi',
-        kind: VenueKind.cafe,
-      );
-      venues.addVenue(created);
-      // The load read the database before the venue was written.
-      answer.complete(json(seed['venues']));
-      await pumpEventQueue();
-
-      expect(venues.loading, isFalse);
-      expect(venues.loaded, isTrue);
-      expect(venues.tryById('venue-mariam'), isNotNull);
-      expect(venues.tryById('cafe-nile'), isNotNull);
-      expect(venues.venues.map((v) => v.name), [
-        'Café Nile',
-        'Corniche Corner',
-      ]);
-
-      // Sign-out forgets it.
-      venues.useSession(null);
-      await pumpEventQueue();
-      expect(venues.venues, isEmpty);
-    });
-
     test('a microtask after dispose does nothing', () async {
       final venues = VenuesProvider(null, liveServices([]).venues);
       venues.useSession(session('uid-sara'));
@@ -286,11 +245,11 @@ void main() {
   });
 
   group('initialRouteFor', () {
-    test('demo starts on Welcome', () {
+    test('demo starts on the sign-in page', () {
       expect(initialRouteFor(AuthProvider.demo()), Routes.auth);
     });
 
-    test('signed out starts on Welcome; members on Home; managers on '
+    test('signed out starts on sign in; members on Home; managers on '
         'their venue', () async {
       final auth = AuthProvider(liveServices([]), clock: FixedClock(now));
       expect(initialRouteFor(auth), Routes.auth);
@@ -301,9 +260,6 @@ void main() {
       await auth.signIn(email: 'omar@example.com', password: 'secret1');
       expect(initialRouteFor(auth), Routes.manage);
 
-      // A manager who has not linked a venue yet starts on the setup.
-      await auth.signIn(email: 'mariam@example.com', password: 'secret1');
-      expect(initialRouteFor(auth), Routes.manageSetup);
       await auth.signOut();
       auth.dispose();
     });

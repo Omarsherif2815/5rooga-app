@@ -200,7 +200,50 @@ void main() {
           isA<AuthException>()
               .having((e) => e.code, 'code', AuthException.network)
               .having((e) => e.endsSession, 'endsSession', isFalse)
-              .having((e) => e.message, 'message', 'No internet connection.'),
+              .having(
+                (e) => e.message,
+                'message',
+                startsWith('No internet connection.'),
+              ),
+        ),
+      );
+    });
+  });
+
+  group('sendPasswordReset', () {
+    test('asks Firebase for a PASSWORD_RESET email', () async {
+      late http.Request seen;
+      final auth = api((request) async {
+        seen = request;
+        return json({'email': 'sara@example.com'});
+      });
+      await auth.sendPasswordReset('sara@example.com');
+      expect(
+        seen.url.toString(),
+        'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode'
+        '?key=test-key',
+      );
+      expect(jsonDecode(seen.body), {
+        'requestType': 'PASSWORD_RESET',
+        'email': 'sara@example.com',
+      });
+    });
+
+    test('an unknown email is not an error', () async {
+      final auth = api((_) async => firebaseError('EMAIL_NOT_FOUND'));
+      await auth.sendPasswordReset('nobody@example.com');
+    });
+
+    test('other errors are thrown', () async {
+      final auth = api((_) async => throw http.ClientException('offline'));
+      await expectLater(
+        auth.sendPasswordReset('sara@example.com'),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.code,
+            'code',
+            AuthException.network,
+          ),
         ),
       );
     });

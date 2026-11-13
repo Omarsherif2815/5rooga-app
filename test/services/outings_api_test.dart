@@ -113,14 +113,6 @@ void main() {
     expect(await fake.api.fetch('-Nx2', currentUserId: 'sara'), isNull);
   });
 
-  test('hasManager reads venueManagers/{venueId}', () async {
-    final fake = FakeDb(getValue: 'uidManager');
-    expect(await fake.api.hasManager('cafe-nile'), isTrue);
-    expect(fake.requests.single.url.path, '/venueManagers/cafe-nile.json');
-    fake.getValue = null;
-    expect(await fake.api.hasManager('puzzle-box'), isFalse);
-  });
-
   test('watchIndex streams the ids in userOutings/{uid}', () async {
     final fake = FakeDb(
       events:

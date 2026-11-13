@@ -53,13 +53,12 @@ Flutter app (Android + iOS)
 | Provider | Holds |
 |---|---|
 | `Provider<Services>` | the services from `.env` |
-| `SettingsProvider` | light / dark / system theme, saved in shared_preferences |
 | `AuthProvider` | the session (uid, role, venueId, tokens), restore, refresh, sign-out |
-| `UserProvider` (proxy of Auth) | profile, friend code, friends, points balance and history, photo |
+| `UserProvider` (proxy of Auth) | profile, username, friends, friend requests, blocked people, points balance and history, photo |
 | `OutingsProvider` (proxy of Auth + User) | the user's outings and invites (members), bookings (managers), to-dos, cart drafts, every outing action |
 | `VenuesProvider` (proxy of Auth) | venues and menus, Hive cache, "Near me", manager edits |
 | `PaymentsProvider` (proxy of Outings + User) | my share, cash / online choice, points to use, online pay |
-| `NotificationsProvider` (proxy of Auth) | the Inbox's "Updates" and the unread count |
+| `NotificationsProvider` (proxy of Auth) | the Notifications screen's updates and the unread count |
 
 The proxies pass the **session** to each data provider (`useSession`). When the user signs in or out, the provider loads or clears its data in a microtask (never during a build).
 
@@ -77,15 +76,15 @@ Provider actions are **optimistic**: the screen changes at once, the write goes 
 
 Named routes with `onGenerateRoute` (`lib/router.dart`); ids travel as route arguments and screens read them with `ModalRoute.of(context)!.settings.arguments`.
 
-- Member: `/` (Home), `/explore`, `/inbox`, `/profile`, `/new-outing`, `/venue`, `/outing`, `/menu`, `/bill`, `/rewards`.
-- Venue manager: `/manage`, `/manage/menu`, `/manage/settings`, `/manage/setup`, `/manage/booking`.
-- Auth: `/auth` (Welcome), `/auth/form` (sign in / create account).
+- Member: `/` (Home), `/explore`, `/outings`, `/profile`, `/new-outing`, `/venue`, `/outing`, `/menu`, `/bill`, `/notifications`, `/rewards`, `/friends`.
+- Venue manager: `/manage`, `/manage/menu`, `/manage/settings`, `/manage/booking`.
+- Auth: `/auth` (sign in, or create a member account; in the demo, "Try the demo" buttons).
 
-Guards (live mode only): signed out → Welcome; a manager without a venue → venue setup; a member on a `/manage` page → member home; a manager on a member page → venue home. `SessionRedirect` moves the user to the right page when the session changes (e.g. a refused token refresh → Welcome). Logout uses `pushNamedAndRemoveUntil` so no old pages stay underneath.
+Guards (live mode only): signed out → sign-in; a member on a `/manage` page → member home; a manager on a member page → venue home. `SessionRedirect` moves the user to the right page when the session changes (e.g. a refused token refresh → sign-in). Logout uses `pushNamedAndRemoveUntil` so no old pages stay underneath.
 
 ### 2.5 On the phone
 
-- **shared_preferences**: the session and the theme choice.
+- **shared_preferences**: the session (the app is dark only, so there is no theme choice).
 - **Hive** (`lib/services/local_cache.dart`, one box, JSON strings): the venues + menus from the last load (Explore works in airplane mode, read-only for managers), and **cart drafts** (an order changed on the menu but not confirmed yet).
 - **image_picker**: camera or gallery for the profile photo, dish photos and the venue cover photo.
 - **geolocator**: "Near me" on Explore (distance in km, nearest first) and "Use my location" for a manager's venue.
@@ -96,11 +95,12 @@ Guards (live mode only): signed out → Welcome; a manager without a venue → v
 Money is always **int piastres** (1 EGP = 100). Sets are stored as `{id: true}`. Times are ISO-8601 strings.
 
 ```text
-users/{uid}                 name, email, role (member | venueManager), friendCode, photoUrl?,
+users/{uid}                 name, email, role (member | venueManager), username, photoUrl?,
                             venueId? (managers), createdAt, inboxSeenAt?,
-                            friends/{uid}: {name}, fcmTokens/{token}: true
-friendCodes/{CODE}          {uid, name}                     6-character code to add a friend
-venueManagers/{venueId}     managerUid                      first manager to claim wins
+                            friends/{uid}: {name}, blocked/{uid}: {name}, fcmTokens/{token}: true
+usernames/{name}            uid                             one account per username
+friendRequests/{to}/{from}  {name, username, at}            written by the backend
+venueManagers/{venueId}     managerUid                      set by the admin
 venues/{venueId}            name, area, kind, needsPreorder, deposit, lat, lng, photoUrl?
 menus/{venueId}/{dishId}    name, price, section, description?, tags?, available, photoUrl?, position
 outings/{outingId}          name, date?, organizerId, createdAt, status, venueId?,
@@ -145,7 +145,7 @@ One stored `status` per outing. The screens show it as a step and a status chip 
 | `settled` | Bill | Settled | (end) |
 | `cancelled` | Booked | Cancelled | organizer, from Edit outing (end) |
 
-A venue with no manager on 5rooga is booked straight away (`confirmed`), and the organizer acts as the venue (confirms cash, settles).
+Every venue has a manager (the admin makes manager accounts). A booking request for a time the venue is closed (its working hours) is turned down by the server at once, with the reason "Outside working hours".
 
 ## 5. Bill split and points
 
@@ -191,7 +191,7 @@ Node serverless functions. Each POST endpoint reads `Authorization: Bearer <Fire
 
 **Online payment is simulated.** No gateway is called and no card details exist. The server checks that the caller is going, the outing is in the right status, it isn't paid yet, the points are a multiple of 100 and not more than allowed, and the amount equals the closed-bill share minus the points discount (or the venue's deposit). Then **one atomic multi-path update** marks it paid, adds the points history entries and changes the balance with `ServerValue.increment`. After that, a transaction moves the outing on if this was the last payment (`deposits → pendingVenue/confirmed`, or `billClosed → settled`). The app's sheet says "Demo payment: no real money moves."
 
-**Cash** needs no backend: the member writes `cashPending`, and the manager (or the organizer when the venue has no manager) writes `paidCash`; the last confirmation settles the outing.
+**Cash** needs no backend: the member writes `cashPending`, and the manager writes `paidCash`; the last confirmation settles the outing.
 
 Backend tests: `npm test` (`node --test`) on the pure functions in `backend/lib/` (points, outing flow, payments, split rules, venue suggestions, notify), with a fake database.
 
@@ -211,11 +211,11 @@ Safety and reliability:
 ## 8. Push notifications (FCM)
 
 - **App**: `PushService` (`lib/services/push_service.dart`, live mode only) asks for permission, saves the token at `users/{uid}/fcmTokens/{token}` and deletes it on sign-out.
-  - App open: the message shows as a SnackBar with an **Open** action, and the Inbox reloads.
-  - Background / closed: the system shows it; a tap (`onMessageOpenedApp` / `getInitialMessage`) opens the right page through `deep_links.dart`, which allows only `/outing`, `/bill`, `/menu`, `/manage/booking` and `/inbox`. The route guards still apply.
-- **Backend** `/api/notify` checks the caller and the outing's state, works out the recipients itself, writes each recipient's Inbox entry (fixed id, so a retry doesn't duplicate) and sends the push with `sendEachForMulticast`. Dead tokens are removed.
+  - App open: the message shows as a SnackBar with an **Open** action, and the Notifications list reloads.
+  - Background / closed: the system shows it; a tap (`onMessageOpenedApp` / `getInitialMessage`) opens the right page through `deep_links.dart`, which allows only `/outing`, `/bill`, `/menu`, `/manage/booking` (with an outing id) and `/friends`; anything else opens `/notifications`. The route guards still apply.
+- **Backend** `/api/notify` checks the caller and the outing's state, works out the recipients itself, writes each recipient's notification entry (fixed id, so a retry doesn't duplicate) and sends the push with `sendEachForMulticast`. Dead tokens are removed.
 - Events: invited, placeChosen, bookingRequested, bookingAccepted, bookingRejected, billClosed, cashPending, cashConfirmed, settled. The app sends them fire-and-forget after its own write succeeded; the payment endpoint sends bookingRequested and settled itself.
-- **Inbox**: "Needs you" (to-dos) and "Updates" (from `notifications/{uid}`); the tab badge counts to-dos + unread updates.
+- **Notifications screen** (the bell on Home): every update from `notifications/{uid}`. Friend requests and acceptances come from `/api/friends/request` and `/api/friends/accept` and open Friends.
 
 ## 9. Testing
 
@@ -236,9 +236,9 @@ Backend: `npm test` in `backend/`. Live steps (real devices and consoles) are in
 
 1. The plan's `planning` status is stored as its three real steps (vote, order, deposits).
 2. The manager's bookings query is `orderBy="venueId"` (plan: `venueManagerId`); every manager check looks up `venueManagers/{venueId}`, which can't go stale.
-3. A venue without a manager is booked automatically, and the organizer acts as the venue.
-4. Friends are one-way and added by a 6-character friend code: no email search, no contacts access.
-5. Venue claiming is first come, first served (a real product would need admin approval).
+3. Every venue has a manager, made by the admin; managers can't sign up in the app.
+4. Friends are two-way: you send a request to a username, and they accept or decline. No email search, no contacts access.
+5. A venue's working hours: a missing day is closed, and no hours at all means always open.
 6. The backend trusts the organizer's write-once bill snapshot. It only checks that the shares add up to "Left to pay" (re-writing the split in JavaScript would duplicate the core logic).
 7. Online payment is one atomic multi-path update with `ServerValue.increment` for points, then a transaction only for the status move.
 8. Logout uses `pushNamedAndRemoveUntil` (plan: `pushReplacementNamed`) so no pages stay below.
@@ -249,7 +249,7 @@ Backend: `npm test` in `backend/`. Live steps (real devices and consoles) are in
 13. Out of scope: double-points promotions.
 14. Local reminders were cut: push covers the notifications, and scheduling would need the extra `timezone` package.
 15. Venue suggestions use the organizer's description of the group plus the group size; the app does not send the phone's location (the endpoint accepts one, unused).
-16. Venue managers have no Inbox: booking requests and cash to confirm show in their Bookings list (and as pushes).
+16. Venue managers have no Notifications screen: booking requests and cash to confirm show in their Bookings list (and as pushes).
 17. Split rules support only "X pays 0" (an exception). "One person covers another" is not part of the split rules, so the AI lists it under "Not applied".
 18. The backend is warmed up by opening `/api/health` before the demo (by hand), not by the app at launch.
 
@@ -266,9 +266,9 @@ Backend: `npm test` in `backend/`. Live steps (real devices and consoles) are in
 | # | Requirement | Where it is met |
 |---|---|---|
 | A1 | Modern design, usable forms, validation, feedback | "Ledger" theme (`lib/theme/`), shared widgets (`TicketCard`, `SplitBar`, `StatusChip`); validated forms: sign-in/up (`auth_form_screen.dart`), edit profile, add friend, dish editor, new outing, reject reason; SnackBars and confirm sheets for every action |
-| A2 | Responsive layouts, loading/empty/error states | loading, empty and error-with-Retry states on Home, Inbox, Bookings, Explore, Rewards, venue pages, Profile and every outing page (`LiveOuting`); `NavigationRail` from 600 dp on tablets and in landscape (`lib/widgets/nav_scaffold.dart`) |
+| A2 | Responsive layouts, loading/empty/error states | loading, empty and error-with-Retry states on Home, Outings, Notifications, Bookings, Explore, Rewards, venue pages, Profile and every outing page (`LiveOuting`); `NavigationRail` from 600 dp on tablets and in landscape (`lib/widgets/nav_scaffold.dart`) |
 | B1 | Firebase Auth: register, login, logout, persistent session | `AuthApi` (Auth REST), `AuthProvider` (session in shared_preferences, timed refresh), `AuthFormScreen`, logout on Profile and Venue settings |
-| B2 | Editable profile with image; roles | Profile: Edit profile (name), photo by camera/gallery (`ProfilePhotoButton`), friend code; roles member / venueManager with route guards and rules |
+| B2 | Editable profile with image; roles | Profile: Edit profile (name), photo by camera/gallery (`ProfilePhotoButton`), username; roles member / venueManager with route guards and rules |
 | C1 | Persistent data in Realtime Database | section 3: users, venues, menus, outings, userOutings, loyalty, pointsHistory, notifications |
 | C2 | Media storage + a REST API | Cloudinary uploads (`CloudinaryApi`); our Vercel REST API (section 6.3); Gemini through it |
 | C3 | Database design, authorization, security rules | section 3 and `database.rules.json` (owner-only users, per-field outing writes, backend-only money and points) |

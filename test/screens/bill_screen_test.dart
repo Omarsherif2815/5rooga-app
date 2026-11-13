@@ -17,36 +17,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('shows the reference bill (${mode.name})', (tester) async {
-      await pumpRoute(
-        tester,
-        Routes.bill,
-        arguments: 'friday-dinner',
-        mode: mode,
-      );
+  testWidgets('shows the reference bill', (tester) async {
+    await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
 
-      expect(find.text('The bill'), findsOneWidget);
-      expect(find.text('Friday dinner · Café Nile'), findsOneWidget);
-      expect(find.text('2,333 EGP'), findsOneWidget);
-      expect(find.text('2,140 EGP'), findsOneWidget);
-      expect(find.text('257 EGP'), findsOneWidget);
-      expect(find.text('336 EGP'), findsOneWidget);
-      expect(find.text('−400 EGP'), findsOneWidget);
-      expect(find.text('4 people · Thu 12 Nov · table 7'), findsOneWidget);
-      expect(find.text("Omar's birthday, he pays 0"), findsOneWidget);
-      expect(find.text('780 EGP'), findsOneWidget);
-      expect(find.text('645 EGP'), findsOneWidget);
-      expect(find.text('0 EGP'), findsOneWidget);
-      expect(find.text('Not paid'), findsOneWidget);
-      expect(find.text('Paying online · using 200 points'), findsOneWidget);
-      await openOptions(tester);
-      expect(find.text('Use 200 points (−20 EGP)'), findsOneWidget);
-      expect(find.text('Balance 240 points'), findsOneWidget);
-      expect(payLabel(tester), 'Pay 760 EGP · earn 76 points');
-      expect(tester.takeException(), isNull);
-    });
-  }
+    expect(find.text('The bill'), findsOneWidget);
+    expect(find.text('Friday dinner · Café Nile'), findsOneWidget);
+    expect(find.text('2,333 EGP'), findsOneWidget);
+    expect(find.text('2,140 EGP'), findsOneWidget);
+    expect(find.text('257 EGP'), findsOneWidget);
+    expect(find.text('336 EGP'), findsOneWidget);
+    expect(find.text('−400 EGP'), findsOneWidget);
+    expect(find.text('4 people · Thu 12 Nov · table 7'), findsOneWidget);
+    expect(find.text("Omar's birthday, he pays 0"), findsOneWidget);
+    expect(find.text('780 EGP'), findsOneWidget);
+    expect(find.text('645 EGP'), findsOneWidget);
+    expect(find.text('0 EGP'), findsOneWidget);
+    expect(find.text('Not paid'), findsOneWidget);
+    expect(find.text('Paying online · using 200 points'), findsOneWidget);
+    await openOptions(tester);
+    expect(find.text('Use 200 points (−20 EGP)'), findsOneWidget);
+    expect(find.text('Balance 240 points'), findsOneWidget);
+    expect(payLabel(tester), 'Pay 760 EGP · earn 76 points');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Ali is further down the list', (tester) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');

@@ -25,54 +25,51 @@ Future<void> makeTall(WidgetTester tester) async {
 Future<void> openFromExplore(
   WidgetTester tester,
   String name, {
-  ThemeMode mode = ThemeMode.light,
   VenuesProvider? venues,
 }) async {
-  await pumpRoute(tester, Routes.explore, mode: mode, venues: venues);
+  await pumpRoute(tester, Routes.explore, venues: venues);
   await makeTall(tester);
   await tester.tap(find.text(name));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('opens Café Nile from Explore and shows its sections ($mode)', (
-      tester,
-    ) async {
-      await openFromExplore(tester, 'Café Nile', mode: mode);
+  testWidgets('opens Café Nile from Explore and shows its sections', (
+    tester,
+  ) async {
+    await openFromExplore(tester, 'Café Nile');
 
-      expect(find.byType(VenueScreen), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Café Nile'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Restaurant · Zamalek · Mid'), findsOneWidget);
+    expect(find.byType(VenueScreen), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Café Nile'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Restaurant · Zamalek · Mid'), findsOneWidget);
 
-      // Rules.
-      expect(find.text('Everyone orders ahead in the app'), findsOneWidget);
-      expect(find.text('Deposit 200 EGP per person to book'), findsOneWidget);
+    // Rules.
+    expect(find.text('Everyone orders ahead in the app'), findsOneWidget);
+    expect(find.text('Deposit 200 EGP per person to book'), findsOneWidget);
 
-      // The menu by section, in order, with each dish.
-      final sections = ['Starters', 'Mains', 'Desserts', 'Drinks'];
-      for (final s in sections) {
-        expect(find.text(s), findsOneWidget, reason: s);
-      }
-      final tops = [for (final s in sections) tester.getTopLeft(find.text(s))];
-      for (var i = 1; i < tops.length; i++) {
-        expect(tops[i].dy, greaterThan(tops[i - 1].dy));
-      }
-      for (final item in FakeData.cafeNile.menu) {
-        expect(find.text(item.name), findsOneWidget, reason: item.name);
-      }
-      expect(find.text('Mezze platter'), findsOneWidget);
-      expect(find.text('240 EGP'), findsOneWidget);
-      expect(find.text('Vegetarian · Good to share'), findsWidgets);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    // The menu by section, in order, with each dish.
+    final sections = ['Starters', 'Mains', 'Desserts', 'Drinks'];
+    for (final s in sections) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
+    final tops = [for (final s in sections) tester.getTopLeft(find.text(s))];
+    for (var i = 1; i < tops.length; i++) {
+      expect(tops[i].dy, greaterThan(tops[i - 1].dy));
+    }
+    for (final item in FakeData.cafeNile.menu) {
+      expect(find.text(item.name), findsOneWidget, reason: item.name);
+    }
+    expect(find.text('Mezze platter'), findsOneWidget);
+    expect(find.text('240 EGP'), findsOneWidget);
+    expect(find.text('Vegetarian · Good to share'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('"Plan an outing here" starts with that place picked', (
     tester,
@@ -148,28 +145,19 @@ void main() {
     expect(find.textContaining('km away'), findsNothing);
   });
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('an unknown id shows a not-found state ($mode)', (
-      tester,
-    ) async {
-      await pumpRoute(
-        tester,
-        Routes.venue,
-        arguments: 'no-such-place',
-        mode: mode,
-      );
+  testWidgets('an unknown id shows a not-found state', (tester) async {
+    await pumpRoute(tester, Routes.venue, arguments: 'no-such-place');
 
-      expect(find.text("We couldn't find this place"), findsOneWidget);
-      expect(find.text('Plan an outing here'), findsNothing);
-      expect(tester.takeException(), isNull);
+    expect(find.text("We couldn't find this place"), findsOneWidget);
+    expect(find.text('Plan an outing here'), findsNothing);
+    expect(tester.takeException(), isNull);
 
-      // Nothing below it, so Back goes to Explore.
-      await tester.tap(find.widgetWithText(FilledButton, 'Back to Explore'));
-      await tester.pumpAndSettle();
-      expect(find.text("We couldn't find this place"), findsNothing);
-      expect(find.text('Search places or areas'), findsOneWidget);
-    });
-  }
+    // Nothing below it, so Back goes to Explore.
+    await tester.tap(find.widgetWithText(FilledButton, 'Back to Explore'));
+    await tester.pumpAndSettle();
+    expect(find.text("We couldn't find this place"), findsNothing);
+    expect(find.text('Search places or areas'), findsOneWidget);
+  });
 
   testWidgets('no id at all is not found either', (tester) async {
     await pumpRoute(tester, Routes.venue);
@@ -193,7 +181,7 @@ void main() {
       AppProviders(
         venues: venues,
         child: MaterialApp(
-          theme: AppTheme.light,
+          theme: AppTheme.dark,
           onGenerateRoute: onGenerateRoute,
           onGenerateInitialRoutes: (_) => [
             onGenerateRoute(

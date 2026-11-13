@@ -4,19 +4,20 @@ import '../models/json.dart';
 import '../models/models.dart';
 import '../services/db_api.dart';
 
-/// The Inbox's "Updates": what the backend told this user
+/// The Notifications screen: what the backend told this user
 /// (`notifications/{uid}`), and how many of them are new.
 ///
 /// An update is unread when it came after `users/{uid}/inboxSeenAt`, the
-/// time of the newest update the user saw in the Inbox ([markSeen]).
+/// time of the newest update the user saw on the Notifications screen ([markSeen]).
+/// The unread count is the badge on Home's bell.
 /// Without a database (demo mode and widget tests) there are no updates,
-/// so the Inbox badge counts only the to-dos, as before. Venue managers
-/// have no Inbox (their Bookings list shows requests and cash to confirm),
+/// so the bell has no badge. Venue managers have no Notifications
+/// screen (their Bookings list shows requests and cash to confirm),
 /// so nothing is loaded for them.
 class NotificationsProvider extends ChangeNotifier {
   NotificationsProvider([this._db]);
 
-  /// How many updates the Inbox shows (the newest ones).
+  /// How many updates the screen shows (the newest ones).
   static const maxShown = 50;
 
   final DbApi? _db;
@@ -28,7 +29,7 @@ class NotificationsProvider extends ChangeNotifier {
   /// The newest updates first.
   List<AppNotification> get items => _items;
 
-  /// Updates that came after the user last opened the Inbox.
+  /// Updates that came after the user last opened the Notifications screen.
   int get unreadCount {
     final seenAt = _seenAt;
     if (seenAt == null) return _items.length;
@@ -53,7 +54,7 @@ class NotificationsProvider extends ChangeNotifier {
   }
 
   /// Reads the updates and `inboxSeenAt`. On an error the old list stays
-  /// (the Inbox still works without its updates).
+  /// (the screen keeps working).
   Future<void> load() async {
     final db = _db;
     final uid = _uid;
@@ -75,7 +76,7 @@ class NotificationsProvider extends ChangeNotifier {
     }
   }
 
-  /// The Inbox has been opened: reads the newest updates, then marks them
+  /// The Notifications screen has been opened: reads the newest updates, then marks them
   /// all as seen (one PATCH of `users/{uid}/inboxSeenAt`, only when there
   /// was something new). The time saved is the newest update's own time
   /// (the server's clock), not the phone's, so a phone clock that is off

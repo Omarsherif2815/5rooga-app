@@ -15,7 +15,6 @@ import '../../widgets/person_avatar.dart';
 import '../../widgets/split_bar.dart';
 import '../../widgets/ticket_card.dart';
 import 'exceptions_sheet.dart';
-import 'organizer_cash_card.dart';
 import 'payment_panel.dart';
 import 'share_breakdown_sheet.dart';
 
@@ -99,9 +98,6 @@ class BillScreen extends StatelessWidget {
           ],
           const SizedBox(height: AppSpacing.cardGap),
           _HowItSplitsCard(outing: outing, split: split),
-          // Live, when the venue has no manager, the organizer confirms
-          // cash and settles the bill here.
-          OrganizerCashCard(outing: outing),
         ],
       ),
       // Only people going have a share to pay.

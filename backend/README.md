@@ -17,7 +17,7 @@ the app's `.env` or in this repo.
 | `FIREBASE_SERVICE_ACCOUNT` | The whole service account JSON on **one line** (Firebase console → Project settings → Service accounts → Generate new private key) | payments, AI, notify |
 | `DATABASE_URL` | The Realtime Database URL (the same value as in the app's `.env`) | payments, AI, notify |
 | `GEMINI_API_KEY` | A Gemini API key from Google AI Studio | the two AI endpoints |
-| `GEMINI_MODEL` | Optional. Default `gemini-2.5-flash` | the two AI endpoints |
+| `GEMINI_MODEL` | Optional. Default `gemini-flash-latest` (Google's newest Flash) | the two AI endpoints |
 
 A missing variable never crashes a function. `/api/health` still answers and shows `false` for the
 missing part; the other endpoints answer **503** with a clear code (`NOT_SET_UP` for Firebase,
@@ -143,10 +143,9 @@ preview and the organizer taps Apply.
     "ignored": [ "Sara covers Mariam" ] }
   ```
 - **Errors:** 403 `NOT_ORGANIZER`, 404 `NOT_FOUND`, 409 `TOO_FEW_PEOPLE` (fewer than two going),
-  502 `AI_FAILED` (Gemini failed or gave an unreadable answer), 504 `AI_TIMEOUT` (more than 8 s),
-  503 `AI_NOT_SET_UP` (no `GEMINI_API_KEY`). The app then shows "Couldn't read that. Pick people
-  below instead." or "AI suggestions aren't set up yet. Pick people below."; the manual list is
-  always there.
+  502 `AI_FAILED` (Gemini failed or gave an unreadable answer), 504 `AI_TIMEOUT` (more than 15 s),
+  503 `AI_NOT_SET_UP` (no `GEMINI_API_KEY`). The app says which cause happened (not set up,
+  signed out, timeout, server error, no connection); the manual list is always there.
 - **Env vars:** `FIREBASE_SERVICE_ACCOUNT`, `DATABASE_URL`, `GEMINI_API_KEY` (optional
   `GEMINI_MODEL`).
 
@@ -170,9 +169,9 @@ Picks up to 3 of **our** venues for what the group wants. **Writes nothing.**
   ```json
   { "suggestions": [ { "venueId": "smash-padel", "reason": "Active, 100 EGP deposit, in Zamalek" } ] }
   ```
-- **Errors:** 502 `AI_FAILED`, 504 `AI_TIMEOUT`, 503 `AI_NOT_SET_UP`. The app then shows "Couldn't
-  suggest places right now." or "AI suggestions aren't set up yet.", and "Pick places yourself"
-  always works.
+- **Errors:** 502 `AI_FAILED`, 504 `AI_TIMEOUT`, 503 `AI_NOT_SET_UP`. The app says which cause
+  happened, and "Pick places yourself" always works. The caller's `users/{uid}/favourites` (a
+  list or `{kind: true}`, optional) is added to the prompt.
 - **Env vars:** `FIREBASE_SERVICE_ACCOUNT`, `DATABASE_URL`, `GEMINI_API_KEY` (optional
   `GEMINI_MODEL`).
 
@@ -217,3 +216,31 @@ if it fails, the user's change is still saved.
 - **Errors:** 400 `BAD_INPUT` (unknown event, bad id, or `to` missing), 403 `NOT_ALLOWED` (you
   can't send this event), 404 `NOT_FOUND`, 409 `WRONG_STATE` (the outing doesn't match the event).
 - **Env vars:** `FIREBASE_SERVICE_ACCOUNT`, `DATABASE_URL` (push uses the same service account).
+
+### `POST /api/friends/request` and `POST /api/friends/accept`
+
+Friend requests by username (`lib/friends.js`). Both write someone else's data, so they run here.
+
+- **request** `{ "toUid": "uidSara" }`: writes `friendRequests/{toUid}/{caller}` =
+  `{ name, username, at }`, then the inbox entry `notifications/{toUid}/friendRequest_{caller}`
+  ("Youssef sent you a friend request.") and a push. 400 for yourself, 404 `NOT_FOUND` when there is
+  no such user or they blocked you, 409 `ALREADY_FRIENDS`, 409 `NO_USERNAME`.
+- **accept** `{ "fromUid": "uidSara" }`: checks `friendRequests/{caller}/{fromUid}` exists (else
+  404), then in one update writes `users/{caller}/friends/{fromUid}` and
+  `users/{fromUid}/friends/{caller}` (`{ name }`, first names) and removes the request. The sender
+  gets `friendAccepted_{caller}` and a push.
+- **Answer 200:** `{ "ok": true, "pushed": 1 }`. Declining or cancelling is done by the app: it
+  deletes the request (the rules allow both people to).
+- Both notifications have the route `/friends`, so tapping them opens Friends (Accept / Decline).
+
+### `POST /api/friends/remove`
+
+Ends a friendship, or blocks someone (`lib/friends.js`).
+
+- **Request** `{ "uid": "uidSara", "block": false }`: removes `users/{caller}/friends/{uid}` and
+  `users/{uid}/friends/{caller}` in one update. With `"block": true` it also writes
+  `users/{caller}/blocked/{uid}` (`{ name }`) and drops any friend request between them. A blocked
+  person can't find you by username or send you requests. Unblocking is done by the app: it deletes
+  `users/{caller}/blocked/{uid}` (your own data).
+- **Answer 200:** `{ "ok": true }`. 400 for yourself or a bad id.
+

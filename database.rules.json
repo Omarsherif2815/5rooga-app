@@ -6,22 +6,39 @@
         ".write": "auth != null && auth.uid === $uid && newData.exists()",
         ".validate": "newData.hasChildren(['name', 'role'])",
         "name": {
+          ".read": "auth != null",
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
         },
         "role": {
-          ".validate": "(newData.val() === 'member' || newData.val() === 'venueManager') && (!data.exists() || data.val() === newData.val())"
+          ".validate": "(data.exists() && data.val() === newData.val()) || (!data.exists() && newData.val() === 'member')"
         },
         "email": {
           ".validate": "newData.isString()"
         },
-        "friendCode": {
-          ".validate": "newData.isString() && newData.parent().parent().parent().child('friendCodes/' + newData.val() + '/uid').val() === $uid"
+        "username": {
+          ".read": "auth != null",
+          ".validate": "newData.isString() && (!data.exists() || data.val() === newData.val()) && newData.parent().parent().parent().child('usernames/' + newData.val()).val() === $uid"
         },
         "venueId": {
-          ".validate": "newData.isString() && newData.parent().parent().parent().child('venueManagers/' + newData.val()).val() === $uid"
+          ".validate": "newData.isString() && data.val() === newData.val()"
         },
         "photoUrl": {
+          ".read": "auth != null",
           ".validate": "newData.isString() && newData.val().beginsWith('https://')"
+        },
+        "phone": {
+          ".validate": "newData.isString() && newData.val().matches(/^[+]?[0-9 ]{7,20}$/)"
+        },
+        "bio": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "diet": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "favourites": {
+          "$kind": {
+            ".validate": "newData.val() === true && $kind.matches(/^(restaurant|cafe|padel|bowling|escapeRoom)$/)"
+          }
         },
         "inboxSeenAt": {
           ".validate": "newData.isString()"
@@ -34,6 +51,12 @@
             ".validate": "newData.hasChild('name') && $friendUid !== $uid"
           }
         },
+        "blocked": {
+          "$otherUid": {
+            ".read": "auth != null && auth.uid === $otherUid",
+            ".validate": "newData.hasChild('name') && $otherUid !== $uid"
+          }
+        },
         "fcmTokens": {
           "$token": {
             ".validate": "newData.val() === true"
@@ -41,23 +64,26 @@
         }
       }
     },
-    "friendCodes": {
-      "$code": {
-        ".read": "auth != null",
-        ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid",
-        ".validate": "newData.hasChildren(['uid', 'name']) && $code.matches(/^[A-HJ-NP-Z2-9]{6}$/)"
+    "usernames": {
+      "$username": {
+        ".read": true,
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+        ".validate": "newData.isString() && $username.matches(/^[a-z0-9_]{3,20}$/)"
       }
     },
-    "venueManagers": {
-      ".read": "auth != null",
-      "$venueId": {
-        ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('users/' + auth.uid + '/role').val() === 'venueManager' && !root.child('users/' + auth.uid + '/venueId').exists() && newData.parent().parent().child('venues/' + $venueId).exists()"
+    "friendRequests": {
+      "$toUid": {
+        ".read": "auth != null && auth.uid === $toUid",
+        "$fromUid": {
+          ".read": "auth != null && auth.uid === $fromUid",
+          ".write": "auth != null && !newData.exists() && (auth.uid === $toUid || auth.uid === $fromUid)"
+        }
       }
     },
     "venues": {
       ".read": "auth != null",
       "$venueId": {
-        ".write": "auth != null && newData.exists() && newData.parent().parent().child('venueManagers/' + $venueId).val() === auth.uid",
+        ".write": "auth != null && newData.exists() && root.child('venueManagers/' + $venueId).val() === auth.uid",
         ".validate": "newData.hasChildren(['name', 'area', 'kind'])",
         "name": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
@@ -79,6 +105,20 @@
         },
         "photoUrl": {
           ".validate": "newData.isString() && newData.val().beginsWith('https://')"
+        },
+        "hours": {
+          "$day": {
+            ".validate": "$day.matches(/^(mon|tue|wed|thu|fri|sat|sun)$/) && newData.hasChildren(['open', 'close'])",
+            "open": {
+              ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+            },
+            "close": {
+              ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       }
     },
@@ -107,7 +147,7 @@
       ],
       "$oid": {
         ".read": "auth != null && (data.child('members/' + auth.uid).exists() || (data.child('venueId').exists() && root.child('venueManagers/' + data.child('venueId').val()).val() === auth.uid))",
-        ".write": "auth != null && !data.exists() && newData.child('organizerId').val() === auth.uid && newData.child('members/' + auth.uid).exists() && ((newData.child('status').val() === 'vote' && !newData.child('venueId').exists()) || (newData.child('venueId').exists() && (newData.child('status').val() === 'order' || newData.child('status').val() === 'deposits' || newData.child('status').val() === 'pendingVenue' || (newData.child('status').val() === 'confirmed' && !root.child('venueManagers/' + newData.child('venueId').val()).exists())))) && !newData.child('votes').exists() && !newData.child('declined').exists() && !newData.child('orders').exists() && !newData.child('sharedOrders').exists() && !newData.child('ordersConfirmed').exists() && !newData.child('depositsPaid').exists() && !newData.child('paymentStatuses').exists() && !newData.child('payments').exists() && !newData.child('closedBill').exists() && !newData.child('rejectReason').exists() && !newData.child('tableLabel').exists() && !newData.child('served').exists() && newData.child('isLive').val() !== true",
+        ".write": "auth != null && !data.exists() && newData.child('organizerId').val() === auth.uid && newData.child('members/' + auth.uid).exists() && ((newData.child('status').val() === 'vote' && !newData.child('venueId').exists()) || (newData.child('venueId').exists() && (newData.child('status').val() === 'order' || newData.child('status').val() === 'deposits' || newData.child('status').val() === 'pendingVenue'))) && !newData.child('votes').exists() && !newData.child('declined').exists() && !newData.child('orders').exists() && !newData.child('sharedOrders').exists() && !newData.child('ordersConfirmed').exists() && !newData.child('depositsPaid').exists() && !newData.child('paymentStatuses').exists() && !newData.child('payments').exists() && !newData.child('closedBill').exists() && !newData.child('rejectReason').exists() && !newData.child('tableLabel').exists() && !newData.child('served').exists() && newData.child('isLive').val() !== true",
         ".validate": "newData.hasChildren(['name', 'organizerId', 'status', 'members'])",
         "organizerId": {
           ".validate": "newData.isString() && (!data.exists() || data.val() === newData.val())"
@@ -126,7 +166,7 @@
         "members": {
           "$uid": {
             ".write": "auth != null && root.child('outings/' + $oid + '/organizerId').val() === auth.uid && (root.child('outings/' + $oid + '/status').val() === 'vote' || root.child('outings/' + $oid + '/status').val() === 'order' || root.child('outings/' + $oid + '/status').val() === 'deposits' || root.child('outings/' + $oid + '/status').val() === 'pendingVenue' || root.child('outings/' + $oid + '/status').val() === 'rejected' || root.child('outings/' + $oid + '/status').val() === 'confirmed') && newData.exists()",
-            ".validate": "newData.hasChildren(['name', 'colorIndex'])"
+            ".validate": "newData.hasChildren(['name', 'colorIndex']) && !root.child('users/' + $uid + '/blocked/' + newData.parent().parent().child('organizerId').val()).exists()"
           }
         },
         "venue": {
@@ -137,7 +177,7 @@
           ".validate": "newData.isString() && newData.parent().child('candidates/' + newData.val()).exists()"
         },
         "status": {
-          ".write": "auth != null && newData.exists() && ((data.exists() && newData.val() === data.val() && (root.child('outings/' + $oid + '/members/' + auth.uid).exists() || (root.child('outings/' + $oid + '/venueId').exists() && root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).val() === auth.uid))) || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && data.val() === 'vote' && newData.parent().child('venueId').exists() && (newData.val() === 'order' || newData.val() === 'deposits' || newData.val() === 'pendingVenue' || (newData.val() === 'confirmed' && (newData.parent().child('venueId').exists() && !root.child('venueManagers/' + newData.parent().child('venueId').val()).exists())))) || (root.child('outings/' + $oid + '/members/' + auth.uid).exists() && data.val() === 'order' && (newData.val() === 'deposits' || newData.val() === 'pendingVenue' || (newData.val() === 'confirmed' && (root.child('outings/' + $oid + '/venueId').exists() && !root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).exists())))) || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && data.val() === 'deposits' && (newData.val() === 'pendingVenue' || (newData.val() === 'confirmed' && (root.child('outings/' + $oid + '/venueId').exists() && !root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).exists())))) || ((root.child('outings/' + $oid + '/venueId').exists() && root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).val() === auth.uid) && data.val() === 'pendingVenue' && (newData.val() === 'confirmed' || newData.val() === 'rejected')) || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && (root.child('outings/' + $oid + '/venueId').exists() && !root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).exists()) && data.val() === 'pendingVenue' && newData.val() === 'confirmed') || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && data.val() === 'rejected' && newData.val() === 'pendingVenue') || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && data.val() === 'confirmed' && newData.val() === 'billClosed' && newData.parent().child('closedBill').exists()) || (((root.child('outings/' + $oid + '/venueId').exists() && root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).val() === auth.uid) || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && (root.child('outings/' + $oid + '/venueId').exists() && !root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).exists()))) && data.val() === 'billClosed' && newData.val() === 'settled') || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && newData.val() === 'cancelled' && (data.val() === 'vote' || data.val() === 'order' || data.val() === 'deposits' || data.val() === 'pendingVenue' || data.val() === 'rejected' || data.val() === 'confirmed')))",
+          ".write": "auth != null && newData.exists() && ((data.exists() && newData.val() === data.val() && (root.child('outings/' + $oid + '/members/' + auth.uid).exists() || (root.child('outings/' + $oid + '/venueId').exists() && root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).val() === auth.uid))) || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && data.val() === 'vote' && newData.parent().child('venueId').exists() && (newData.val() === 'order' || newData.val() === 'deposits' || newData.val() === 'pendingVenue')) || (root.child('outings/' + $oid + '/members/' + auth.uid).exists() && data.val() === 'order' && (newData.val() === 'deposits' || newData.val() === 'pendingVenue')) || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && data.val() === 'deposits' && newData.val() === 'pendingVenue') || ((root.child('outings/' + $oid + '/venueId').exists() && root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).val() === auth.uid) && data.val() === 'pendingVenue' && (newData.val() === 'confirmed' || newData.val() === 'rejected')) || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && data.val() === 'rejected' && newData.val() === 'pendingVenue') || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && data.val() === 'confirmed' && newData.val() === 'billClosed' && newData.parent().child('closedBill').exists()) || ((root.child('outings/' + $oid + '/venueId').exists() && root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).val() === auth.uid) && data.val() === 'billClosed' && newData.val() === 'settled') || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && newData.val() === 'cancelled' && (data.val() === 'vote' || data.val() === 'order' || data.val() === 'deposits' || data.val() === 'pendingVenue' || data.val() === 'rejected' || data.val() === 'confirmed')))",
           ".validate": "newData.isString() && newData.val().matches(/^(vote|order|deposits|pendingVenue|rejected|confirmed|billClosed|settled|cancelled)$/)"
         },
         "joined": {
@@ -182,7 +222,7 @@
         },
         "paymentStatuses": {
           "$uid": {
-            ".write": "auth != null && ((auth.uid === $uid && root.child('outings/' + $oid + '/members/' + auth.uid).exists() && root.child('outings/' + $oid + '/status').val() === 'billClosed' && (!data.exists() || data.val() === 'notPaid') && newData.val() === 'cashPending') || (((root.child('outings/' + $oid + '/venueId').exists() && root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).val() === auth.uid) || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && (root.child('outings/' + $oid + '/venueId').exists() && !root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).exists()))) && data.val() === 'cashPending' && newData.val() === 'paidCash'))"
+            ".write": "auth != null && ((auth.uid === $uid && root.child('outings/' + $oid + '/members/' + auth.uid).exists() && root.child('outings/' + $oid + '/status').val() === 'billClosed' && (!data.exists() || data.val() === 'notPaid') && newData.val() === 'cashPending') || ((root.child('outings/' + $oid + '/venueId').exists() && root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).val() === auth.uid) && data.val() === 'cashPending' && newData.val() === 'paidCash'))"
           }
         },
         "closedBill": {
@@ -200,11 +240,11 @@
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
         },
         "tableLabel": {
-          ".write": "auth != null && ((root.child('outings/' + $oid + '/venueId').exists() && root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).val() === auth.uid) || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && (root.child('outings/' + $oid + '/venueId').exists() && !root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).exists())))",
+          ".write": "auth != null && (root.child('outings/' + $oid + '/venueId').exists() && root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).val() === auth.uid)",
           ".validate": "newData.isString() && newData.val().length <= 20"
         },
         "isLive": {
-          ".write": "auth != null && ((root.child('outings/' + $oid + '/venueId').exists() && root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).val() === auth.uid) || (root.child('outings/' + $oid + '/organizerId').val() === auth.uid && (root.child('outings/' + $oid + '/venueId').exists() && !root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).exists())))",
+          ".write": "auth != null && (root.child('outings/' + $oid + '/venueId').exists() && root.child('venueManagers/' + root.child('outings/' + $oid + '/venueId').val()).val() === auth.uid)",
           ".validate": "newData.isBoolean()"
         },
         "served": {

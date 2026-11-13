@@ -50,46 +50,33 @@ void main() {
     return VenuesProvider(null, api, null, cache);
   }
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('menu: the saved copy shows, read-only (${mode.name})', (
-      tester,
-    ) async {
-      final venues = await offlineWithCache(tester);
-      await pumpRoute(tester, Routes.manageMenu, venues: venues, mode: mode);
+  testWidgets('menu: the saved copy shows, read-only', (tester) async {
+    final venues = await offlineWithCache(tester);
+    await pumpRoute(tester, Routes.manageMenu, venues: venues);
 
-      expect(find.text(offlineNote), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
-      expect(find.text(FakeData.cafeNile.menu.first.name), findsOneWidget);
-      expect(find.text('Add dish'), findsNothing);
-      final switches = tester.widgetList<Switch>(find.byType(Switch));
-      expect(switches, isNotEmpty);
-      expect(switches.every((s) => s.onChanged == null), isTrue);
-      expect(tester.takeException(), isNull);
-    });
+    expect(find.text(offlineNote), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
+    expect(find.text(FakeData.cafeNile.menu.first.name), findsOneWidget);
+    expect(find.text('Add dish'), findsNothing);
+    final switches = tester.widgetList<Switch>(find.byType(Switch));
+    expect(switches, isNotEmpty);
+    expect(switches.every((s) => s.onChanged == null), isTrue);
+    expect(tester.takeException(), isNull);
+  });
 
-    testWidgets('settings: the switch and deposit are off (${mode.name})', (
-      tester,
-    ) async {
-      final venues = await offlineWithCache(tester);
-      await pumpRoute(
-        tester,
-        Routes.manageSettings,
-        venues: venues,
-        mode: mode,
-      );
+  testWidgets('settings: the switch and deposit are off', (tester) async {
+    final venues = await offlineWithCache(tester);
+    await pumpRoute(tester, Routes.manageSettings, venues: venues);
 
-      expect(find.text(offlineNote), findsOneWidget);
-      final preorder = tester.widget<SwitchListTile>(
-        find.byType(SwitchListTile),
-      );
-      expect(preorder.onChanged, isNull);
-      final deposit = tester.widget<ListTile>(
-        find.widgetWithText(ListTile, 'Deposit per person'),
-      );
-      expect(deposit.enabled, isFalse);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    expect(find.text(offlineNote), findsOneWidget);
+    final preorder = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+    expect(preorder.onChanged, isNull);
+    final deposit = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, 'Deposit per person'),
+    );
+    expect(deposit.enabled, isFalse);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('demo mode: no note and the menu can be changed', (tester) async {
     await pumpRoute(tester, Routes.manageMenu);

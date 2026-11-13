@@ -25,7 +25,7 @@ void main() {
 
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
-    expect(find.byTooltip('Inbox, 3 waiting for you'), findsOneWidget);
+    expect(find.text('Outings'), findsOneWidget);
 
     // The rail switches tabs.
     await tester.tap(find.text('Explore'));
@@ -36,7 +36,7 @@ void main() {
   testWidgets('the venue manager gets the rail on a tablet too (dark)', (
     tester,
   ) async {
-    await pumpRoute(tester, Routes.manage, mode: ThemeMode.dark);
+    await pumpRoute(tester, Routes.manage);
     await resize(tester, 900, 700);
 
     expect(find.byType(NavigationRail), findsOneWidget);
@@ -66,7 +66,7 @@ void main() {
   for (final route in [
     Routes.home,
     Routes.explore,
-    Routes.inbox,
+    Routes.outings,
     Routes.profile,
     Routes.manage,
     Routes.manageMenu,
@@ -80,9 +80,10 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(NavigationRail), findsOneWidget);
-      // Explore is left out of the target check for its SearchBar, as in
-      // list_states_test.dart (the whole 56 dp bar is the real target).
-      if (route != Routes.explore) {
+      // Explore and Outings are left out of the target check for their
+      // SearchBar, as in list_states_test.dart (the whole 56 dp bar is the
+      // real target).
+      if (route != Routes.explore && route != Routes.outings) {
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       }
     });

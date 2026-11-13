@@ -10,8 +10,8 @@
 import { handle, HttpError } from '../../lib/http.js';
 import { db, messaging, requireUser } from '../../lib/firebaseAdmin.js';
 import { pointsEarned } from '../../lib/points.js';
-import { hasManager } from '../../lib/outingFlow.js';
 import { notifyEvent } from '../../lib/notify.js';
+import { rejectIfClosed } from '../../lib/hours.js';
 import { readRequest, checkPayment, buildUpdate, nextStatus } from '../../lib/payments.js';
 
 export default handle(async (req, body) => {
@@ -43,8 +43,7 @@ export async function payOnline(database, uid, body, now = new Date(), push = nu
   // 4. Move the outing on if this was the last payment. The transaction
   // only moves it from the expected status, so two last payers can't both do it.
   const fresh = (await outingRef.get()).val();
-  const managed = kind === 'deposit' && (await hasManager(database, fresh.venueId ?? fresh.venue?.id));
-  const move = nextStatus(fresh, kind, managed);
+  const move = nextStatus(fresh, kind);
   let outingStatus = fresh.status;
   if (move) {
     let moved = false;
@@ -74,9 +73,14 @@ export async function payOnline(database, uid, body, now = new Date(), push = nu
 // request, the organizer hears it's settled. The payment is already done,
 // so a failed notification is only logged, never returned as an error.
 async function notifyMove(database, push, uid, outingId, newStatus, now) {
-  const event = { pendingVenue: 'bookingRequested', settled: 'settled' }[newStatus];
+  let event = { pendingVenue: 'bookingRequested', settled: 'settled' }[newStatus];
   if (!event) return;
   try {
+    // A booking request outside the venue's working hours is turned down at once.
+    if (event === 'bookingRequested' && (await rejectIfClosed(database, outingId))) {
+      event = 'bookingRejected';
+      uid = null; // sent by the server, so the payer hears it too
+    }
     await notifyEvent(database, push, uid, { event, outingId }, { internal: true, now });
   } catch (e) {
     console.error('notify failed', e);

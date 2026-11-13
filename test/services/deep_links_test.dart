@@ -12,7 +12,7 @@ import 'package:rooga/screens/bill/bill_screen.dart';
 import 'package:rooga/screens/outing/outing_screen.dart';
 import 'package:rooga/screens/shell/app_shell.dart';
 import 'package:rooga/screens/venue/booking_detail_screen.dart';
-import 'package:rooga/screens/welcome/welcome_screen.dart';
+import 'package:rooga/screens/welcome/auth_form_screen.dart';
 import 'package:rooga/services/auth_api.dart';
 import 'package:rooga/services/db_api.dart';
 import 'package:rooga/services/deep_links.dart';
@@ -85,21 +85,30 @@ void main() {
       }
     });
 
-    test('an unknown route opens the Inbox', () {
+    test('an unknown route opens the Notifications screen', () {
       for (final route in [Routes.manage, '/x', 42, null]) {
         final settings = routeFor({'route': route, 'outingId': 'o1'});
-        expect(settings.name, Routes.inbox, reason: '$route');
+        expect(settings.name, Routes.notifications, reason: '$route');
         expect(settings.arguments, isNull);
       }
     });
 
-    test('a missing or empty outing id opens the Inbox', () {
-      expect(routeFor({'route': Routes.bill}).name, Routes.inbox);
+    test('a missing or empty outing id opens the Notifications screen', () {
+      expect(routeFor({'route': Routes.bill}).name, Routes.notifications);
       expect(
         routeFor({'route': Routes.outing, 'outingId': ''}).name,
-        Routes.inbox,
+        Routes.notifications,
       );
-      expect(routeFor({'route': Routes.inbox}).name, Routes.inbox);
+      expect(
+        routeFor({'route': Routes.notifications}).name,
+        Routes.notifications,
+      );
+    });
+
+    test('a friend request opens Friends, with no outing id', () {
+      final settings = routeFor({'route': Routes.friends});
+      expect(settings.name, Routes.friends);
+      expect(settings.arguments, isNull);
     });
   });
 
@@ -146,7 +155,7 @@ void main() {
       openFromPayload(link, auth: auth);
       await tester.pumpAndSettle();
       expect(auth.pendingLink, link);
-      expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect(find.byType(AuthFormScreen), findsOneWidget);
 
       // The saved session arrives (as a late restore at startup does).
       SharedPreferences.setMockInitialValues({

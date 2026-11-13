@@ -25,7 +25,7 @@ Session sessionFor(String uid, {UserRole role = UserRole.member}) => Session(
   role: role,
 );
 
-/// [uid]'s updates: two after they last opened the Inbox (10:00), one
+/// [uid]'s updates: two after they last opened Notifications (10:00), one
 /// before.
 Map<String, Object?> database([String uid = 'uid-sara']) => {
   'notifications/$uid': {
@@ -153,9 +153,7 @@ void main() {
     expect(notifications.unreadCount, 0);
   });
 
-  testWidgets('the Inbox lists the updates and opening it marks them seen', (
-    tester,
-  ) async {
+  testWidgets('the bell opens the updates and marks them seen', (tester) async {
     usePhoneScreen(tester);
     // The demo session is Youssef's; the provider follows it.
     final requests = <http.Request>[];
@@ -165,27 +163,56 @@ void main() {
       AppProviders(
         notifications: notifications,
         child: MaterialApp(
-          theme: AppTheme.light,
+          theme: AppTheme.dark,
           onGenerateRoute: onGenerateRoute,
           home: const MemberShell(),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    // The demo to-dos (3) plus the two new updates.
-    expect(find.byTooltip('Inbox, 5 waiting for you'), findsOneWidget);
+    // The two new updates.
+    expect(find.byTooltip('Notifications, 2 unread'), findsOneWidget);
 
-    await tester.tap(find.text('Inbox'));
+    await tester.tap(find.byTooltip('Notifications, 2 unread'));
     await tester.pumpAndSettle();
 
-    expect(find.text('UPDATES'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Omar invited you to Bowling night'),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Omar invited you to Bowling night'), findsOneWidget);
     expect(find.text('The bill for Friday dinner is ready'), findsOneWidget);
-    expect(find.byTooltip('Inbox, 3 waiting for you'), findsOneWidget);
     expect(requests.where((r) => r.method == 'PATCH'), hasLength(1));
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Notifications'), findsOneWidget);
+  });
+
+  testWidgets('an update of an unknown kind shows its title and text', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    final db = database('youssef');
+    (db['notifications/youssef']! as Map)['n9'] = {
+      'event': 'friendRequest',
+      'title': 'Sara wants to be friends',
+      'body': 'Open Friends to accept.',
+      'at': '2026-12-06T12:00:00.000Z',
+    };
+    final notifications = provider(db, []);
+
+    await tester.pumpWidget(
+      AppProviders(
+        notifications: notifications,
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          onGenerateRoute: onGenerateRoute,
+          initialRoute: Routes.notifications,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sara wants to be friends'), findsOneWidget);
+    expect(find.text('Open Friends to accept.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

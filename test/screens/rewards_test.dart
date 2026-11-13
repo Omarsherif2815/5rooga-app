@@ -49,7 +49,7 @@ MockClient database({Object? history, bool Function()? offline}) =>
           'name': 'Sara Hassan',
           'email': 'sara@5rooga.test',
           'role': 'member',
-          'friendCode': 'ABCDEF',
+          'username': 'sara',
         },
         'loyalty/uid-sara' => {'points': 76},
         'pointsHistory/uid-sara' => history,
@@ -59,24 +59,20 @@ MockClient database({Object? history, bool Function()? offline}) =>
 
 void main() {
   group('demo', () {
-    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('shows the balance and the history (${mode.name})', (
-        tester,
-      ) async {
-        await pumpRoute(tester, Routes.rewards, mode: mode);
+    testWidgets('shows the balance and the history', (tester) async {
+      await pumpRoute(tester, Routes.rewards);
 
-        expect(find.text('Rewards'), findsOneWidget);
-        expect(find.text('240'), findsOneWidget);
-        expect(find.text('Movie night'), findsOneWidget);
-        expect(find.text('−200 pts'), findsOneWidget);
-        expect(find.text('+264 pts'), findsOneWidget);
-        expect(find.text('+176 pts'), findsOneWidget);
-        // Never colour alone: each row says what happened.
-        expect(find.textContaining('Used · '), findsOneWidget);
-        expect(find.textContaining('Earned · '), findsNWidgets(2));
-        expect(tester.takeException(), isNull);
-      });
-    }
+      expect(find.text('Rewards'), findsOneWidget);
+      expect(find.text('240'), findsOneWidget);
+      expect(find.text('Movie night'), findsOneWidget);
+      expect(find.text('−200 pts'), findsOneWidget);
+      expect(find.text('+264 pts'), findsOneWidget);
+      expect(find.text('+176 pts'), findsOneWidget);
+      // Never colour alone: each row says what happened.
+      expect(find.textContaining('Used · '), findsOneWidget);
+      expect(find.textContaining('Earned · '), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('tapping the points card on Home opens Rewards', (
       tester,
@@ -110,11 +106,7 @@ void main() {
           services: services,
           auth: auth,
           clock: FixedClock(now),
-          child: MaterialApp(
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
-            home: const RewardsScreen(),
-          ),
+          child: MaterialApp(theme: AppTheme.dark, home: const RewardsScreen()),
         ),
       );
       await tester.pumpAndSettle();

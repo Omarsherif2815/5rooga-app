@@ -2,32 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
-import '../models/models.dart';
 import '../providers/user_provider.dart';
+import '../services/users_api.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
+import 'person_avatar.dart';
 
-/// Asks for a friend's code and adds them ([UserProvider.addFriend]).
+/// Finds someone by their exact username and sends them a friend request
+/// ([UserProvider.findPerson], [UserProvider.sendRequest]).
 ///
-/// Errors ("No one has that code", "That's your own code", no connection)
-/// show under the field and the dialog stays open. On success it closes,
-/// says "Sara is now in your friends." and returns the friend; null when
-/// cancelled. Used on Profile, New outing and the Edit outing sheet.
-Future<Member?> showAddFriendDialog(BuildContext context) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final friend = await showDialog<Member>(
-    context: context,
-    builder: (context) => const _AddFriendDialog(),
-  );
-  if (friend != null) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('${friend.name} is now in your friends.')),
-      );
-  }
-  return friend;
-}
+/// The match shows with their name and photo, and one button that fits:
+/// Send request, Cancel request (already sent), or nothing (it's you, or
+/// you're already friends). Errors show under the field and the dialog
+/// stays open. Used on Profile, New outing and the Edit outing sheet.
+Future<void> showAddFriendDialog(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (context) => const _AddFriendDialog(),
+);
 
 class _AddFriendDialog extends StatefulWidget {
   const _AddFriendDialog();
@@ -37,17 +28,19 @@ class _AddFriendDialog extends StatefulWidget {
 }
 
 class _AddFriendDialogState extends State<_AddFriendDialog> {
-  final _code = TextEditingController();
+  final _username = TextEditingController();
+  ({FoundUser user, FriendStatus status})? _match;
   String? _error;
   var _busy = false;
 
   @override
   void dispose() {
-    _code.dispose();
+    _username.dispose();
     super.dispose();
   }
 
-  Future<void> _add() async {
+  /// Runs [action]; a failure shows under the field.
+  Future<void> _run(Future<void> Function(UserProvider users) action) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -55,15 +48,13 @@ class _AddFriendDialogState extends State<_AddFriendDialog> {
     });
     String? error;
     try {
-      final friend = await context.read<UserProvider>().addFriend(_code.text);
-      if (mounted) Navigator.pop(context, friend);
-      return;
-    } on FriendCodeException catch (e) {
+      await action(context.read<UserProvider>());
+    } on FriendException catch (e) {
       error = e.message;
     } on http.ClientException {
       error = 'No internet connection.';
     } on Exception {
-      error = "Couldn't add your friend. Try again.";
+      error = 'Something went wrong. Try again.';
     }
     if (!mounted) return;
     setState(() {
@@ -72,8 +63,26 @@ class _AddFriendDialogState extends State<_AddFriendDialog> {
     });
   }
 
+  Future<void> _find() => _run((users) async {
+    _match = null;
+    final match = await users.findPerson(_username.text);
+    if (match == null) throw const FriendException('No one has that username.');
+    _match = match;
+  });
+
+  Future<void> _send(FoundUser user) => _run((users) async {
+    await users.sendRequest(user.uid);
+    _match = (user: user, status: FriendStatus.requested);
+  });
+
+  Future<void> _cancel(FoundUser user) => _run((users) async {
+    await users.cancelRequest(user.uid);
+    _match = (user: user, status: FriendStatus.none);
+  });
+
   @override
   Widget build(BuildContext context) {
+    final match = _match;
     return AlertDialog(
       title: const Text('Add a friend'),
       content: Column(
@@ -81,49 +90,78 @@ class _AddFriendDialogState extends State<_AddFriendDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Ask your friend for the code on their Profile.',
+            'Type your friend\'s username. They get a friend request, and '
+            'once they accept you can invite each other to outings.',
             style: context.text.bodyMedium?.copyWith(
               color: context.colors.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
           TextField(
-            controller: _code,
+            controller: _username,
             autofocus: true,
             enabled: !_busy,
-            textCapitalization: TextCapitalization.characters,
             autocorrect: false,
             enableSuggestions: false,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _add(),
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _find(),
             onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
+              if (_error != null || _match != null) {
+                setState(() {
+                  _error = null;
+                  _match = null;
+                });
+              }
             },
             decoration: InputDecoration(
-              labelText: 'Friend code',
-              hintText: 'e.g. H4TR9B',
+              labelText: 'Username',
+              prefixText: '@',
               errorText: _error,
               errorMaxLines: 2,
+              suffixIcon: IconButton(
+                tooltip: 'Find',
+                onPressed: _busy ? null : _find,
+                icon: const Icon(Icons.search),
+              ),
             ),
           ),
+          if (match != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: PersonAvatar(
+                name: match.user.name,
+                colorIndex: 1,
+                photoUrl: match.user.photoUrl,
+              ),
+              title: Text(match.user.name),
+              subtitle: Text(switch (match.status) {
+                FriendStatus.you => "That's you",
+                FriendStatus.friend => 'Already your friend',
+                FriendStatus.requested => 'Request sent',
+                FriendStatus.askedYou =>
+                  'Sent you a request. Accept it on Friends.',
+                FriendStatus.none =>
+                  '@${UsersApi.cleanUsername(_username.text)}',
+              }),
+            ),
+            if (match.status == FriendStatus.none)
+              FilledButton(
+                onPressed: _busy ? null : () => _send(match.user),
+                child: const Text('Send request'),
+              ),
+            if (match.status == FriendStatus.requested)
+              OutlinedButton(
+                onPressed: _busy ? null : () => _cancel(match.user),
+                child: const Text('Cancel request'),
+              ),
+          ],
         ],
       ),
       actions: [
         TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _busy ? null : _add,
-          child: _busy
-              ? Semantics(
-                  label: 'Adding',
-                  child: const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                )
-              : const Text('Add'),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
         ),
       ],
     );

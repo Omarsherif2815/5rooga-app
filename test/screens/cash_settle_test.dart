@@ -31,8 +31,7 @@ void main() {
   });
 
   test('live: cash is saved, and the last confirmation settles', () async {
-    final db = seeded('-N4', {...pendingJson(), 'status': 'confirmed'})
-      ..managers.add('cafe-nile');
+    final db = seeded('-N4', {...pendingJson(), 'status': 'confirmed'});
     final youssef = await phone(db, 'youssef');
     await youssef.closeBill('-N4');
     final sara = await phone(db, 'sara');

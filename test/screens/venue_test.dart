@@ -10,6 +10,15 @@ import '../helpers.dart';
 
 void main() {
   Future<void> tapText(WidgetTester tester, String text) async {
+    final finder = find.text(text);
+    // Long pages (e.g. Venue settings) build only what is on screen.
+    if (finder.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        finder,
+        300,
+        scrollable: find.byType(Scrollable).hitTestable().first,
+      );
+    }
     await tester.ensureVisible(find.text(text).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text(text).first);
@@ -22,41 +31,33 @@ void main() {
     await pumpRoute(tester, Routes.profile);
 
     await tapText(tester, 'Sign out');
-    expect(find.text('How will you use 5rooga?'), findsOneWidget);
-    await tapText(tester, 'I manage a venue');
+    await tapText(tester, 'Try the demo as Café Nile');
     expect(find.text('Bookings'), findsWidgets);
     expect(find.text('Café Nile · venue manager'), findsOneWidget);
 
     await tapText(tester, 'Venue');
     await tapText(tester, 'Sign out');
-    await tapText(tester, "I'm going out with friends");
+    await tapText(tester, 'Try the demo as Youssef');
     expect(find.text('Upcoming'), findsOneWidget);
   });
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('bookings list shows Friday dinner (${mode.name})', (
-      tester,
-    ) async {
-      await pumpRoute(tester, Routes.manage, mode: mode);
+  testWidgets('bookings list shows Friday dinner', (tester) async {
+    await pumpRoute(tester, Routes.manage);
 
-      expect(find.text('Friday dinner'), findsOneWidget);
-      expect(
-        find.text('Thu 12 Nov · 8:00 PM · 4 people · table 7'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('4 of 4 ordered · 2 of 4 deposits paid'),
-        findsOneWidget,
-      );
-      // Sara chose to pay cash.
-      expect(find.text('1 cash payment to confirm'), findsOneWidget);
-      expect(
-        find.byTooltip('Bookings, 1 cash payment to confirm'),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    });
-  }
+    expect(find.text('Friday dinner'), findsOneWidget);
+    expect(
+      find.text('Thu 12 Nov · 8:00 PM · 4 people · table 7'),
+      findsOneWidget,
+    );
+    expect(find.text('4 of 4 ordered · 2 of 4 deposits paid'), findsOneWidget);
+    // Sara chose to pay cash.
+    expect(find.text('1 cash payment to confirm'), findsOneWidget);
+    expect(
+      find.byTooltip('Bookings, 1 cash payment to confirm'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('booking detail: kitchen order, deposits and payments', (
     tester,
@@ -233,7 +234,7 @@ void main() {
 
       // A member planning a new outing sees the new rules.
       await tapText(tester, 'Sign out');
-      await tapText(tester, "I'm going out with friends");
+      await tapText(tester, 'Try the demo as Youssef');
       await tapText(tester, 'New outing');
       expect(
         find.text('Restaurant · Zamalek · deposit 150 EGP'),

@@ -7,16 +7,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/app_user.dart';
 import '../models/session.dart';
-import '../models/venue.dart';
 import '../services/auth_api.dart';
 import '../services/db_api.dart';
 import '../services/services.dart';
 import '../services/users_api.dart';
 import 'user_provider.dart' show Clock;
 
-/// Writes a new account's profile (`users/{uid}` and its friend code).
+/// Writes a new account's profile (`users/{uid}` and its username).
 /// The session already carries the uid, email and role.
-typedef CreateProfile = Future<void> Function(Session session, String name);
+typedef CreateProfile = Future<void> Function(
+  Session session,
+  String name,
+  String username,
+);
 
 /// Who is signed in, kept across restarts, with a fresh ID token.
 ///
@@ -50,8 +53,8 @@ class AuthProvider extends ChangeNotifier {
   final Clock clock;
 
   /// Writes the profile on sign-up: by default
-  /// [UsersApi.createProfile] (`users/{uid}` + `friendCodes/{code}` in one
-  /// PATCH). Null without a users service; then nothing is written.
+  /// [UsersApi.createProfile] (`users/{uid}` + `usernames/{username}` in
+  /// one PATCH). Null without a users service; then nothing is written.
   final CreateProfile? createProfile;
 
   /// Where the session JSON is saved.
@@ -62,6 +65,7 @@ class AuthProvider extends ChangeNotifier {
 
   Session? _session;
   bool _needsProfile = false;
+  bool _needsName = false;
   Future<bool>? _refreshing;
   Timer? _timer;
 
@@ -70,10 +74,33 @@ class AuthProvider extends ChangeNotifier {
   bool get isSignedIn => _session != null;
 
   /// True when the account exists but `users/{uid}` does not (the profile
-  /// write failed, e.g. offline). Set by [signUp], [signIn] and
-  /// [syncProfile] (after a restart). While it is true the route guards
-  /// show the form's name and role step, which calls [completeProfile].
+  /// write failed, e.g. offline), or when a member's profile has no
+  /// username yet (accounts made before usernames). Set by [signUp],
+  /// [signIn] and [syncProfile] (after a restart). While it is true the
+  /// route guards show the sign-in page's profile step, which calls
+  /// [completeProfile].
   bool get needsProfile => _needsProfile;
+
+  /// True when the profile step must also ask for the name: `users/{uid}`
+  /// is missing, not just its username.
+  bool get needsName => _needsName;
+
+  /// True when [profile] (`users/{uid}`, or null) still needs the profile
+  /// step: it is missing, or it is a member's without a username.
+  static bool _incomplete(Object? profile) {
+    if (profile is! Map) return true;
+    final user = AppUser.fromJson('', Map<String, dynamic>.from(profile));
+    return !user.isManager && user.username == null;
+  }
+
+  /// Throws [AuthException.usernameTaken] when someone else has
+  /// [username]. (Without a users service there is nothing to check.)
+  Future<void> _checkUsername(String username) async {
+    final owner = await services.users?.uidOf(username);
+    if (owner != null && owner != _session?.uid) {
+      throw const AuthException(AuthException.usernameTaken);
+    }
+  }
 
   /// A tapped push message that arrived before anyone was signed in. It
   /// opens after sign-in (`openPendingLink` in services/deep_links.dart).
@@ -108,7 +135,7 @@ class AuthProvider extends ChangeNotifier {
   /// 5 minutes, refreshes it first. Never throws.
   ///
   /// The saved role and venue may be out of date (a profile write that
-  /// failed, a claim whose answer was lost, another phone), so main() calls
+  /// failed, or the admin changed the account), so main() calls
   /// [syncProfile] right after.
   Future<void> restore() async {
     if (isDemo) return;
@@ -124,26 +151,39 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Creates an account, writes its profile and signs in.
+  /// Creates a member account, writes its profile and signs in. (Venue
+  /// manager accounts are made by the admin, never in the app.)
   ///
   /// Throws [AuthException] when Firebase refuses (e.g. `EMAIL_EXISTS`).
   /// If only the profile write fails, the user is still signed in and
   /// [needsProfile] is true.
+  ///
+  /// [username] is checked first, so a taken one throws
+  /// [AuthException.usernameTaken] before any account is made.
   Future<void> signUp({
     required String name,
+    required String username,
     required String email,
     required String password,
-    required UserRole role,
   }) async {
-    final session = (await _auth.signUp(email, password)).copyWith(role: role);
+    final auth = _auth;
+    try {
+      await _checkUsername(username);
+    } on http.ClientException {
+      throw const AuthException(AuthException.network);
+    }
+    final session = await auth.signUp(email, password);
     _start(session);
     _needsProfile = false;
+    _needsName = false;
     final create = createProfile;
     if (create != null) {
       try {
-        await create(session, name);
+        await create(session, name, username);
       } on Exception {
+        // E.g. offline, or someone took the username a moment ago.
         _needsProfile = true;
+        _needsName = true;
       }
     }
     await _save();
@@ -168,21 +208,28 @@ class AuthProvider extends ChangeNotifier {
     }
     if (profile is Map) session = _withProfile(session, profile);
     _start(session);
-    _needsProfile = profile is! Map;
+    _needsProfile = _incomplete(profile);
+    _needsName = profile is! Map;
     await _save();
     notifyListeners();
   }
 
-  /// Writes the missing profile after [needsProfile]. Throws when the
-  /// read or the write fails.
+  /// Emails a password reset link (Forgot password?). Throws
+  /// [AuthException], e.g. [AuthException.network].
+  Future<void> sendPasswordReset(String email) =>
+      _auth.sendPasswordReset(email);
+
+  /// Writes what [needsProfile] says is missing. Throws when a read or
+  /// the write fails, and [AuthException.usernameTaken] when someone else
+  /// has [username].
   ///
   /// It reads `users/{uid}` first: when an earlier write did land (only its
-  /// answer was lost), that profile is kept as it is, with its role, venue
-  /// and friend code. Writing it again would leave the old friend code
-  /// behind, and the rules refuse a different role.
+  /// answer was lost), that profile is kept as it is, with its role and
+  /// venue (the rules refuse a different role); only a missing username is
+  /// added. A new profile is always a member's.
   Future<void> completeProfile({
     required String name,
-    required UserRole role,
+    required String username,
   }) async {
     final current = _session;
     if (current == null || isDemo) return;
@@ -192,13 +239,19 @@ class AuthProvider extends ChangeNotifier {
     final Session session;
     if (existing is Map) {
       session = _withProfile(current, existing);
+      if (_incomplete(existing)) {
+        await _checkUsername(username);
+        await services.users?.claimUsername(current.uid, username);
+      }
     } else {
-      session = current.copyWith(role: role);
-      await createProfile?.call(session, name);
-      if (_session?.uid != current.uid) return;
+      session = current.copyWith(role: UserRole.member);
+      await _checkUsername(username);
+      await createProfile?.call(session, name, username);
     }
+    if (_session?.uid != current.uid) return;
     _session = session;
     _needsProfile = false;
+    _needsName = false;
     await _save();
     notifyListeners();
   }
@@ -207,8 +260,8 @@ class AuthProvider extends ChangeNotifier {
   /// role and venue come from the profile, and a missing profile sets
   /// [needsProfile]. Notifies only when something changed.
   ///
-  /// Called after [restore] and when a venue claim is refused. Never
-  /// throws: offline keeps the session as it is.
+  /// Called after [restore]. Never throws: offline keeps the session as it
+  /// is.
   Future<void> syncProfile() async {
     final session = _session;
     final db = services.db;
@@ -222,18 +275,20 @@ class AuthProvider extends ChangeNotifier {
     final current = _session;
     // Signed out (or someone else signed in) while reading: drop it.
     if (current == null || current.uid != session.uid) return;
-    if (profile is! Map) {
+    if (_incomplete(profile)) {
       if (_needsProfile) return;
       _needsProfile = true;
+      _needsName = profile is! Map;
       notifyListeners();
       return;
     }
-    final next = _withProfile(current, profile);
+    final next = _withProfile(current, profile! as Map);
     final changed =
         _needsProfile ||
         next.role != current.role ||
         next.venueId != current.venueId;
     _needsProfile = false;
+    _needsName = false;
     if (!changed) return;
     _session = next;
     await _save();
@@ -256,66 +311,6 @@ class AuthProvider extends ChangeNotifier {
       role: user.role,
       venueId: user.venueId,
     );
-  }
-
-  /// Makes the signed-in manager the manager of the listed venue
-  /// [venueId] (one PATCH: `venueManagers/{venueId}` and
-  /// `users/{uid}/venueId`), then keeps the venue in the session.
-  ///
-  /// Returns true when this claim was saved, and false when the rules
-  /// refused it because the account already runs a venue (an earlier claim
-  /// landed but its answer was lost, or another phone claimed one): the
-  /// session then has that venue instead. Throws when the write fails
-  /// otherwise, e.g. a [DbException] (401) when someone else claimed the
-  /// venue first. Does nothing in demo mode.
-  Future<bool> claimVenue(String venueId) async {
-    final session = _session;
-    if (session == null || isDemo) return false;
-    final saved = await _writeVenue(
-      () => services.venues?.claim(session.uid, venueId),
-    );
-    if (saved) await _linkVenue(session.uid, venueId);
-    return saved;
-  }
-
-  /// Adds [venue] (a place that isn't listed) with the signed-in manager as
-  /// its manager, in one PATCH, then keeps it in the session. Returns and
-  /// throws as [claimVenue] does. Does nothing in demo mode.
-  Future<bool> createVenue(Venue venue) async {
-    final session = _session;
-    if (session == null || isDemo) return false;
-    final saved = await _writeVenue(
-      () => services.venues?.createVenue(session.uid, venue),
-    );
-    if (saved) await _linkVenue(session.uid, venue.id);
-    return saved;
-  }
-
-  /// Runs [write] and returns true. When the rules refuse it, reads the
-  /// profile again ([syncProfile]): if the account already runs a venue,
-  /// the session now has it and this returns false; otherwise the refusal
-  /// is thrown.
-  Future<bool> _writeVenue(Future<void>? Function() write) async {
-    try {
-      await write();
-      return true;
-    } on DbException catch (e) {
-      if (e.statusCode != 401 && e.statusCode != 403) rethrow;
-      await syncProfile();
-      if (_session?.venueId != null) return false;
-      rethrow;
-    }
-  }
-
-  /// The session now carries the manager's [venueId], so the route guards
-  /// open the venue's pages (and keep doing so after a restart).
-  Future<void> _linkVenue(String uid, String venueId) async {
-    final session = _session;
-    // Signed out (or someone else signed in) while writing: drop it.
-    if (session == null || session.uid != uid) return;
-    _session = session.copyWith(venueId: venueId);
-    await _save();
-    notifyListeners();
   }
 
   /// Gets a new ID token when the current one expires within 5 minutes
@@ -398,6 +393,7 @@ class AuthProvider extends ChangeNotifier {
     services.setToken(null);
     _session = null;
     _needsProfile = false;
+    _needsName = false;
     pendingLink = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();

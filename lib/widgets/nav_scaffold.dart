@@ -13,7 +13,7 @@ class NavItem {
   final Widget selectedIcon;
   final String label;
 
-  /// Read out instead of [label] when set (e.g. "Inbox, 3 waiting for you").
+  /// Read out instead of [label] when set (e.g. "Bookings, 2 cash to confirm").
   final String? tooltip;
 }
 

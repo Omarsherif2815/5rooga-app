@@ -4,40 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 import 'app_spacing.dart';
 
-/// Light and dark themes of the "Ledger" design.
+/// The "Ledger" design's theme. The app is dark only.
 abstract final class AppTheme {
-  static ThemeData get light => _build(_lightScheme, AppColors.light);
   static ThemeData get dark => _build(_darkScheme, AppColors.dark);
-
-  static const _lightScheme = ColorScheme(
-    brightness: Brightness.light,
-    primary: Color(0xFF0A5868),
-    onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFFCDEBF2),
-    onPrimaryContainer: Color(0xFF001F26),
-    // Ledger has a single accent colour; secondary mirrors primary so
-    // components like NavigationBar pick the right indicator colour.
-    secondary: Color(0xFF0A5868),
-    onSecondary: Color(0xFFFFFFFF),
-    secondaryContainer: Color(0xFFCDEBF2),
-    onSecondaryContainer: Color(0xFF001F26),
-    surface: Color(0xFFFFFFFF),
-    onSurface: Color(0xFF121D24),
-    onSurfaceVariant: Color(0xFF44535C),
-    surfaceContainerLowest: Color(0xFFFFFFFF),
-    surfaceContainerLow: Color(0xFFEAF0F3),
-    surfaceContainer: Color(0xFFEAF0F3),
-    surfaceContainerHigh: Color(0xFFEAF0F3),
-    surfaceContainerHighest: Color(0xFFEAF0F3),
-    outline: Color(0xFF73838C),
-    outlineVariant: Color(0xFFD5DEE3),
-    error: Color(0xFFB3261E),
-    onError: Color(0xFFFFFFFF),
-    inverseSurface: Color(0xFF121D24),
-    onInverseSurface: Color(0xFFDDE4E8),
-    inversePrimary: Color(0xFF84D2E4),
-    surfaceTint: Colors.transparent,
-  );
 
   static const _darkScheme = ColorScheme(
     brightness: Brightness.dark,
@@ -117,7 +86,6 @@ abstract final class AppTheme {
 
   static ThemeData _build(ColorScheme scheme, AppColors colors) {
     final textTheme = _textTheme(scheme);
-    final isLight = scheme.brightness == Brightness.light;
 
     RoundedRectangleBorder rounded(double radius) =>
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
@@ -146,11 +114,8 @@ abstract final class AppTheme {
         color: scheme.surface,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
-        // Light mode: a very soft shadow. Dark mode: no shadow.
-        elevation: isLight ? 1.5 : 0,
-        shadowColor: isLight
-            ? scheme.onSurface.withValues(alpha: 0.2)
-            : Colors.transparent,
+        // No shadow: the lighter surface separates the card.
+        elevation: 0,
         shape: rounded(AppRadius.card),
       ),
       filledButtonTheme: FilledButtonThemeData(

@@ -32,90 +32,88 @@ void main() {
         ),
       );
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('the venue accepts with a table: the group is booked '
-        '(${mode.name})', (tester) async {
-      final outings = OutingsProvider(demoOutingsWith(lunchRequest()));
-      await pumpRoute(
-        tester,
-        Routes.manageBooking,
-        arguments: lunchId,
-        outings: outings,
-        mode: mode,
-      );
+  testWidgets('the venue accepts with a table: the group is booked', (
+    tester,
+  ) async {
+    final outings = OutingsProvider(demoOutingsWith(lunchRequest()));
+    await pumpRoute(
+      tester,
+      Routes.manageBooking,
+      arguments: lunchId,
+      outings: outings,
+    );
 
-      expect(find.text('Booking request'), findsOneWidget);
-      expect(find.text('Waiting'), findsOneWidget, reason: 'the chip');
-      await tapText(tester, 'Accept');
-      expect(find.text('Accept the booking?'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), '  table 4 ');
-      await tapText(tester, 'Accept booking');
+    expect(find.text('Booking request'), findsOneWidget);
+    expect(find.text('Waiting'), findsOneWidget, reason: 'the chip');
+    await tapText(tester, 'Accept');
+    expect(find.text('Accept the booking?'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '  table 4 ');
+    await tapText(tester, 'Accept booking');
 
-      expect(find.text('Booking accepted.'), findsOneWidget);
-      expect(find.text('Booking request'), findsNothing);
-      final lunch = outings.byId(lunchId);
-      expect(lunch.status, OutingStatus.confirmed);
-      expect(lunch.tableLabel, 'table 4');
-      expect(find.textContaining('table 4'), findsOneWidget);
+    expect(find.text('Booking accepted.'), findsOneWidget);
+    expect(find.text('Booking request'), findsNothing);
+    final lunch = outings.byId(lunchId);
+    expect(lunch.status, OutingStatus.confirmed);
+    expect(lunch.tableLabel, 'table 4');
+    expect(find.textContaining('table 4'), findsOneWidget);
 
-      // What the members see.
-      await open(tester, Routes.outing, lunchId);
-      expect(find.text('You are booked at Café Nile'), findsOneWidget);
-      expect(find.text('Your table: table 4'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    // What the members see.
+    await open(tester, Routes.outing, lunchId);
+    expect(find.text('You are booked at Café Nile'), findsOneWidget);
+    expect(find.text('Your table: table 4'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
-    testWidgets('the venue rejects with a reason: members see it '
-        '(${mode.name})', (tester) async {
-      final outings = OutingsProvider(
-        demoOutingsWith(lunchRequest(organizerId: 'sara')),
-      );
-      await pumpRoute(
-        tester,
-        Routes.manageBooking,
-        arguments: lunchId,
-        outings: outings,
-        mode: mode,
-      );
+  testWidgets('the venue rejects with a reason: members see it', (
+    tester,
+  ) async {
+    final outings = OutingsProvider(
+      demoOutingsWith(lunchRequest(organizerId: 'sara')),
+    );
+    await pumpRoute(
+      tester,
+      Routes.manageBooking,
+      arguments: lunchId,
+      outings: outings,
+    );
 
-      await tapText(tester, 'Reject');
-      expect(find.text('Turn the booking down?'), findsOneWidget);
-      // A reason is required.
-      expect(filledButton(tester, 'Turn down').onPressed, isNull);
-      await tester.enterText(find.byType(TextField), '   ');
-      await tester.pump();
-      expect(filledButton(tester, 'Turn down').onPressed, isNull);
-      await tester.enterText(
-        find.byType(TextField),
-        'We are fully booked that night',
-      );
-      await tester.pump();
-      expect(filledButton(tester, 'Turn down').onPressed, isNotNull);
-      await tapText(tester, 'Turn down');
+    await tapText(tester, 'Reject');
+    expect(find.text('Turn the booking down?'), findsOneWidget);
+    // A reason is required.
+    expect(filledButton(tester, 'Turn down').onPressed, isNull);
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    expect(filledButton(tester, 'Turn down').onPressed, isNull);
+    await tester.enterText(
+      find.byType(TextField),
+      'We are fully booked that night',
+    );
+    await tester.pump();
+    expect(filledButton(tester, 'Turn down').onPressed, isNotNull);
+    await tapText(tester, 'Turn down');
 
-      expect(find.text('Booking turned down.'), findsOneWidget);
-      expect(find.text('You turned this booking down'), findsOneWidget);
-      expect(
-        find.text('Your reason: We are fully booked that night'),
-        findsOneWidget,
-      );
-      expect(find.text('Not accepted'), findsOneWidget);
-      expect(outings.byId(lunchId).status, OutingStatus.rejected);
+    expect(find.text('Booking turned down.'), findsOneWidget);
+    expect(find.text('You turned this booking down'), findsOneWidget);
+    expect(
+      find.text('Your reason: We are fully booked that night'),
+      findsOneWidget,
+    );
+    expect(find.text('Not accepted'), findsOneWidget);
+    expect(outings.byId(lunchId).status, OutingStatus.rejected);
 
-      // Youssef is a member here (Sara organises): he sees the reason but
-      // can't ask again.
-      await open(tester, Routes.outing, lunchId);
-      expect(find.text("Café Nile can't take you"), findsOneWidget);
-      expect(find.text('We are fully booked that night'), findsOneWidget);
-      expect(
-        find.text('Sara can change the plan and ask again.'),
-        findsOneWidget,
-      );
-      expect(find.text('Ask again'), findsNothing);
-      expect(find.text('Not accepted'), findsNothing, reason: 'Home only');
-      expect(tester.takeException(), isNull);
-    });
-  }
+    // Youssef is a member here (Sara organises): he sees the reason but
+    // can't ask again.
+    await open(tester, Routes.outing, lunchId);
+    expect(find.text("Café Nile can't take you"), findsOneWidget);
+    expect(find.text('We are fully booked that night'), findsOneWidget);
+    expect(
+      find.text('Sara can change the plan and ask again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Ask again'), findsNothing);
+    expect(find.text('Not accepted'), findsNothing, reason: 'Home only');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('a cancelled request: the venue just sees it is cancelled', (
     tester,
@@ -134,7 +132,9 @@ void main() {
     expect(find.text('Reject'), findsNothing);
   });
 
-  testWidgets('the organizer asks again from the Inbox to-do', (tester) async {
+  testWidgets('the organizer asks again from the Needs you to-do', (
+    tester,
+  ) async {
     final outings = OutingsProvider(
       demoOutingsWith(
         lunchRequest(
@@ -143,7 +143,7 @@ void main() {
         ),
       ),
     );
-    await pumpRoute(tester, Routes.inbox, outings: outings);
+    await pumpRoute(tester, Routes.home, outings: outings);
 
     expect(find.text("Café Nile can't take you: ask again"), findsOneWidget);
     expect(find.text('They said: Closed for a private event'), findsOneWidget);
@@ -200,13 +200,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('cancelling an outing hides its to-dos from the Inbox', (
+  testWidgets('cancelling an outing hides its to-dos from Home', (
     tester,
   ) async {
     final outings = OutingsProvider(
       demoOutingsWith(lunchRequest(status: OutingStatus.rejected)),
     );
-    await pumpRoute(tester, Routes.inbox, outings: outings);
+    await pumpRoute(tester, Routes.home, outings: outings);
     expect(find.text("Café Nile can't take you: ask again"), findsOneWidget);
 
     await tapText(tester, "Café Nile can't take you: ask again");
@@ -235,6 +235,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Save changes'), findsOneWidget);
     expect(find.text('Cancel outing'), findsNothing);
+  });
+
+  testWidgets('Edit outing: a time when the place is closed is refused', (
+    tester,
+  ) async {
+    final outings = OutingsProvider(demoOutingsWith(lunchRequest()));
+    await pumpRoute(
+      tester,
+      Routes.outing,
+      arguments: lunchId,
+      outings: outings,
+    );
+    await tester.tap(find.byTooltip('Edit outing'));
+    await tester.pumpAndSettle();
+
+    // 1:00 PM becomes 1:00 AM; Café Nile closes at 1:00 AM.
+    await tester.tap(find.text('Thu 19 Nov · 1:00 PM'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AM'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Café Nile is closed then. Pick another time.'),
+      findsOneWidget,
+    );
+    final save = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Save changes'),
+    );
+    expect(save.onPressed, isNull);
   });
 
   testWidgets('waiting for the venue: members see who they wait for', (

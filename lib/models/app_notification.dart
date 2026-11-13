@@ -1,4 +1,4 @@
-/// One update in the Inbox, written by the backend at
+/// One update on the Notifications screen, written by the backend at
 /// `notifications/{uid}/{id}` (e.g. "Café Nile accepted your booking").
 class AppNotification {
   const AppNotification({
@@ -34,7 +34,7 @@ class AppNotification {
     event: json['event'] as String? ?? '',
     title: json['title'] as String? ?? '',
     body: json['body'] as String? ?? '',
-    // A broken time sorts last instead of breaking the whole Inbox.
+    // A broken time sorts last instead of breaking the whole list.
     at: DateTime.tryParse(json['at'] as String? ?? '') ?? DateTime.utc(2000),
     route: json['route'] as String?,
     outingId: json['outingId'] as String?,

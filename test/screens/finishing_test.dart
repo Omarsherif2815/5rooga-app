@@ -31,17 +31,15 @@ Future<void> tapText(WidgetTester tester, String text) async {
 }
 
 void main() {
-  group('welcome', () {
-    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('offers both ways in (${mode.name})', (tester) async {
-        await pumpRoute(tester, Routes.auth, mode: mode);
+  group('sign-in page (demo)', () {
+    testWidgets('offers both demo ways in', (tester) async {
+      await pumpRoute(tester, Routes.auth);
 
-        expect(find.text('5rooga'), findsOneWidget);
-        expect(find.text("I'm going out with friends"), findsOneWidget);
-        expect(find.text('I manage a venue'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
+      expect(find.text('5rooga'), findsOneWidget);
+      expect(find.text('Try the demo as Youssef'), findsOneWidget);
+      expect(find.text('Try the demo as Café Nile'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('exceptions', () {
@@ -151,9 +149,7 @@ void main() {
     });
   });
 
-  testWidgets('declining an invite removes it from Home and the Inbox', (
-    tester,
-  ) async {
+  testWidgets('declining an invite removes it from Home', (tester) async {
     await pumpRoute(tester, Routes.home);
 
     await tapText(tester, 'Bowling night');
@@ -161,7 +157,6 @@ void main() {
 
     expect(find.text('You turned down Bowling night.'), findsOneWidget);
     expect(find.text('INVITE · MARIAM'), findsNothing);
-    expect(find.byTooltip('Inbox, 2 waiting for you'), findsOneWidget);
   });
 
   group('Explore search and filters', () {
@@ -201,11 +196,11 @@ void main() {
     });
   });
 
-  testWidgets('the bell opens the Inbox', (tester) async {
+  testWidgets('the bell opens Notifications', (tester) async {
     await pumpRoute(tester, Routes.home);
 
-    await tester.tap(find.byTooltip('Notifications, 3 waiting for you'));
+    await tester.tap(find.byTooltip('Notifications'));
     await tester.pumpAndSettle();
-    expect(find.text('NEEDS YOU'), findsOneWidget);
+    expect(find.text('No notifications'), findsOneWidget);
   });
 }

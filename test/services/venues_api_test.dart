@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:rooga/models/models.dart';
 import 'package:rooga/services/db_api.dart';
 import 'package:rooga/services/fake_data.dart';
 import 'package:rooga/services/venues_api.dart';
@@ -24,34 +23,6 @@ void main() {
   }
 
   setUp(() => answer = null);
-
-  group('fetchClaims', () {
-    test('returns the claimed venue ids', () async {
-      final venues = api();
-      answer = {'cafe-nile': 'uid-1', 'strike-alley': 'uid-2'};
-      expect(await venues.fetchClaims(), {'cafe-nile', 'strike-alley'});
-      expect(requests.single.method, 'GET');
-      expect(
-        requests.single.url.toString(),
-        '$base/venueManagers.json?auth=tok',
-      );
-    });
-
-    test('nothing claimed yet is an empty set', () async {
-      expect(await api().fetchClaims(), isEmpty);
-    });
-  });
-
-  test('claim is one root PATCH: the claim and the profile venueId', () async {
-    await api().claim('uid-omar', 'cafe-nile');
-    final request = requests.single;
-    expect(request.method, 'PATCH');
-    expect(request.url.toString(), '$base/.json?auth=tok');
-    expect(jsonDecode(request.body), {
-      'venueManagers/cafe-nile': 'uid-omar',
-      'users/uid-omar/venueId': 'cafe-nile',
-    });
-  });
 
   test('saveVenue PATCHes venues/{id} without the menu', () async {
     await api().saveVenue(FakeData.cafeNile);
@@ -98,30 +69,6 @@ void main() {
     test('a missing venue is null', () async {
       expect(await api().fetchVenue('nowhere'), isNull);
       expect(requests.single.url.path, '/venues/nowhere.json');
-    });
-  });
-
-  test('createVenue also writes the venue, in the same PATCH', () async {
-    const venue = Venue(
-      id: '-Nvenue000000000001',
-      name: 'Koshary Corner',
-      area: 'Dokki',
-      kind: VenueKind.cafe,
-    );
-    await api().createVenue('uid-omar', venue);
-    final request = requests.single;
-    expect(request.method, 'PATCH');
-    expect(request.url.toString(), '$base/.json?auth=tok');
-    expect(jsonDecode(request.body), {
-      'venues/-Nvenue000000000001': {
-        'name': 'Koshary Corner',
-        'area': 'Dokki',
-        'kind': 'cafe',
-        'needsPreorder': false,
-        'deposit': 0,
-      },
-      'venueManagers/-Nvenue000000000001': 'uid-omar',
-      'users/uid-omar/venueId': '-Nvenue000000000001',
     });
   });
 }

@@ -92,7 +92,6 @@ void main() {
     Future<List<http.Request>> pumpSettings(
       WidgetTester tester, {
       CloudinaryApi? cloudinary,
-      ThemeMode mode = ThemeMode.light,
     }) async {
       usePhoneScreen(tester);
       final manager = Session(
@@ -140,9 +139,7 @@ void main() {
           auth: auth,
           clock: FixedClock(now),
           child: MaterialApp(
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
-            themeMode: mode,
+            theme: AppTheme.dark,
             home: VenueSettingsScreen(
               pickPhoto: (_) async => '/tmp/manager.jpg',
             ),
@@ -153,38 +150,34 @@ void main() {
       return patches;
     }
 
-    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('a manager adds a profile photo (${mode.name})', (
-        tester,
-      ) async {
-        final cloudinary = FakeCloudinary();
-        final patches = await pumpSettings(
-          tester,
-          cloudinary: cloudinary,
-          mode: mode,
-        );
-        expect(find.text('Your account'), findsOneWidget);
-        expect(find.text('Mariam Adel'), findsOneWidget);
+    testWidgets('a manager adds a profile photo', (tester) async {
+      final cloudinary = FakeCloudinary();
+      final patches = await pumpSettings(tester, cloudinary: cloudinary);
+      expect(find.text('Your account'), findsOneWidget);
+      expect(find.text('Mariam Adel'), findsOneWidget);
 
-        await tester.ensureVisible(find.text('Add photo'));
-        await tester.tap(find.text('Add photo'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Choose from gallery'));
-        await tester.pumpAndSettle();
+      // The account card is at the bottom of the page.
+      await tester.drag(find.byType(ListView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add photo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose from gallery'));
+      await tester.pumpAndSettle();
 
-        expect(cloudinary.uploads, [('/tmp/manager.jpg', 'rooga/profiles')]);
-        expect(patches.single.url.path, '/users/uid-mariam.json');
-        expect(jsonDecode(patches.single.body), {'photoUrl': photoUrl});
-        expect(find.text('Profile photo updated.'), findsOneWidget);
-        expect(find.text('Change photo'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
+      expect(cloudinary.uploads, [('/tmp/manager.jpg', 'rooga/profiles')]);
+      expect(patches.single.url.path, '/users/uid-mariam.json');
+      expect(jsonDecode(patches.single.body), {'photoUrl': photoUrl});
+      expect(find.text('Profile photo updated.'), findsOneWidget);
+      expect(find.text('Change photo'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('a manager edits their name (P4-T12)', (tester) async {
       final patches = await pumpSettings(tester);
 
-      await tester.ensureVisible(find.text('Edit profile'));
+      // The account card is at the bottom of the page.
+      await tester.drag(find.byType(ListView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Edit profile'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField), ' Mariam Fawzy ');
@@ -192,8 +185,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(patches.single.url.path, '/users/uid-mariam.json');
-      expect(jsonDecode(patches.single.body), {'name': 'Mariam Fawzy'});
-      expect(find.text('Name saved.'), findsOneWidget);
+      expect(jsonDecode(patches.single.body), {
+        'name': 'Mariam Fawzy',
+        'phone': null,
+        'bio': null,
+        'diet': null,
+        'favourites': null,
+      });
+      expect(find.text('Profile saved.'), findsOneWidget);
       expect(find.text('Mariam Fawzy'), findsOneWidget);
     });
 
@@ -202,7 +201,7 @@ void main() {
       await tester.pumpWidget(
         AppProviders(
           child: MaterialApp(
-            theme: AppTheme.light,
+            theme: AppTheme.dark,
             home: VenueSettingsScreen(pickPhoto: (_) async => null),
           ),
         ),
@@ -323,7 +322,6 @@ void main() {
       WidgetTester tester, {
       CloudinaryApi? cloudinary,
       PhotoPicker? pick,
-      ThemeMode mode = ThemeMode.light,
     }) async {
       usePhoneScreen(tester);
       SharedPreferences.setMockInitialValues({
@@ -348,9 +346,7 @@ void main() {
           auth: auth,
           clock: FixedClock(now),
           child: MaterialApp(
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
-            themeMode: mode,
+            theme: AppTheme.dark,
             home: ProfileScreen(
               pickPhoto: pick ?? (_) async => '/tmp/picked.jpg',
             ),
@@ -369,33 +365,28 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('gallery photo uploads and is saved (${mode.name})', (
+    testWidgets('gallery photo uploads and is saved', (tester) async {
+      final cloudinary = FakeCloudinary();
+      ImageSource? asked;
+      final patches = await pumpProfile(
         tester,
-      ) async {
-        final cloudinary = FakeCloudinary();
-        ImageSource? asked;
-        final patches = await pumpProfile(
-          tester,
-          cloudinary: cloudinary,
-          mode: mode,
-          pick: (source) async {
-            asked = source;
-            return '/tmp/picked.jpg';
-          },
-        );
-        expect(find.text('Sara Hassan'), findsOneWidget);
+        cloudinary: cloudinary,
+        pick: (source) async {
+          asked = source;
+          return '/tmp/picked.jpg';
+        },
+      );
+      expect(find.text('Sara Hassan'), findsOneWidget);
 
-        await chooseFromGallery(tester);
+      await chooseFromGallery(tester);
 
-        expect(asked, ImageSource.gallery);
-        expect(cloudinary.uploads, [('/tmp/picked.jpg', 'rooga/profiles')]);
-        expect(jsonDecode(patches.single.body), {'photoUrl': photoUrl});
-        expect(find.text('Profile photo updated.'), findsOneWidget);
-        expect(find.text('Change photo'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
+      expect(asked, ImageSource.gallery);
+      expect(cloudinary.uploads, [('/tmp/picked.jpg', 'rooga/profiles')]);
+      expect(jsonDecode(patches.single.body), {'photoUrl': photoUrl});
+      expect(find.text('Profile photo updated.'), findsOneWidget);
+      expect(find.text('Change photo'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('a failed upload says so and keeps "Add photo"', (
       tester,

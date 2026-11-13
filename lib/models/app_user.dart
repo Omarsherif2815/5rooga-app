@@ -15,9 +15,13 @@ class AppUser {
     required this.name,
     required this.role,
     this.email = '',
-    this.friendCode,
+    this.username,
     this.photoUrl,
     this.venueId,
+    this.phone,
+    this.bio,
+    this.diet,
+    this.favourites = const {},
   });
 
   final String id;
@@ -27,12 +31,28 @@ class AppUser {
   final String email;
   final UserRole role;
 
-  /// The 6-character code friends type to add this user, e.g. "K7P2QX".
-  final String? friendCode;
+  /// The unique name friends search for, e.g. "youssef_a" (3-20 lowercase
+  /// letters, numbers and `_`). Null for an account made before usernames
+  /// (it is asked for one) and for venue managers.
+  final String? username;
   final String? photoUrl;
 
   /// The venue a manager runs; null for members.
   final String? venueId;
+
+  /// Optional profile details a member fills in on Edit profile.
+  final String? phone;
+
+  /// One line about them, e.g. "Padel every Friday".
+  final String? bio;
+
+  /// Dietary notes, e.g. "Vegetarian, no pork".
+  final String? diet;
+
+  /// The kinds of places they like ([VenueKind] names, e.g. "padel"),
+  /// stored as `users/{uid}/favourites: {padel: true}`. The backend's AI
+  /// venue suggestions read them.
+  final Set<String> favourites;
 
   bool get isManager => role == UserRole.venueManager;
 
@@ -50,27 +70,60 @@ class AppUser {
         name: name ?? this.name,
         email: email,
         role: role,
-        friendCode: friendCode,
+        username: username,
         photoUrl: photoUrl ?? this.photoUrl,
         venueId: venueId ?? this.venueId,
+        phone: phone,
+        bio: bio,
+        diet: diet,
+        favourites: favourites,
       );
+
+  /// The same user with the Edit profile fields replaced (null clears one).
+  AppUser withDetails({
+    required String name,
+    String? phone,
+    String? bio,
+    String? diet,
+    Set<String> favourites = const {},
+  }) => AppUser(
+    id: id,
+    name: name,
+    email: email,
+    role: role,
+    username: username,
+    photoUrl: photoUrl,
+    venueId: venueId,
+    phone: phone,
+    bio: bio,
+    diet: diet,
+    favourites: favourites,
+  );
 
   factory AppUser.fromJson(String id, Map<String, dynamic> json) => AppUser(
     id: id,
     name: json['name'] as String? ?? '',
     email: json['email'] as String? ?? '',
     role: enumByName(UserRole.values, json['role'], UserRole.member),
-    friendCode: json['friendCode'] as String?,
+    username: json['username'] as String?,
     photoUrl: json['photoUrl'] as String?,
     venueId: json['venueId'] as String?,
+    phone: json['phone'] as String?,
+    bio: json['bio'] as String?,
+    diet: json['diet'] as String?,
+    favourites: idSetFromJson(json['favourites']),
   );
 
   Map<String, dynamic> toJson() => {
     'name': name,
     'email': email,
     'role': role.name,
-    'friendCode': ?friendCode,
+    'username': ?username,
     'photoUrl': ?photoUrl,
     'venueId': ?venueId,
+    'phone': ?phone,
+    'bio': ?bio,
+    'diet': ?diet,
+    if (favourites.isNotEmpty) 'favourites': idSetToJson(favourites),
   };
 }

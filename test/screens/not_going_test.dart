@@ -58,23 +58,18 @@ Future<void> _tapText(WidgetTester tester, String text) async {
 
 void main() {
   group('someone not going (live data)', () {
-    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('an invitee opens an outing with orders (${mode.name})', (
+    testWidgets('an invitee opens an outing with orders', (tester) async {
+      final outings = OutingsProvider([_outing(me: 'sara')]);
+      await pumpRoute(
         tester,
-      ) async {
-        final outings = OutingsProvider([_outing(me: 'sara')]);
-        await pumpRoute(
-          tester,
-          Routes.outing,
-          arguments: '-N1',
-          outings: outings,
-          mode: mode,
-        );
-        expect(tester.takeException(), isNull);
-        expect(find.text('Join outing'), findsOneWidget);
-        expect(find.text('YOUR SHARE'), findsNothing);
-      });
-    }
+        Routes.outing,
+        arguments: '-N1',
+        outings: outings,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Join outing'), findsOneWidget);
+      expect(find.text('YOUR SHARE'), findsNothing);
+    });
 
     testWidgets('someone who declined sees no share and no bill button', (
       tester,

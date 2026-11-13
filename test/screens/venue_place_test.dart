@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -14,38 +13,26 @@ import 'package:rooga/services/venues_api.dart';
 import '../helpers.dart';
 
 void main() {
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('a manager sets the venue location (${mode.name})', (
-      tester,
-    ) async {
-      const here = (lat: 30.05, lng: 31.25);
-      final venues = VenuesProvider(null, null, null, null, FakeLocation(here));
-      await pumpRoute(
-        tester,
-        Routes.manageSettings,
-        venues: venues,
-        mode: mode,
-      );
+  testWidgets('a manager sets the venue location', (tester) async {
+    const here = (lat: 30.05, lng: 31.25);
+    final venues = VenuesProvider(null, null, null, null, FakeLocation(here));
+    await pumpRoute(tester, Routes.manageSettings, venues: venues);
 
-      expect(find.text('Your page'), findsOneWidget);
-      expect(find.text('Location'), findsOneWidget);
-      // Café Nile already has one; the demo has no cover photos.
-      expect(
-        find.text('Set. Guests see how far away you are.'),
-        findsOneWidget,
-      );
-      expect(find.text('Cover photo'), findsNothing);
+    expect(find.text('Your page'), findsOneWidget);
+    expect(find.text('Location'), findsOneWidget);
+    // Café Nile already has one; the demo has no cover photos.
+    expect(find.text('Set. Guests see how far away you are.'), findsOneWidget);
+    expect(find.text('Cover photo'), findsNothing);
 
-      await tester.tap(find.text('Update'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Location saved. Guests now see how far away you are.'),
-        findsOneWidget,
-      );
-      expect(venues.byId(managedVenueId).lat, here.lat);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Location saved. Guests now see how far away you are.'),
+      findsOneWidget,
+    );
+    expect(venues.byId(managedVenueId).lat, here.lat);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('location off: says to turn it on and changes nothing', (
     tester,

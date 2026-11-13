@@ -11,6 +11,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/add_friend_dialog.dart';
 import '../../widgets/person_avatar.dart';
+import '../../widgets/pick_time.dart';
 import '../../widgets/venue_icon.dart';
 import 'suggest_places_sheet.dart';
 
@@ -62,6 +63,13 @@ class _NewOutingScreenState extends State<NewOutingScreen> {
   String? get _missing {
     if (_name.text.trim().isEmpty) return 'Give the outing a name';
     if (_places.isEmpty) return 'Pick at least one place';
+    // No booking request outside a place's working hours.
+    final date = _date;
+    for (final place in _places) {
+      if (date != null && !place.isOpen(date)) {
+        return '${place.name} is closed then';
+      }
+    }
     if (_friends.isEmpty) return 'Invite at least one friend';
     return null;
   }
@@ -75,9 +83,9 @@ class _NewOutingScreenState extends State<NewOutingScreen> {
       lastDate: now.add(const Duration(days: 365)),
     );
     if (day == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: _date == null
+    final time = await pickTime(
+      context,
+      _date == null
           ? const TimeOfDay(hour: 20, minute: 0)
           : TimeOfDay.fromDateTime(_date!),
     );
@@ -212,6 +220,7 @@ class _NewOutingScreenState extends State<NewOutingScreen> {
                     title: Text(venue.name),
                     subtitle: Text(
                       [
+                        if (date != null && !venue.isOpen(date)) 'Closed then',
                         venue.kind.label,
                         venue.area,
                         if (venue.needsPreorder) 'order ahead',
@@ -226,7 +235,7 @@ class _NewOutingScreenState extends State<NewOutingScreen> {
           _Section(
             'Who\'s coming?',
             subtitle: friends.isEmpty
-                ? 'Add friends with their friend code to invite them.'
+                ? 'Add friends by their username to invite them.'
                 : _friends.isEmpty
                 ? 'Tap your friends to invite them.'
                 : '${_friends.length + 1} people with you',

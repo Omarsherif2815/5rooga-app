@@ -32,7 +32,7 @@ Read with: `CLAUDE.md` (rules, design system) and `5rooga — Implementation Pla
 7. **Status moves are "write your own leaf, re-read, advance if complete".** Writing the *same*
    status again is allowed by the rules, so two people finishing at once is harmless. Money and points
    moves happen only on the backend, inside transactions.
-8. **The backend does only what rules can't:** online payments and points, push + inbox
+8. **The backend does only what rules can't:** online payments and points, friend requests, push +
    notifications, and the Gemini calls. Everything else is a direct REST write checked by
    `database.rules.json`.
 
@@ -50,17 +50,19 @@ users/{uid}                                   owner read/write only
   name: "Youssef Adel"
   email: "youssef@5rooga.test"
   role: "member" | "venueManager"             set at sign-up, never changes
-  friendCode: "K7P2QX"                         6 chars from A-H J-N P-Z 2-9
+  username: "youssef"                          3-20 of a-z 0-9 _, unique via usernames/
   photoUrl?: "https://res.cloudinary.com/<cloud>/image/upload/.../rooga/profiles/x.jpg"
-  venueId?: "cafe-nile"                        managers only; must match venueManagers/{venueId}
+  venueId?: "cafe-nile"                        managers only; set by the admin with venueManagers
   createdAt: "2026-11-15T18:02:11.000Z"
-  inboxSeenAt?: "2026-12-06T10:00:00.000Z"     phase 5, unread badge
-  friends/{friendUid}: { name: "Sara" }        my one-way friend list
+  inboxSeenAt?: "2026-12-06T10:00:00.000Z"     last time the Notifications screen opened
+  friends/{friendUid}: { name: "Sara" }        two-way, written by the backend on accept
+  blocked/{otherUid}: { name }                 people I blocked (#11)
   fcmTokens/{token}: true                      phase 5 (the plan's path)
 
-friendCodes/{CODE}: { uid, name }             read one code at a time; can't be listed
+usernames/{name}: uid                         one account per username
+friendRequests/{toUid}/{fromUid}: { name, username, at }   written by the backend
 
-venueManagers/{venueId}: managerUid           the claim; first manager wins
+venueManagers/{venueId}: managerUid           set by the admin (no claiming in the app)
 
 venues/{venueId}                              signed-in read; that venue's manager writes
   name, area, kind, needsPreorder, deposit (piastres)
@@ -107,7 +109,7 @@ pointsHistory/{uid}/{id}: { points: 76 | -200, label, at (ISO string), outingId 
 `outings.json?orderBy="venueId"&equalTo="cafe-nile"` with `.indexOn: ["venueId"]` and a query-based
 read rule that checks `venueManagers/{query.equalTo} == auth.uid` (the Lecture 7 pattern). This is a
 deliberate change from the plan's `orderBy="venueManagerId"`: storing the manager's uid on every
-outing goes stale when a venue is claimed later, and a client could simply leave it out. Every rule
+outing goes stale if the admin links a different manager later, and a client could simply leave it out. Every rule
 looks the manager up from `venueManagers/{venueId}` instead. Fallback if the Rules Playground rejects
 the query rule: also store `venueManagerId` (validated against `venueManagers`) and query on that.
 
@@ -145,7 +147,7 @@ the query rule: also store `venueManagerId` (validated against `venueManagers`) 
     sets. Every later change is a path map from `lib/services/outing_writes.dart`.
   - `date` stays a local ISO string without a zone, as today (everyone is in Cairo).
 - **`AppUser`** becomes the one user class; **`CurrentUser` in `user_provider.dart` is deleted**.
-  `AppUser` drops `points` (moves to `loyalty/{uid}`) and gains `email`, `friendCode` and
+  `AppUser` drops `points` (moves to `loyalty/{uid}`) and gains `email`, `username` and
   `String get firstName`. `UserProvider` exposes `user` (AppUser), `points` (int) and `friends`.
   Update `test/models/json_test.dart:84-90` (no `points` in the round trip).
 - **`Venue`**: add `double? lat, lng` and `String? photoUrl` to the constructor, `fromJson`, `toJson`
@@ -174,16 +176,15 @@ The plan's `planning` is stored as its three real steps, because the UI already 
 | `confirmed` | confirmed | booked | Booked (existing) |
 | `billClosed` | billClosed | bill | Bill open (existing `billOpen`) |
 | `settled` | settled | bill | Settled (new `ChipStatus.settled`, successContainer) |
-| `cancelled` | (new) | booked | Cancelled (new `ChipStatus.cancelled`, surfaceContainer). Hidden from Home, Inbox and todos |
+| `cancelled` | (new) | booked | Cancelled (new `ChipStatus.cancelled`, surfaceContainer). Hidden from Home and todos |
 
 `Outing.stages` and `nextStage` are unchanged. `BookedCard` shows its waiting / not-accepted variant
 by `status`.
 
-**Venues without a manager.** `OutingStatus afterPlanning(bool venueHasManager)` returns
-`pendingVenue` when `venueManagers/{venueId}` exists and `confirmed` when it doesn't (the venue isn't
-on 5rooga yet, so the booking is simply noted). The rules check the same thing from `venueManagers`,
-never from a client-supplied field. When a venue has no manager the **organizer acts as the venue**
-(confirm, confirm cash, settle, seat). So no live outing can get stuck in `pendingVenue`.
+**Every venue has a manager** (the admin makes manager accounts and links them in
+`venueManagers`), so planning always ends in `pendingVenue` and the manager accepts or rejects. A
+request for a time outside the venue's working hours is rejected by the server at once
+(`backend/lib/hours.js`, reason "Outside working hours").
 
 ### 2.1 Transitions and who may make them
 
@@ -227,7 +228,7 @@ an outing with an unanswered invitee could then never leave `deposits`. The orde
 same way with "Close orders" (`closeOrders()`), plus an organizer to-do "Close the orders" and a
 member hint "Waiting for {organizer} to close the orders". Accept/Reject on the venue side are tested with a **test-local**
 `pendingVenue` fixture (`test/fixtures/outings.dart`). **`FakeData.outings` stays exactly the four
-outings it has**: Home ordering, the Inbox and todo counts, and the `venue_test` bookings badge all
+outings it has**: Home ordering, the todo counts, and the `venue_test` bookings badge all
 depend on it.
 
 ### 2.3 When payments are open
@@ -249,19 +250,18 @@ otherwise today's `splitBill(o.bill)`.
 
 ## 3. Finding and inviting friends
 
-No contacts permission, no email search (that would expose emails). Each user has a **6-character
-friend code**.
+No contacts permission, no email search (that would expose emails). Each member picks a unique
+**username** at sign-up (`users/{uid}/username` + `usernames/{username}: uid`, one root PATCH; the
+rule `!data.exists()` rejects a taken name).
 
-- Sign-up writes, in one root PATCH, `users/{uid}` (with `friendCode`) and
-  `friendCodes/{CODE}: {uid, name}`. The rule `!data.exists()` rejects a taken code; the app retries
-  with a new code (at most 3 tries).
-- Profile gets a "Your friend code" card: the code in Plex Sans 600 with wide letter spacing (not
-  Plex Mono, which CLAUDE.md keeps for money and dates), a Copy button (`Clipboard` +
-  SnackBar), and **Add a friend** (one TextField dialog). `UserProvider.addFriend(code)` reads
-  `friendCodes/{code}` and PATCHes `users/{me}/friends/{uid}: {name}`. Errors: "No one has that code",
-  "That's your own code".
-- Friends are **one-way**: adding Sara puts her in my picker. She sees my outing because the invite
-  writes her `members/{uid}` and `userOutings/{uid}/{oid}`. She can add me back with my code.
+- **Add a friend** (Profile > Friends, or the pickers): type a username. `UserProvider.findPerson`
+  reads `usernames/{name}` and shows the person: "Send request", "Request sent", "Already your
+  friend", or "Sent you a request" (then accept it on Friends). Someone who blocked you doesn't show.
+- Requests and acceptances go through the backend (`/api/friends/request`, `/api/friends/accept`):
+  it writes `friendRequests/{to}/{from}`, then on accept `users/{a}/friends/{b}` on **both** sides,
+  plus a notification and push that open `/friends`.
+- **Friends** (`/friends`): the list (Remove / Block, via `/api/friends/remove`), requests to Accept /
+  Decline, and blocked people to Unblock.
 - `NewOutingScreen` and `EditOutingSheet` read `context.watch<UserProvider>().friends` instead of
   `FakeData.friends` (demo: `FakeData.friends`). Colour index = position in the outing, as today.
 - **Invite** = one organizer PATCH `{outings/{oid}/members/{uid}, userOutings/{uid}/{oid}: true}`,
@@ -319,7 +319,6 @@ so `pumpRoute` and `pumpThemed` in `test/helpers.dart` work unchanged.
 ```text
 MultiProvider
   Provider<Services>.value
-  ChangeNotifierProvider<SettingsProvider>              theme saved in SharedPreferences
   ChangeNotifierProvider<AuthProvider>.value
   ChangeNotifierProxyProvider<AuthProvider, UserProvider>          update: u!..useSession(auth.session)
   ChangeNotifierProxyProvider<AuthProvider, VenuesProvider>        update: v!..useSession(auth.session)
@@ -410,17 +409,15 @@ they already have.
   out. **A network failure never signs out**: the session stays, cached data shows, and the next call
   retries.
 - `signUp({name, email, password, role})`: Auth sign-up, then `UsersApi.createProfile` (one root PATCH:
-  `users/{uid}` + `friendCodes/{code}`), save session. If the profile write fails (offline),
+  `users/{uid}` + `usernames/{username}`), save session. If the profile write fails (offline),
   `needsProfile` is true and the same form's name/role step shows. `needsProfile` is not saved:
   `syncProfile()` (below) finds `users/{uid}` missing again after a restart. While it is true,
   `guardRoute` sends every page to `/auth/form`, whose profile step has no Back (only Sign out).
   `completeProfile` GETs `users/{uid}` first and keeps a profile that is already there (a write
-  whose answer was lost), so the role and friend code are never written twice.
+  whose answer was lost), so the role and username are never written twice.
 - `syncProfile()`: GET `users/{uid}`; the session takes `role` and `venueId` from it (saved, notify
   only on a change), or `needsProfile` when it is missing. Never throws (offline keeps the session).
-  main() runs it right after `restore()`, inside the same 3 s cap. `claimVenue`/`createVenue` run it
-  when the rules refuse the write: an account that already runs a venue (a claim whose answer was
-  lost, another phone) is linked to it instead of seeing "already has a manager".
+  main() runs it right after `restore()`, inside the same 3 s cap. 
 - `signIn`: Auth sign-in, then GET `users/{uid}` for `role` and `venueId`, save.
 - `refreshIfNeeded({bool force = false})`: single-flight (concurrent callers share one Future). A
   `Timer` fires at `expiresAt − 5 min`; the lifecycle watcher calls it on resume; `DbApi` calls it
@@ -432,7 +429,7 @@ they already have.
 - `SessionRedirect` (in `router.dart`, wrapped around RoogaApp's MaterialApp with a navigator key and a
   `PageObserver`): after any AuthProvider change it waits for the frame (so screens that navigate
   themselves go first), then, if `guardRoute(topPageName)` no longer allows the top page, opens the
-  page it picks with `pushNamedAndRemoveUntil`. This covers a refused refresh (→ Welcome), a restore
+  page it picks with `pushNamedAndRemoveUntil`. This covers a refused refresh (→ `/auth`), a restore
   that finishes after the 3 s cap, and `syncProfile` finding a missing profile or a venue.
 - `AuthProvider.demo()`: `isDemo == true`, `isSignedIn == true`, uid `youssef`. Uses the existing
   `Clock` for testable times.
@@ -440,36 +437,22 @@ they already have.
 Session storage is plain SharedPreferences, as the plan says; the report notes that
 `flutter_secure_storage` would be the production choice.
 
-**Screens.** `WelcomeScreen` keeps its intro and ticket. In demo its two cards work as today. In live
-mode "I'm going out with friends" / "I manage a venue" push `/auth/form` with the role as argument.
-`AuthFormScreen` (`lib/screens/welcome/auth_form_screen.dart`): `SegmentedButton` Sign in / Create
-account; Name (create only), Email, Password; `Form` validators (email shape, password ≥ 6, name
-1-40); 52 dp `FilledButton` with a progress state; one SnackBar per error code. Sign-in ignores the
-chosen role (the database decides).
+**Screens.** `AuthFormScreen` (`/auth`, `lib/screens/welcome/auth_form_screen.dart`) opens on
+**Sign in**; "Create account" makes a **member** account (name, username, email, password). Managers
+can't sign up: the admin makes their account and links it to the venue (`venueManagers/{venueId}` and
+`users/{uid}/venueId`, see `tool/`). In the demo the screen shows "Try the demo" buttons instead.
 
 **Route guards.** `onGenerateRoute(RouteSettings s, {AuthProvider? auth})`. With `auth == null` or a
-demo session there are no guards, so the existing tests (which call `onGenerateRoute` directly) are
-untouched. `RoogaApp` passes `(s) => onGenerateRoute(s, auth: context.read<AuthProvider>())`.
+demo session there are no guards. `guardRoute`:
 
-| Situation | Page built (route name kept) |
+| Situation | Page opened |
 |---|---|
-| signed out, route not `/auth*` | `WelcomeScreen` |
-| signed in, route `/auth*` | role home (`MemberShell` or `VenueShell`) |
-| manager without `venueId`, any `/manage*` except `/manage/setup` | `VenueSetupScreen` |
-| `/manage*` and not a manager | `MemberShell` |
-| member-only route (`/`, `/explore`, `/new-outing`, `/menu`, `/bill`, `/rewards`, `/venue`) opened by a manager | `VenueShell` |
+| signed out, or the profile step still open | `/auth` |
+| signed in, route `/auth` | role home (`/` or `/manage`) |
+| `/manage*` and not a manager | `/` |
+| member-only route opened by a manager | `/manage` |
 
-Startup route: signed out → `/auth`; manager without venue → `/manage/setup`; manager → `/manage`;
-member → `/`. Demo → `/auth` (today's Welcome).
-
-**Linking a manager to a venue.** `VenueSetupScreen` (`/manage/setup`) lists seeded venues with no
-entry in `venueManagers` ("Claim Café Nile"), plus "My venue isn't listed" (name, area, kind form).
-- Claim: one root PATCH `{venueManagers/cafe-nile: uid, users/uid/venueId: "cafe-nile"}`.
-- Create: `{venues/{newId}: {...}, venueManagers/{newId}: uid, users/uid/venueId: newId}`.
-- First come, first served (`!data.exists()`); one venue per manager. The report notes that a real
-  product needs admin approval. The session's `venueId` updates; all venue screens read
-  `context.watch<UserProvider>().user.venueId ?? managedVenueId` (the constant stays only as the demo
-  default).
+Startup route: signed out → `/auth`; manager → `/manage`; member → `/`.
 
 **Logout.** Profile and Venue settings: `await auth.signOut()` then
 `Navigator.pushNamedAndRemoveUntil(context, Routes.auth, (_) => false)`. This deviates from the plan's
@@ -521,7 +504,7 @@ connection always starts with a full `put /`, so nothing is ever missed. The con
 |---|---|
 | Member | `userOutings/{uid}` (index) + one `outings/{id}` per outing that isn't `settled`/`cancelled` (cap 10, newest first; older ones are fetched once) |
 | Manager | one query `outings?orderBy="venueId"&equalTo="{venueId}"` into `_bookings` |
-| Both (P5) | none extra: notifications are fetched on resume, on a foreground push and when the Inbox opens |
+| Both (P5) | none extra: notifications are fetched on resume, on a foreground push and when the Notifications screen opens |
 
 `OutingsProvider` owns the subscriptions (`Map<String, StreamSubscription>`): ids that appear in the
 index get a stream, ids that disappear are cancelled, each event replaces that outing and notifies.
@@ -583,8 +566,8 @@ Shared files in `backend/`:
 | `lib/firebaseAdmin.js` | `initializeApp({credential: cert(JSON.parse(FIREBASE_SERVICE_ACCOUNT)), databaseURL: DATABASE_URL})` once (`getApps().length` guard); exports `db`, `messaging`, `ServerValue`; `requireUser(req)` reads `Authorization: Bearer <idToken>`, `getAuth().verifyIdToken`, returns the uid or throws 401 |
 | `lib/http.js` | `handle(fn)`: POST only (405), JSON body, errors as `{ "error": "CODE", "message": "..." }` |
 | `lib/points.js` | port of `points.dart`: `pointsEarned(piastres) = floor(piastres / 1000)`; `discountFor(points) = points / 100 * 1000`; `redeemable(share, balance)` |
-| `lib/outingFlow.js` | `goingIds(outing)`, `awaitedIds(outing)` (members − declined, like `Outing.awaitedIds`), `allDepositsPaid(outing)` (**over `awaitedIds`**, so a pending invitee holds the automatic step up, as in the app), `allSettled(outing)`, `hasManager(venueId)` |
-| `lib/gemini.js` | `askJson(prompt, schema)` with `@google/genai`, model `GEMINI_MODEL` (default `gemini-2.5-flash`), `responseMimeType: "application/json"`, `responseSchema`, `temperature: 0`, 8 s timeout |
+| `lib/outingFlow.js` | `goingIds(outing)`, `awaitedIds(outing)` (members − declined, like `Outing.awaitedIds`), `allDepositsPaid(outing)` (**over `awaitedIds`**, so a pending invitee holds the automatic step up, as in the app), `allSettled(outing)` |
+| `lib/gemini.js` | `askJson(prompt, schema)` with `@google/genai`, model `GEMINI_MODEL` (default `gemini-flash-latest`), `responseMimeType: "application/json"`, `responseSchema`, `temperature: 0`, 15 s timeout |
 | `lib/notify.js` | event table, recipients, inbox writes, FCM send, dead-token cleanup |
 | `test/*.test.js` | `node --test`, pure functions only |
 
@@ -816,15 +799,14 @@ How the file reads:
 - Nothing is granted unless a rule grants it. The Admin SDK bypasses rules, which is how `payments`,
   `depositsPaid` (phase 4+), `paidOnline`, `loyalty`, `pointsHistory` and `notifications` are written.
 - `users/{uid}` is owner-only (that keeps `fcmTokens` and `email` private). `role` can't change;
-  `venueId` must match `venueManagers`; `friendCode` must match `friendCodes`.
-- `venueManagers/{venueId}`: create-only, by a `venueManager` who has no venue yet, for a venue that
-  exists after the write. `venues/{id}` and `menus/{id}`: that venue's manager; menu prices must be whole
+  a new account is always a `member`; `venueId` can't change (the admin sets it); `username` must
+  match `usernames/{username}`. `friends` and `blocked` are written by the backend's friend endpoints.
+- `venueManagers/{venueId}`: not writable from the app (the admin sets it). `venues/{id}` and `menus/{id}`: that venue's manager; menu prices must be whole
   EGP (`% 100 === 0`), because `bill_split.dart` rejects other prices; photo URLs must be `https://`.
 - `outings`: readable by members and by the manager of the outing's `venueId`; the manager's list is
   the `orderBy="venueId"` query, allowed only for the caller's own venue (`query.equalTo != null`
   guards the null case). **Create** is restricted: organizer is the caller and a member; the initial
-  status is `vote` (no venue) or `order`/`deposits`/`pendingVenue` (venue set) or `confirmed` (venue
-  set and unclaimed); and the new outing may not contain `votes`, `declined`, `orders`, `sharedOrders`,
+  status is `vote` (no venue) or `order`/`deposits`/`pendingVenue` (venue set); and the new outing may not contain `votes`, `declined`, `orders`, `sharedOrders`,
   `ordersConfirmed`, `depositsPaid`, `paymentStatuses`, `payments`, `closedBill`, `rejectReason`,
   `tableLabel`, `served` or `isLive: true` (a create grant cascades over the whole subtree, so child
   `.write` rules can't block these).
@@ -841,7 +823,7 @@ How the file reads:
   writes use that: `closeVote` checks the new `venueId` through `newData.parent()`; `closedBill`
   requires `newData` status `billClosed`; status `billClosed` requires a new `closedBill`; the
   manager's Accept checks the old status `pendingVenue`. Creation-time lookups (`userOutings`,
-  `venueManagers`, `venues`, `friendCode`) climb `newData.parent()` to the new root (3 levels from
+  `venueManagers`, `venues`, `usernames`) climb `newData.parent()` to the new root (3 levels from
   `users/$uid/x` and `userOutings/$uid/$oid`, 2 from `venues/$id` and `venueManagers/$id`).
 - `userOutings/{uid}/{oid}`: the owner, or the outing's organizer (checked on the new root, so create
   + fan-out work in one PATCH); the value must be `true` and `{uid}` must be a member.
@@ -855,9 +837,9 @@ Run the Rules Playground checks in P6-T3 (member, manager, stranger).
 - **Keys** (`lib/app.dart`): `final navigatorKey = GlobalKey<NavigatorState>();` and
   `final messengerKey = GlobalKey<ScaffoldMessengerState>();` (the messenger key arrives in P2-T2 with
   `ErrorSnackListener`), both passed to `MaterialApp`.
-- **Deep links** (`lib/services/deep_links.dart`): pure `routeFor(Map data)` allows only `/outing`,
-  `/bill`, `/menu`, `/manage/booking` and `/inbox`, needs a non-empty `outingId` except for `/inbox`,
-  and maps anything else to `/inbox`. `openFromPayload(data)` pushes it through
+- **Deep links** (`lib/services/deep_links.dart`): pure `routeFor(Map data)` allows `/outing`,
+  `/bill`, `/menu` and `/manage/booking` with a non-empty `outingId`, and `/friends` (friend
+  requests) without one; anything else opens `/notifications`. `openFromPayload(data)` pushes it through
   `navigatorKey.currentState`. The route guards still apply. If the session is still restoring, the
   link waits in `auth.pendingLink` and opens after sign-in. `LiveOuting` handles an outing that isn't
   loaded yet.
@@ -886,14 +868,18 @@ Run the Rules Playground checks in P6-T3 (member, manager, stranger).
   the `desugar_jdk_libs` dependency) and the plugin's receivers in `AndroidManifest.xml`. Needs the
   `timezone` package as a direct dependency (open question Q3). Reminder taps open `/outing` through
   `openFromPayload`.
-- **Inbox**: `NotificationsProvider` `load()` (GET `notifications/{uid}`, newest 50), `unreadCount`
-  (entries with `at > user.inboxSeenAt`), `markSeen()` (one PATCH of `users/{uid}/inboxSeenAt` when the
-  Inbox opens). The Inbox gets an "Updates" section under the to-dos; the tab `Badge` shows
-  `todos.length + unreadCount` (demo: unread 0, so today's counts are unchanged).
+- **Notifications screen** (`/notifications`, the bell on Home): `NotificationsProvider` `load()`
+  (GET `notifications/{uid}`, newest 50), `unreadCount` (entries with `at > user.inboxSeenAt`),
+  `markSeen()` (one PATCH of `users/{uid}/inboxSeenAt` when the screen opens).
 
 ---
 
 ## 11. Task breakdown
+
+> This is the original build plan, kept as a record. Later changes (`docs/change-requests.md`)
+> replaced some of it: friend codes became usernames with two-way requests, the Inbox tab became
+> the Outings tab plus a Notifications screen, Welcome and venue claiming were removed (the admin
+> makes manager accounts), and the app is dark only. Sections 1 to 10 describe the app as it is.
 
 Legend: **Needs user** = an account, key, console action or approval first. **LIVE** = only the user
 can fully verify it on a device or the console (the logic is still unit-tested). Every task ends with
@@ -1245,7 +1231,7 @@ included); backend tasks also run `npm test` in `backend/`. The logic tests (`bi
 **P5-T1 Navigator key and deep links**
 - Files: `lib/app.dart` (`navigatorKey`); new `lib/services/deep_links.dart` (`routeFor`,
   `openFromPayload`); `lib/providers/auth_provider.dart` (`pendingLink`).
-- Tests: `test/services/deep_links_test.dart` (allowed route pushes with the id; unknown → `/inbox`;
+- Tests: `test/services/deep_links_test.dart` (allowed route pushes with the id; unknown → `/notifications`; `/friends` with no id;
   missing id; the guard stops a member reaching `/manage`).
 
 **P5-T2 Backend notify**
@@ -1347,9 +1333,9 @@ included); backend tasks also run `npm test` in `backend/`. The logic tests (`bi
 1. `planning` is stored as its three steps (vote, order, deposits).
 2. The manager's bookings query is `orderBy="venueId"` (plan: `venueManagerId`); manager checks use
    `venueManagers/{venueId}`.
-3. A venue with no manager confirms bookings automatically; the organizer acts as the venue.
-4. Friends are one-way, by friend code; no email search, no contacts.
-5. Venue claiming is first come, first served.
+3. Every venue has a manager, made by the admin; managers can't sign up in the app.
+4. Friends are two-way, by username request + accept; no email search, no contacts.
+5. Working hours: a missing day is closed, no hours at all means always open.
 6. The backend trusts the organizer's write-once bill snapshot (sanity-checked).
 7. Online payment is one atomic multi-path update after the checks, with `ServerValue.increment`
    for points (simpler than the transaction first planned in §7.1).
@@ -1363,10 +1349,10 @@ included); backend tasks also run `npm test` in `backend/`. The logic tests (`bi
     need the `timezone` package (Q3).
 15. Venue suggestions use the organizer's description of the group (typed in the sheet) plus the
     group size; invitees' preferences are not stored separately.
-16. Venue managers have no Inbox: booking requests and cash to confirm show in their Bookings list
+16. Venue managers have no Notifications screen: booking requests and cash to confirm show in their Bookings list
     (and as pushes), so the app doesn't load `notifications/{uid}` for them.
-17. A venue with no manager is booked automatically (#3), so no "Booking accepted" is sent for it;
-    members see "Booked" on the live outing. Cash to confirm goes to the organizer instead.
+17. (Removed: every venue has a manager now, so every booking gets "Booking accepted" or
+    "Booking not accepted".)
 18. Known limitation: signing out offline can't delete the phone's push token, so the old user's
     pushes may still reach that phone until its token changes.
 
@@ -1385,22 +1371,22 @@ included); backend tasks also run `npm test` in `backend/`. The logic tests (`bi
 2. Cloudinary (free): Settings → Upload → Add upload preset: **Unsigned**, name `rooga_unsigned`,
    folder `rooga`, formats jpg/png/webp/heic, max 5 MB, incoming transformation `c_limit,w_1080`. Put
    `CLOUDINARY_CLOUD_NAME` and `CLOUDINARY_UPLOAD_PRESET=rooga_unsigned` in `.env`.
-3. Create test accounts in the app: members `youssef@5rooga.test` and `sara@5rooga.test`, manager
-   `cafenile@5rooga.test` who claims Café Nile.
+3. Create test accounts: members `youssef@5rooga.test` and `sara@5rooga.test` in the app; the
+   manager `cafenile@5rooga.test` is made by the admin and linked to Café Nile (`tool/test_accounts.dart`).
 
 **Phase 2:**
 1. Run `dart run tool/make_seed.dart`. In the console select the **`venues`** node → ⋮ → Import JSON →
    `seed/venues.json`; then the **`menus`** node → `seed/menus.json`. Never import at the root after
    phase 1: it wipes users. The `venues` import also deletes any venue added in the app (P1 "Add
    venue"), leaving its manager linked to a missing venue: first delete that venue's
-   `venueManagers/<id>` and `users/<uid>/venueId` (the manager claims a seeded venue instead), or copy
+   `venueManagers/<id>` and `users/<uid>/venueId` (the admin links the manager to a seeded venue instead), or copy
    `venues/<id>` and add it back after the import.
 2. Allow location on the phone; on the emulator set a location (Extended controls → Location, e.g.
    Zamalek).
 
 **Phase 3:**
 1. Publish the phase-3 rules (P3-T9). The `.indexOn` for `venueId` comes with them.
-2. Exchange friend codes between the member accounts.
+2. Send a friend request between the member accounts and accept it.
 3. Phone + emulator for the live check (run with `GRADLE_USER_HOME=C:\g`).
 
 **Phase 4:**

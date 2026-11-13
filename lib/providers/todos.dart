@@ -40,8 +40,8 @@ class Todo {
   };
 }
 
-/// Everything waiting for the current user across [outings]. Shown in the
-/// Inbox, and counted on its badge.
+/// Everything waiting for the current user across [outings]. Shown under
+/// "Needs you" at the top of Home.
 List<Todo> todosFor(List<Outing> outings) {
   final todos = <Todo>[];
   for (final o in outings) {

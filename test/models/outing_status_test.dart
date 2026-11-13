@@ -46,11 +46,6 @@ void main() {
     }
   });
 
-  test('after planning: the venue accepts, unless it has no manager', () {
-    expect(afterPlanning(true), OutingStatus.pendingVenue);
-    expect(afterPlanning(false), OutingStatus.confirmed);
-  });
-
   test('old JSON with a stage still reads', () {
     OutingStatus read(Map<String, dynamic> json) =>
         Outing.fromJson('x', json, currentUserId: 'youssef').status;

@@ -115,7 +115,7 @@ abstract final class OutingWrites {
     '${_o(outingId)}/status': status.name,
   };
 
-  /// The venue (or the organizer when the venue has no manager) accepts the
+  /// The venue accepts the
   /// booking, optionally with a table, e.g. "table 7".
   static Map<String, Object?> accept(String outingId, {String? tableLabel}) {
     final table = tableLabel?.trim() ?? '';
@@ -151,14 +151,12 @@ abstract final class OutingWrites {
     '${_o(outingId)}/paymentStatuses/$uid': PaymentStatus.cashPending.name,
   };
 
-  /// The venue (or the organizer when the venue has no manager) has
-  /// received [memberId]'s cash.
+  /// The venue has received [memberId]'s cash.
   static Map<String, Object?> confirmCash(String outingId, String memberId) => {
     '${_o(outingId)}/paymentStatuses/$memberId': PaymentStatus.paidCash.name,
   };
 
-  /// The venue (or the organizer when the venue has no manager): everyone
-  /// has paid, so the outing is settled and no longer live at the venue.
+  /// The venue: everyone has paid, so the outing is settled and no longer live at the venue.
   static Map<String, Object?> settle(String outingId) => {
     '${_o(outingId)}/status': OutingStatus.settled.name,
     '${_o(outingId)}/isLive': false,
@@ -195,31 +193,21 @@ abstract final class OutingWrites {
 
   /// The first status of a new outing: a vote when there is more than one
   /// place, otherwise the place's first step.
-  static OutingStatus firstStatus(
-    List<Venue> places, {
-    required bool venueHasManager,
-  }) {
+  static OutingStatus firstStatus(List<Venue> places) {
     if (places.length > 1) return OutingStatus.vote;
-    return statusAfter(
-      OutingStatus.vote,
-      places.single,
-      venueHasManager: venueHasManager,
-    );
+    return statusAfter(OutingStatus.vote, places.single);
   }
 
   /// The status after the planning step [from] at [venue]: order (if the
   /// venue needs a pre-order), deposits (if it takes a deposit), then the
-  /// booking ([afterPlanning]). Any other status stays as it is.
-  static OutingStatus statusAfter(
-    OutingStatus from,
-    Venue venue, {
-    required bool venueHasManager,
-  }) {
+  /// booking request to the venue's manager (`pendingVenue`; every venue
+  /// has one). Any other status stays as it is.
+  static OutingStatus statusAfter(OutingStatus from, Venue venue) {
     final steps = [
       OutingStatus.vote,
       if (venue.needsPreorder) OutingStatus.order,
       if (venue.needsDeposit) OutingStatus.deposits,
-      afterPlanning(venueHasManager),
+      OutingStatus.pendingVenue,
     ];
     final i = steps.indexOf(from);
     return i < 0 || i == steps.length - 1 ? from : steps[i + 1];

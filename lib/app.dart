@@ -5,7 +5,6 @@ import 'providers/auth_provider.dart';
 import 'providers/notifications_provider.dart';
 import 'providers/outings_provider.dart';
 import 'providers/payments_provider.dart';
-import 'providers/settings_provider.dart';
 import 'providers/user_provider.dart';
 import 'providers/venues_provider.dart';
 import 'router.dart';
@@ -23,7 +22,7 @@ import 'widgets/lifecycle_watcher.dart';
 ///
 /// The providers that hold someone's data follow the session through a
 /// proxy: when the user signs in or out they load or clear (in a microtask,
-/// never during a build). The user, venues, outings and the Inbox's
+/// never during a build). The user, venues, outings and the Notifications
 /// updates do so.
 class AppProviders extends StatelessWidget {
   const AppProviders({
@@ -31,7 +30,6 @@ class AppProviders extends StatelessWidget {
     required this.child,
     this.services = const Services.demo(),
     this.auth,
-    this.settings,
     this.user,
     this.outings,
     this.venues,
@@ -42,7 +40,6 @@ class AppProviders extends StatelessWidget {
   final Widget child;
   final Services services;
   final AuthProvider? auth;
-  final SettingsProvider? settings;
   final UserProvider? user;
   final OutingsProvider? outings;
   final VenuesProvider? venues;
@@ -55,7 +52,6 @@ class AppProviders extends StatelessWidget {
     return MultiProvider(
       providers: [
         Provider<Services>.value(value: services),
-        ChangeNotifierProvider(create: (_) => settings ?? SettingsProvider()),
         // main() owns the real AuthProvider (it restores the session before
         // the first frame), so it is passed in, not created here.
         if (auth != null)
@@ -71,7 +67,11 @@ class AppProviders extends StatelessWidget {
               user ??
               (services.isDemo
                   ? UserProvider()
-                  : UserProvider(services.users, services.cloudinary)),
+                  : UserProvider(
+                      services.users,
+                      services.cloudinary,
+                      services.backend,
+                    )),
           update: (_, auth, previous) => previous!..useSession(auth.session),
         ),
         // Outings follow the session too (live: streamed from the
@@ -132,7 +132,7 @@ class AppProviders extends StatelessWidget {
                 backend: services.backend,
               ),
         ),
-        // The Inbox's updates from the backend (phase 5); the demo has none.
+        // The Notifications screen's updates from the backend (phase 5); the demo has none.
         ChangeNotifierProxyProvider<AuthProvider, NotificationsProvider>(
           create: (_) =>
               notifications ??
@@ -147,13 +147,12 @@ class AppProviders extends StatelessWidget {
 }
 
 /// The first page after startup, from the restored session:
-/// signed out → Welcome; no profile yet → the name and role step; a venue
-/// manager → their venue (or the venue setup without one); a member →
-/// Home. Demo mode starts on Welcome, as before.
+/// signed out or no profile yet → the sign-in page; a venue manager →
+/// their venue; a member → Home. Demo mode starts on the sign-in page,
+/// with its two demo buttons.
 String initialRouteFor(AuthProvider auth) {
   final session = auth.session;
-  if (auth.isDemo || session == null) return Routes.auth;
-  if (auth.needsProfile) return Routes.authForm;
+  if (auth.isDemo || session == null || auth.needsProfile) return Routes.auth;
   return homeRouteFor(session);
 }
 
@@ -170,13 +169,11 @@ class RoogaApp extends StatefulWidget {
     super.key,
     this.services = const Services.demo(),
     this.auth,
-    this.settings,
     this.initialRoute = Routes.auth,
   });
 
   final Services services;
   final AuthProvider? auth;
-  final SettingsProvider? settings;
   final String initialRoute;
 
   @override
@@ -191,7 +188,6 @@ class _RoogaAppState extends State<RoogaApp> {
     return AppProviders(
       services: widget.services,
       auth: widget.auth,
-      settings: widget.settings,
       // Background → the live connections close; back → they reopen.
       child: LifecycleWatcher(
         child: Builder(
@@ -205,9 +201,8 @@ class _RoogaAppState extends State<RoogaApp> {
               navigatorObservers: [_pages],
               title: '5rooga',
               debugShowCheckedModeBanner: false,
-              theme: AppTheme.light,
-              darkTheme: AppTheme.dark,
-              themeMode: context.watch<SettingsProvider>().themeMode,
+              // The app is dark only.
+              theme: AppTheme.dark,
               // A failed background save shows as a SnackBar on any page.
               builder: (context, child) => ErrorSnackListener(
                 messengerKey: messengerKey,
@@ -215,7 +210,7 @@ class _RoogaAppState extends State<RoogaApp> {
               ),
               initialRoute: widget.initialRoute,
               // One page for the first route. Flutter's default would also
-              // push '/' (and '/manage' under '/manage/setup') below it.
+              // push '/' below it.
               onGenerateInitialRoutes: (name) => [
                 onGenerateRoute(
                   RouteSettings(name: name),

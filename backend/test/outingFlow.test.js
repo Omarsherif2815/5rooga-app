@@ -5,7 +5,6 @@ import {
   awaitedIds,
   allDepositsPaid,
   allSettled,
-  hasManager,
 } from '../lib/outingFlow.js';
 
 // You organizes; Sara and Ali joined; Omar declined; Mariam hasn't answered.
@@ -84,15 +83,4 @@ test('cash pending is not settled', () => {
 
 test('allSettled is false before the bill is closed', () => {
   assert.equal(allSettled(outing()), false);
-});
-
-test('hasManager reads venueManagers/{venueId}', async () => {
-  const fakeDb = {
-    ref: (path) => ({
-      get: async () => ({ exists: () => path === 'venueManagers/cafe-nile' }),
-    }),
-  };
-  assert.equal(await hasManager(fakeDb, 'cafe-nile'), true);
-  assert.equal(await hasManager(fakeDb, 'strike-alley'), false);
-  assert.equal(await hasManager(fakeDb, undefined), false);
 });

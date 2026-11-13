@@ -9,12 +9,12 @@ import 'package:rooga/services/db_api.dart';
 import 'package:rooga/services/fake_data.dart';
 import 'package:rooga/services/outing_writes.dart';
 import 'package:rooga/services/users_api.dart';
-import 'package:rooga/services/venues_api.dart';
+import 'package:rooga/widgets/edit_profile_sheet.dart' show maxNoteLength;
 
 /// Checks `database.rules.json` before it is pasted into the Firebase
 /// console (P1-T10): it must be valid JSON, every path the phase-1 code
 /// writes must have a `.write` rule, and the lists in the rules (venue kinds,
-/// roles, friend-code letters) must match the app's. From P3-T9 it also
+/// roles, username letters) must match the app's. From P3-T9 it also
 /// checks the outing write paths, and from P4-T11 that deposits, payments
 /// and points are backend-only.
 void main() {
@@ -59,20 +59,15 @@ void main() {
       id: 'u1',
       name: 'Youssef',
       email: 'youssef@5rooga.test',
-      role: UserRole.venueManager,
-      friendCode: 'K7P2QX',
+      role: UserRole.member,
+      username: 'youssef',
     );
-    const venue = Venue(
-      id: 'v1',
-      name: 'Café Nile',
-      area: 'Zamalek',
-      kind: VenueKind.cafe,
-    );
-    final venuesApi = VenuesApi(db);
     final paths = [
       ...UsersApi(db).profilePaths(user).keys,
-      ...venuesApi.createPaths('u1', venue).keys,
       'users/u1/photoUrl',
+      'friendRequests/u2/u1',
+      'venues/v1',
+      'menus/v1',
     ];
     for (final path in paths) {
       expect(walk(path).writable, isTrue, reason: path);
@@ -86,11 +81,41 @@ void main() {
     }
   });
 
-  test('roles match UserRole', () {
-    final rule = validate(r'users/u1/role');
-    for (final role in UserRole.values) {
-      expect(rule, contains("'${role.name}'"), reason: role.name);
+  test('favourite kinds match VenueKind; notes fit the sheet', () {
+    final rule = validate(r'users/u1/favourites/padel');
+    for (final kind in VenueKind.values) {
+      expect(rule, contains(kind.name), reason: kind.name);
     }
+    expect(validate('users/u1/bio'), contains('<= $maxNoteLength'));
+    expect(validate('users/u1/diet'), contains('<= $maxNoteLength'));
+  });
+
+  test('the app can only make member accounts; the admin makes managers', () {
+    expect(
+      validate(r'users/u1/role'),
+      "(data.exists() && data.val() === newData.val()) || "
+      "(!data.exists() && newData.val() === '${UserRole.member.name}')",
+    );
+    // Nobody links themselves to a venue: venueManagers has no app rule,
+    // and users/{uid}/venueId can't change.
+    expect(rules.containsKey('venueManagers'), isFalse);
+    expect(
+      validate(r'users/u1/venueId'),
+      contains('data.val() === newData.val()'),
+    );
+  });
+
+  test('every venue has a manager: no organizer-as-venue clauses', () {
+    expect(jsonEncode(rules), isNot(contains("!root.child('venueManagers/")));
+  });
+
+  test('a blocked person can see only their own block, and not invite', () {
+    final blocked = walk(r'users/u1/blocked/u2').node!;
+    expect(blocked['.read'], r'auth != null && auth.uid === $otherUid');
+    expect(
+      validate(r'outings/o1/members/u2'),
+      contains(r"!root.child('users/' + $uid + '/blocked/' + "),
+    );
   });
 
   test('every rule has balanced parentheses', () {
@@ -208,10 +233,7 @@ void main() {
       status,
       contains(
         "(root.child('outings/' + \$oid + '/organizerId').val() === auth.uid "
-        "&& data.val() === 'deposits' && (newData.val() === 'pendingVenue' || "
-        "(newData.val() === 'confirmed' && (root.child('outings/' + \$oid + "
-        "'/venueId').exists() && !root.child('venueManagers/' + "
-        "root.child('outings/' + \$oid + '/venueId').val()).exists()))))",
+        "&& data.val() === 'deposits' && newData.val() === 'pendingVenue')",
       ),
     );
   });
@@ -249,17 +271,21 @@ void main() {
     expect(validate(r'outings/o1/name'), contains('length <= 60'));
   });
 
-  test('the friend-code pattern accepts every code the app makes', () {
-    final rule = validate(r'friendCodes/K7P2QX');
+  test('the username pattern matches UsersApi.usernamePattern', () {
+    final rule = validate(r'usernames/sara');
     final pattern = RegExp(r'matches\(/(.+?)/\)').firstMatch(rule)!.group(1)!;
-    final regex = RegExp(pattern);
-    final api = UsersApi(db);
-    for (var i = 0; i < 200; i++) {
-      final code = api.newFriendCode();
-      expect(regex.hasMatch(code), isTrue, reason: code);
-    }
-    for (final letter in UsersApi.codeAlphabet.split('')) {
-      expect(regex.hasMatch(letter * UsersApi.codeLength), isTrue);
-    }
+    expect(pattern, UsersApi.usernamePattern.pattern);
+  });
+
+  test('a username can be claimed only once, and only for yourself', () {
+    final write = walk('usernames/sara').node!['.write'] as String;
+    expect(write, contains('!data.exists()'));
+    expect(write, contains('newData.val() === auth.uid'));
+    expect(validate('users/u1/username'), contains("'usernames/'"));
+  });
+
+  test('friend requests are only ever deleted by the app', () {
+    final write = walk('friendRequests/u2/u1').node!['.write'] as String;
+    expect(write, contains('!newData.exists()'));
   });
 }

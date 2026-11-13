@@ -5,11 +5,13 @@ import '../../logic/dates.dart';
 import '../../models/models.dart';
 import '../../providers/outings_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../providers/venues_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/add_friend_dialog.dart';
 import '../../widgets/confirm_sheet.dart';
 import '../../widgets/person_avatar.dart';
+import '../../widgets/pick_time.dart';
 
 /// Organizer only: change the date, invite more friends, or cancel the
 /// outing.
@@ -45,9 +47,9 @@ class _EditOutingSheetState extends State<_EditOutingSheet> {
       lastDate: now.add(const Duration(days: 365)),
     );
     if (day == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: _date == null
+    final time = await pickTime(
+      context,
+      _date == null
           ? const TimeOfDay(hour: 20, minute: 0)
           : TimeOfDay.fromDateTime(_date!),
     );
@@ -90,6 +92,16 @@ class _EditOutingSheetState extends State<_EditOutingSheet> {
       for (final f in friends)
         if (!outing.members.any((m) => m.id == f.id)) f,
     ];
+    // Like New outing: a new time must be when every place is open.
+    final venues = context.watch<VenuesProvider>();
+    final places = [
+      for (final p
+          in outing.venue != null ? [outing.venue!] : outing.candidates)
+        venues.tryById(p.id) ?? p,
+    ];
+    final closed = date == null || date == outing.date
+        ? null
+        : places.where((p) => !p.isOpen(date)).firstOrNull;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -136,7 +148,7 @@ class _EditOutingSheetState extends State<_EditOutingSheet> {
               if (notInvited.isEmpty) ...[
                 Text(
                   friends.isEmpty
-                      ? 'Add friends with their friend code to invite them.'
+                      ? 'Add friends by their username to invite them.'
                       : 'All your friends are already invited.',
                   style: context.text.bodySmall,
                 ),
@@ -163,23 +175,36 @@ class _EditOutingSheetState extends State<_EditOutingSheet> {
                   ],
                 ),
               const SizedBox(height: AppSpacing.xl),
+              if (closed != null) ...[
+                Text(
+                  '${closed.name} is closed then. Pick another time.',
+                  style: context.text.bodyMedium?.copyWith(
+                    color: context.colors.error,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               FilledButton(
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
                 ),
-                onPressed: () {
-                  final actions = context.read<OutingsProvider>();
-                  if (date != outing.date) actions.setDate(outing.id, date);
-                  if (_newFriends.isNotEmpty) {
-                    actions.invite(outing.id, _newFriends);
-                  }
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      const SnackBar(content: Text('Outing updated.')),
-                    );
-                },
+                onPressed: closed != null
+                    ? null
+                    : () {
+                        final actions = context.read<OutingsProvider>();
+                        if (date != outing.date) {
+                          actions.setDate(outing.id, date);
+                        }
+                        if (_newFriends.isNotEmpty) {
+                          actions.invite(outing.id, _newFriends);
+                        }
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(content: Text('Outing updated.')),
+                          );
+                      },
                 child: const Text('Save changes'),
               ),
               if (outing.status.canCancel) ...[

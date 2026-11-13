@@ -120,7 +120,7 @@ test('an exempt member who paid a deposit has a negative share: others can still
   throwsCode(() => checkPayment(o, 'omar', share(0), 0), 409, 'NOTHING_TO_PAY');
   // Omar has nothing to pay, so he counts as settled.
   const paid = { ...o, paymentStatuses: { you: 'paidOnline', sara: 'paidCash' } };
-  assert.deepEqual(nextStatus(paid, 'share', false), { from: 'billClosed', to: 'settled' });
+  assert.deepEqual(nextStatus(paid, 'share'), { from: 'billClosed', to: 'settled' });
 });
 
 test('bad request body gets 400', () => {
@@ -160,13 +160,12 @@ test('next status: last deposit and last share', () => {
     status: 'deposits',
     depositsPaid: { you: true, sara: true, omar: true, ali: true },
   });
-  assert.deepEqual(nextStatus(deposits, 'deposit', true), { from: 'deposits', to: 'pendingVenue' });
-  assert.deepEqual(nextStatus(deposits, 'deposit', false), { from: 'deposits', to: 'confirmed' });
-  assert.equal(nextStatus(billOuting(), 'share', true), null); // You and Sara still owe
+  assert.deepEqual(nextStatus(deposits, 'deposit'), { from: 'deposits', to: 'pendingVenue' });
+  assert.equal(nextStatus(billOuting(), 'share'), null); // You and Sara still owe
   const settled = billOuting({
     paymentStatuses: { you: 'paidOnline', sara: 'paidCash', ali: 'paidOnline' },
   });
-  assert.deepEqual(nextStatus(settled, 'share', true), { from: 'billClosed', to: 'settled' });
+  assert.deepEqual(nextStatus(settled, 'share'), { from: 'billClosed', to: 'settled' });
 });
 
 test('reference payment end to end: pay 760 EGP, earn 76, balance 116', async () => {

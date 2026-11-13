@@ -19,11 +19,12 @@ Mariam, and invented venues such as Café Nile and Zamalek Smash Padel).
    `pubspec.yaml` lists it as an asset, but empty values are fine. Never commit `.env`.
 3. `flutter run`. On Windows, if the Android build fails on Gradle's cache folder, run it with a short
    Gradle folder: `$env:GRADLE_USER_HOME='C:\g'; flutter run` (PowerShell).
-4. On the Welcome screen pick **I'm going out with friends** (you are Youssef) or **I manage a venue** (you run Café Nile). There is no sign-in in demo mode.
+4. The app opens on the sign-in page, which in demo mode shows two buttons instead of the form:
+   **Try the demo as Youssef** (a member) or **Try the demo as Café Nile** (its venue manager).
 
 In demo mode you can plan an outing, vote, order, pay deposits, close the bill, see each share,
-pay (cash, or a simulated online payment with points), use "Near me" (GPS) and switch light/dark
-mode. Nothing is saved to a server. The AI buttons say "AI suggestions aren't set up yet." and the
+pay (cash, or a simulated online payment with points), use "Near me" (GPS). The app is dark
+mode only. Nothing is saved to a server. The AI buttons say "AI suggestions are off in demo mode." and the
 manual choice is always there.
 
 ## Which key turns on which feature
@@ -38,20 +39,20 @@ not read it again.
 |---|---|---|
 | `DATABASE_URL` **and** `FIREBASE_API_KEY` | Live mode: sign up / log in / log out (Firebase Auth REST), real data in the Realtime Database, live outing and booking updates, the Hive venue cache for offline Explore | Demo mode with fake data (both keys are needed; one alone is still demo) |
 | `CLOUDINARY_CLOUD_NAME` + `CLOUDINARY_UPLOAD_PRESET` | Profile, dish and venue photos uploaded from camera or gallery | "Profile photos aren't set up yet." / dishes are saved without a photo |
-| `BACKEND_URL` | The Vercel backend: online payments (simulated) with points, AI "who pays 0", AI "Suggest places", Inbox updates and push sent to the others | Cash only ("Online payments aren't set up yet. You can pay in cash."), the AI sheets show the manual list, no one else is notified |
+| `BACKEND_URL` | The Vercel backend: online payments (simulated) with points, AI "who pays 0", AI "Suggest places", notifications and push sent to the others | Cash only ("Online payments aren't set up yet. You can pay in cash."), the AI sheets show the manual list, no one else is notified |
 
 Server keys go in **Vercel** (never in `.env` or the repo). Details in `backend/README.md`.
 
 | Key (in Vercel) | Turns on | Without it |
 |---|---|---|
 | `FIREBASE_SERVICE_ACCOUNT` + `DATABASE_URL` | Every backend endpoint except health (payments, AI, notify) | 503 `NOT_SET_UP` → the app shows its "not set up" message |
-| `GEMINI_API_KEY` (optional `GEMINI_MODEL`) | The two AI endpoints | 503 `AI_NOT_SET_UP` → "AI suggestions aren't set up yet." |
+| `GEMINI_API_KEY` (optional `GEMINI_MODEL`) | The two AI endpoints | 503 `AI_NOT_SET_UP` → "The server isn't set up for AI yet." |
 
 And one console step:
 
 | Step | Turns on | Without it |
 |---|---|---|
-| `flutterfire configure` (writes `lib/firebase_options.dart` and `android/app/google-services.json`) | Push notifications on the phone (FCM): foreground banner, tap opens the outing | Push is off (the debug console says "Push notifications are off"); the Inbox still works |
+| `flutterfire configure` (writes `lib/firebase_options.dart` and `android/app/google-services.json`) | Push notifications on the phone (FCM): foreground banner, tap opens the outing | Push is off (the debug console says "Push notifications are off"); the Notifications screen still works |
 
 ## Live setup (once)
 
@@ -62,6 +63,8 @@ Do these in order. Each step has a full check in `docs/live-checks.md`.
    `FIREBASE_API_KEY`. In **Authentication → Sign-in method** enable **Email/Password**.
 2. **Rules.** Publish `database.rules.json` (see [Security rules](#security-rules) below).
 3. **Seed.** Import the venues and menus (see [Seed](#seed-venues-and-menus) below).
+   Then give every venue a manager (at least Café Nile), see
+   [Venue manager accounts](#venue-manager-accounts-admin-only) below.
 4. **Cloudinary.** Create an **unsigned** upload preset named `rooga_unsigned` (folder `rooga`, max
    5 MB). Put the cloud name and preset name in `.env`. The app holds no Cloudinary secret
    (`docs/live-checks.md`, P1-T9).
@@ -80,6 +83,26 @@ separately and are never written in this repo):
 | `nile@5rooga.test` | venue manager of Café Nile |
 | `strike@5rooga.test` | venue manager of a second venue |
 
+`dart run tool/test_accounts.dart` prints the console steps to set these up for the end-to-end
+check (`docs/live-checks.md`, "Change #14"). It only prints; it never writes to Firebase.
+
+## Venue manager accounts (admin only)
+
+Venue managers don't sign up in the app: the admin makes their account, and every venue has one
+manager. Members create their own account on the sign-in page. For each venue:
+
+1. **Authentication → Users → Add user**: the manager's email (e.g. `nile@5rooga.test`) and a
+   password. Copy the new user's **User UID**.
+2. **Realtime Database → Data**, add (with **+**):
+   - `users/<uid>` with `name` (e.g. `Nile Manager`), `role` = `venueManager` and
+     `venueId` = the venue's id (e.g. `cafe-nile`).
+   - `venueManagers/<venue id>` = `<uid>`.
+3. Give the manager their email and password. They sign in on the normal sign-in page and the app
+   opens the venue's **Bookings**, because it reads the role from `users/<uid>`.
+
+The rules make sure nobody does this from the app: a new profile is always a `member`, the role and
+venue never change, and `venueManagers` has no write rule (only the console writes it).
+
 ## Tests
 
 ```
@@ -96,7 +119,7 @@ a test in `test/logic/bill_split_test.dart`.
 
 ## How the app is built
 
-- `lib/screens/`: one folder per area (welcome, shell, home, explore, inbox, profile, new outing,
+- `lib/screens/`: one folder per area (welcome = sign in, shell, home, explore, outings, notifications, profile, new outing,
   outing, menu, bill, rewards, and the venue manager's `venue/`).
 - `lib/providers/`: ChangeNotifiers in one `MultiProvider` (`lib/app.dart`): auth, user, outings,
   venues, payments, notifications, settings. The outing screen and the manager's bookings use a
@@ -129,14 +152,21 @@ request needs a signed-in user (`?auth=<idToken>`), and the Vercel backend write
 rules.
 
 `flutter test` checks the file before you paste it (`test/rules_file_test.dart`): it must be valid
-JSON, and its venue kinds, roles and friend-code letters must match the app's.
+JSON, and its venue kinds, roles and username letters must match the app's.
 
 In short, the rules say:
 
 - Nothing is allowed unless a rule allows it, and only signed-in users get anything.
-- `users/{uid}`: only the owner reads or writes it; the role can't change.
-- `venues`, `menus`, `friendCodes`, `venueManagers`: any signed-in user reads; only a venue's
-  manager edits its venue and menu (prices in whole EGP).
+- `users/{uid}`: only the owner reads or writes it; the role and username can't change. Any
+  signed-in user may read someone's `name`, `photoUrl` and `username` (to find friends).
+- `usernames/{username}`: anyone reads one name (also before sign-up, to check it's free); a
+  username can be claimed once, first come first served, only for yourself.
+- `friendRequests/{to}/{from}`: the receiver reads their requests; the sender or the receiver can
+  delete one (cancel / decline). Sending and accepting go through the backend
+  (`/api/friends/request`, `/api/friends/accept`), which writes both friend lists;
+  `/api/friends/remove` removes a friend on both sides or blocks someone.
+- `venues`, `menus`: any signed-in user reads; only a venue's manager edits its venue
+  and menu (prices in whole EGP). `venueManagers` is set by the admin in the console only.
 - `outings/{id}`: its members and the manager of its venue read it. Each part has its own write
   rule: the organizer edits name, date and members; each member writes only their own votes and
   orders; the manager answers the booking and confirms cash; status moves follow the status model.
@@ -155,13 +185,13 @@ The Playground runs against the **real data** in your database, so first prepare
 - A booked outing (status `confirmed`) at **Café Nile** (`cafe-nile`), organized by Youssef, with
   Sara going. Copy its id from Data → `outings` as `<oid>`, and one dish id from
   `outings/<oid>/venue/menu` as `<dish>`.
-- Café Nile claimed by its manager (`venueManagers/cafe-nile` holds the manager's uid).
+- Café Nile linked to its manager (`venueManagers/cafe-nile` holds the manager's uid).
 - The uids from **Authentication → Users**:
   - **Member** = Youssef (`<memberUid>`), a member and the organizer of `<oid>`.
   - **Manager** = Café Nile's manager (`<managerUid>`).
   - **Stranger** = a signed-in user who is not in `<oid>` and doesn't run Café Nile, e.g. the second
     manager (`<strangerUid>`).
-  - `<saraUid>` = Sara, and `<code>` = Youssef's friend code (`users/<memberUid>/friendCode`).
+  - `<saraUid>` = Sara, and `<username>` = Youssef's username (`users/<memberUid>/username`).
 
 Nothing is really written: the Playground only simulates.
 
@@ -173,7 +203,7 @@ Nothing is really written: the Playground only simulates.
 | 4 | Member | update | `/users/<memberUid>` | `{"name": "Youssef M"}` | allow | edit own name | |
 | 5 | Member | update | `/users/<memberUid>` | `{"role": "venueManager"}` | deny | the role can't change | |
 | 6 | Stranger | set | `/users/<memberUid>/name` | `"Hacker"` | deny | not the owner | |
-| 7 | Stranger | read | `/friendCodes/<code>` | | allow | find a friend by code | |
+| 7 | Stranger | read | `/usernames/<username>` | | allow | find a friend by username | |
 | 8 | Stranger | read | `/venues` | | allow | any signed-in user | |
 | 9 | Signed out (Authenticated off) | read | `/venues` | | deny | sign-in needed | |
 | 10 | Manager | update | `/venues/cafe-nile` | `{"name": "Café Nile Zamalek"}` | allow | own venue | |
@@ -181,7 +211,7 @@ Nothing is really written: the Playground only simulates.
 | 12 | Manager | set | `/menus/cafe-nile/<dish>/price` | `4500` | allow | 45 EGP, whole EGP | |
 | 13 | Manager | set | `/menus/cafe-nile/<dish>/price` | `4550` | deny | not whole EGP | |
 | 14 | Stranger | set | `/menus/cafe-nile/<dish>/price` | `4500` | deny | not the manager | |
-| 15 | Stranger | set | `/venueManagers/cafe-nile` | `"<strangerUid>"` | deny | already claimed | |
+| 15 | Stranger | set | `/venueManagers/cafe-nile` | `"<strangerUid>"` | deny | only the admin links managers | |
 | 16 | Member | read | `/outings/<oid>` | | allow | a member | |
 | 17 | Manager | read | `/outings/<oid>` | | allow | manager of its venue | |
 | 18 | Stranger | read | `/outings/<oid>` | | deny | not in the outing | |
@@ -208,7 +238,7 @@ Nothing is really written: the Playground only simulates.
 | 39 | Member | set | `/loyalty/<memberUid>/points` | `9999` | deny | backend only | |
 | 40 | Stranger | read | `/loyalty/<memberUid>` | | deny | someone else's points | |
 | 41 | Manager | read | `/pointsHistory/<memberUid>` | | deny | someone else's history | |
-| 42 | Member | read | `/notifications/<memberUid>` | | allow | own inbox | |
+| 42 | Member | read | `/notifications/<memberUid>` | | allow | own notifications | |
 | 43 | Member | set | `/notifications/<memberUid>/test` | `{"title": "Hi"}` | deny | backend only | |
 
 The manager's Bookings list reads `outings` with a query (order by `venueId`, equal to their own
@@ -216,14 +246,14 @@ venue). Check that one in the app: signed in as the manager, Bookings shows Caf�
 
 ## Seed (venues and menus)
 
-`dart run tool/make_seed.dart` writes the fake venues (with their coordinates) and menus to `seed/`:
+`dart run tool/make_seed.dart` writes the fake venues (with their coordinates and
+working hours) and menus to `seed/`:
 
 1. In the console, Realtime Database → Data, select the **`venues`** node → ⋮ → Import JSON →
    `seed/venues.json`.
 2. Select the **`menus`** node → ⋮ → Import JSON → `seed/menus.json`.
 
-Importing at a node replaces only that node. A venue created in the app is deleted too, which
-leaves its manager stuck: see the warning in `docs/live-checks.md` (P2-T1) before importing. Importing
+Importing at a node replaces only that node (it doesn't touch `venueManagers`). Importing
 still works after publishing the rules, because the console is not limited by them.
 `seed/database.json` holds both nodes for an **empty** database only: importing it at the root
 replaces the whole database, users included.

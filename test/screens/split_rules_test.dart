@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rooga/router.dart';
-import 'package:rooga/screens/bill/exceptions_sheet.dart';
 import 'package:rooga/services/backend_api.dart';
 import 'package:rooga/services/services.dart';
 
@@ -72,18 +71,13 @@ void main() {
     expect(outings.byId(id).exceptionsNote, isNull);
   });
 
-  Future<void> openSheet(
-    WidgetTester tester,
-    MockClientHandler handler,
-    ThemeMode mode,
-  ) async {
+  Future<void> openSheet(WidgetTester tester, MockClientHandler handler) async {
     final (outings, id) = organisedDinner();
     await pumpRoute(
       tester,
       Routes.bill,
       arguments: id,
       outings: outings,
-      mode: mode,
       services: Services(backend: _backend(handler)),
     );
     await tapText(tester, 'Review');
@@ -94,33 +88,28 @@ void main() {
     await tapText(tester, 'Suggest');
   }
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('preview, then Apply saves who pays 0 (${mode.name})', (
+  testWidgets('preview, then Apply saves who pays 0', (tester) async {
+    await openSheet(
       tester,
-    ) async {
-      await openSheet(
-        tester,
-        (_) async => http.Response(jsonEncode(_answer), 200),
-        mode,
-      );
+      (_) async => http.Response(jsonEncode(_answer), 200),
+    );
 
-      expect(find.text('Omar pays 0 (Birthday).'), findsOneWidget);
-      expect(find.text('Omar · Birthday'), findsOneWidget);
-      expect(find.textContaining('Guest'), findsNothing);
-      expect(
-        find.text('Not applied: Sara covers Mariam (not supported)'),
-        findsOneWidget,
-      );
+    expect(find.text('Omar pays 0 (Birthday).'), findsOneWidget);
+    expect(find.text('Omar · Birthday'), findsOneWidget);
+    expect(find.textContaining('Guest'), findsNothing);
+    expect(
+      find.text('Not applied: Sara covers Mariam (not supported)'),
+      findsOneWidget,
+    );
 
-      await tapText(tester, 'Apply');
+    await tapText(tester, 'Apply');
 
-      expect(find.text('The bill is split again.'), findsOneWidget);
-      // The bill's exceptions card shows the AI's note.
-      expect(find.text('Omar pays 0 (Birthday).'), findsOneWidget);
-      expect(find.text('EXCEPTIONS (AI)'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    expect(find.text('The bill is split again.'), findsOneWidget);
+    // The bill's exceptions card shows the AI's note.
+    expect(find.text('Omar pays 0 (Birthday).'), findsOneWidget);
+    expect(find.text('EXCEPTIONS (AI)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('a 504 shows the fallback; the manual list stays', (
     tester,
@@ -131,10 +120,12 @@ void main() {
         jsonEncode({'error': 'AI_TIMEOUT', 'message': 'Too slow.'}),
         504,
       ),
-      ThemeMode.light,
     );
 
-    expect(find.text(aiFallbackText), findsOneWidget);
+    expect(
+      find.text('The AI took too long to answer. Try again.'),
+      findsOneWidget,
+    );
     expect(find.text('Apply'), findsNothing);
     expect(find.text('Save and split again'), findsOneWidget);
   });
@@ -146,7 +137,7 @@ void main() {
     await pumpRoute(tester, Routes.bill, arguments: id, outings: outings);
     await tapText(tester, 'Review');
 
-    expect(find.text(aiNotSetUpText), findsOneWidget);
+    expect(find.text(aiOffText(demo: true)), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Save and split again'), findsOneWidget);
   });

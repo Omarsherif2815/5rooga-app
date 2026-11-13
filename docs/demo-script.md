@@ -24,8 +24,8 @@ Passwords are given to the examiners outside the repo.
 ## Before the presentation
 
 1. **Day before:** run the whole script once; try both AI prompts below (Gemini free tier).
-2. Youssef and Sara are friends (friend codes exchanged), and the Café Nile manager has claimed
-   Café Nile. Optional: in the console set `loyalty/<Youssef's uid>/points` to `240`, so the
+2. Youssef and Sara are friends (a friend request sent and accepted), and the admin has made
+   the Café Nile manager's account. Optional: in the console set `loyalty/<Youssef's uid>/points` to `240`, so the
    numbers match the reference example.
 3. `.env` on the laptop has `DATABASE_URL`, `FIREBASE_API_KEY`, `BACKEND_URL` and the two
    Cloudinary values. Build with `flutter run` on each device (on Windows with
@@ -39,8 +39,8 @@ Passwords are given to the examiners outside the repo.
 ## The demo
 
 **1. Accounts and profile (A, 30 s)**
-- Show Welcome → sign in (validation: an empty email shows a field error).
-- Profile: photo (camera or gallery), **Edit profile**, the friend code, light/dark switch.
+- Show the sign-in screen → sign in (validation: an empty email shows a field error).
+- Profile: photo (camera or gallery), **Edit profile**, the username, Friends (requests to accept or decline).
 
 **2. Find a place (A, 1 min)**
 - Explore: search, kind and price filters, **Near me** (distance in km).
@@ -69,7 +69,7 @@ Passwords are given to the examiners outside the repo.
 - Device B: **Bookings** shows the request (the manager's live list). Open it → **Accept**, type
   `table 7` → **Accept booking**.
 - Device A: the "Booking accepted" notification arrives; tap it: the app opens **that outing**,
-  "You are booked at Café Nile · Your table: table 7". The Inbox badge counts the update.
+  "You are booked at Café Nile · Your table: table 7". The update is also on the Notifications screen (the bell on Home).
 
 **8. At the table (A and B, 1 min)**
 - Device A: **Add to the bill**, add one more dish.
@@ -104,6 +104,6 @@ Passwords are given to the examiners outside the repo.
 | First backend call is slow | You forgot step 4: open `/api/health`, wait, try again. |
 | The venue's Wi-Fi blocks the live streams (changes only appear after a restart) | Set `const useLiveStream = false;` in `lib/services/live_value.dart` and rebuild. Every page then reads the database every 5 seconds instead of keeping a stream open; the demo looks the same, just a few seconds slower. Better: bring a phone hotspot. |
 | The AI times out or says it isn't set up | Use the manual way on the same sheet ("Or pick people" / "Pick places yourself"); that is the designed fallback. |
-| No push arrives | Open the outing from Home and show the Inbox's Updates; push is a live extra on Android only. |
+| No push arrives | Open the outing from Home and show the Notifications screen (the bell on Home); push is a live extra on Android only. |
 | Online payment fails | Pay cash instead (no backend needed); the manager confirms it. |
 | Nothing live works at all | Play the backup video. As a last resort rename your `.env` (e.g. to `.env.live`), copy `.env.example` to `.env` with every value empty and rebuild (the file must exist, it is an asset): the demo mode shows every screen with fake data (Youssef or Café Nile). |

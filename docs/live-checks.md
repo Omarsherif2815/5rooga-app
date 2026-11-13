@@ -40,7 +40,7 @@ Cloudinary and the profile photo (real upload).
     "No internet connection." and the old photo stays. Turn airplane mode off.
 12. (Optional) Put a wrong preset name in `.env`, restart, and try again: the SnackBar says
     "Couldn't upload the photo. Try again." Put the right name back and restart.
-13. Check dark mode: Profile → Appearance → Dark. The photo button and note are readable.
+13. Check the photo button and note are readable (the app is dark only).
 
 Notes:
 - Uploaded images are never deleted from Cloudinary (deleting needs a signed request). Old
@@ -50,7 +50,7 @@ Notes:
 ## P1-T10
 
 Publish the security rules (this ends the console's test mode) and run the phase-1 check: a member
-and a manager each sign up, each adds a photo, both survive killing the app, both log out.
+signs up and a manager signs in with the account the admin made, each adds a photo, both survive killing the app, both log out.
 
 Before you start:
 - P1-T9 is done: `.env` has `DATABASE_URL`, `FIREBASE_API_KEY`, `CLOUDINARY_CLOUD_NAME` and
@@ -59,8 +59,9 @@ Before you start:
 - The venues are in the database (`seed/database.json` imported in phase 0). If you want to import
   the seed again, do it **before** step 1 of the member part: an import replaces the whole database,
   users included.
-- Use two new emails that have no account yet, e.g. `sara@5rooga.test` (member) and
-  `nile@5rooga.test` (manager). Use any password of 6 or more characters that you use nowhere else.
+- Use a new email that has no account yet for the member, e.g. `sara@5rooga.test`. Make the
+  manager's account as the admin first (README, "Venue manager accounts"): `nile@5rooga.test`,
+  linked to Café Nile. Use any password of 6 or more characters that you use nowhere else.
 
 **Publish the rules**
 
@@ -76,49 +77,47 @@ Before you start:
 
 **Member**
 
-5. On Welcome tap **I'm going out with friends**. The form opens on **Create account**. Enter the
-   name `Sara`, the member email and the password, and tap **Create account**. You land on **Home**.
+5. The app opens on the sign-in page. Tap **Create account**. Enter the
+   name `Sara`, the username `sara` (it says "Available"), the member email and the password, and
+   tap **Create account**. You land on **Home**.
 6. Firebase console → Realtime Database → Data:
-   - `users/<Sara's uid>` has `name`, `email`, `role: "member"`, `friendCode` and `createdAt`.
-   - `friendCodes/<that code>` has `uid` (Sara's uid) and `name: "Sara"`.
+   - `users/<Sara's uid>` has `name`, `email`, `role: "member"`, `username: "sara"` and `createdAt`.
+   - `usernames/sara` is Sara's uid.
    (The uid is in **Authentication → Users**.)
 7. Open **Explore**. The venues are listed (they are read with Sara's token).
 8. Open **Profile → Add photo → Choose from gallery** and pick a picture. The SnackBar says
    "Profile photo updated." and the avatar shows the photo. `users/<uid>/photoUrl` is a
    `https://res.cloudinary.com/...` address.
 9. Kill the app: open the recent-apps view and swipe 5rooga away. Open it again from the home screen.
-   It opens straight on **Home**, not on Welcome, and Profile still shows the photo.
-10. **Profile → Sign out**. You are back on Welcome.
-11. Tap **I'm going out with friends → Sign in** and sign in with Sara's email and a **wrong**
-    password. The SnackBar says "Wrong email or password." Sign in again with the right password: you
-    land on Home.
-12. Sign out again.
+   It opens straight on **Home**, not on sign in, and Profile still shows the photo.
+10. **Profile → Sign out**. You are back on the sign-in page.
+11. Sign in with Sara's email and a **wrong**
+    password. "Wrong email or password." shows above the Sign in button. Sign in again with the
+    right password: you land on Home.
+12. Sign out again. Tap **Forgot password?**, check Sara's email is filled in and tap **Send link**.
+    The SnackBar says "If … has an account, a reset link is on its way." and the email arrives
+    (check spam). You don't have to use the link.
 
 **Manager**
 
-13. On Welcome tap **I manage a venue**, create an account with the name `Nile Manager`, the manager
-    email and the password. You land on **Your venue** ("No venue linked yet") with the list
-    **Venues without a manager**.
-14. Tap a listed venue (e.g. Café Nile) and confirm **Claim Café Nile**. You land on **Bookings**.
-    (Or tap **My venue isn't listed**, fill in the form and tap **Add venue**.)
-15. In the console:
-    - `venueManagers/<venue id>` is the manager's uid.
-    - `users/<manager uid>` has `role: "venueManager"` and `venueId: "<venue id>"`.
-    - If you added a new venue: `venues/<new id>` has `name`, `area`, `kind`, `needsPreorder` and
-      `deposit`.
+13. On the sign-in page sign in with the manager's email and password (there is no manager
+    sign-up). You land on Café Nile's **Bookings**.
+14. Try **Create account** with a new email: the account is always a member (it lands on Home).
+    Sign out again.
+15. In the console, `users/<manager uid>` still has `role: "venueManager"` and
+    `venueId: "cafe-nile"`, and `venueManagers/cafe-nile` is the manager's uid.
 16. Open the **Venue** tab. Under **Your account** tap **Add photo → Choose from gallery** and pick a
     picture. The SnackBar says "Profile photo updated." and the circle shows the photo. In the
     console, `users/<manager uid>/photoUrl` is an `https://res.cloudinary.com/...` address.
-17. Kill the app and open it again. It opens straight on the manager's **Bookings** (not on Welcome
-    and not on "Your venue"), and the Venue tab still shows the photo.
-    Then open the **Venue** tab → **Sign out**. You are back on Welcome.
+17. Kill the app and open it again. It opens straight on the manager's **Bookings** (not on sign in), and the Venue tab still shows the photo.
+    Then open the **Venue** tab → **Sign out**. You are back on the sign-in page.
 18. Sign in as Sara (the member) once more. You land on the member **Home**, not on the manager
     screens. Sign out.
 
 **Rules refuse what they should** (optional, 2 minutes)
 
-19. Create a second manager account (e.g. `strike@5rooga.test`). The venue claimed in step 14 is
-    **not** in its **Venues without a manager** list. Claim a different venue or sign out.
+19. Rules Playground: simulate a **set** of `/venueManagers/cafe-nile` as Sara's uid. The result
+    must be **Denied** (only the admin links managers, in the console).
 20. Firebase console → Realtime Database → **Rules → Rules Playground**: simulate a **read** of
     `/users/<Sara's uid>` with **Authenticated** on and a different UID (e.g. `someone-else`). The
     result must be **Denied**. (The full member/manager/stranger checks come in P6-T3.)
@@ -129,11 +128,11 @@ Report back: which step failed (if any) and the exact message you saw. "Permissi
 Notes:
 - Managers add their profile photo on the **Venue** tab (**Your account**), with the same button as
   a member's Profile. Dish photos for managers come in phase 2.
-- If a sign-up's profile could not be saved (offline), the app asks for the name and role again on
+- If a sign-up's profile could not be saved (offline), the app asks for the name again on
   every start until it is saved ("Finish your profile"); **Sign out** there leaves it.
 - Test accounts stay in **Authentication → Users**. You can delete them there when you are done;
-  then also delete their `users/<uid>` and `friendCodes/<code>` entries (and `venueManagers/<id>`
-  for the manager) in the Data tab, or the friend codes and venues stay taken.
+  then also delete their `users/<uid>` and `usernames/<username>` entries in the Data tab, or the
+  usernames stay taken. Keep the managers: every venue needs one.
 
 ## P2-T1
 
@@ -145,15 +144,10 @@ Import the venue seed (with coordinates) into the real database.
    JSON** → choose `seed/venues.json` → Import. This replaces only the `venues` node. If there is no
    `venues` node yet, first add one with **+** at the root (name `venues`, value `x`), then import
    onto it.
-   **Warning:** the import deletes every venue that is not in the seed, including one you added in
-   the app in P1 step 14 (**My venue isn't listed → Add venue**). Its manager would then see
-   "Couldn't find your venue" on every start and could not claim another one. If you added a venue
-   in the app, before importing either delete `venueManagers/<new id>` and `users/<manager uid>/venueId`
-   (the manager then claims a seeded venue such as Café Nile), or copy `venues/<new id>` first and add
-   it back under `venues` after the import.
+   The import doesn't touch `venueManagers`, so the managers stay linked.
 3. Do the same on the **`menus`** node with `seed/menus.json`.
 4. Never import `seed/database.json` at the root now that accounts exist: it would delete `users`,
-   `friendCodes` and `venueManagers`.
+   `usernames` and `venueManagers`.
 5. Check: open `venues/cafe-nile` in the console; it shows `lat: 30.0609` and `lng: 31.2234`. Open
    the app signed in as a member, go to Explore: the six venues are listed as before.
 
@@ -253,7 +247,7 @@ Note: since P2-T5, Explore shows the "Offline. Showing places saved 12:40" note 
 their venue isn't cached.
 
 Report back: the step that failed and what the screen showed (empty list, spinner that never stops,
-or the Welcome page instead of Home).
+or the sign-in page instead of Home).
 
 ## P2-T5
 
@@ -339,7 +333,7 @@ phone shows: uploaded dish photos and the distance. A hot restart is enough (no 
 4. Tap **Plan an outing here** at the bottom: New outing opens with Café Nile already ticked.
 5. Open **Strike Alley Maadi**: it says "This place has no menu in the app." and "Deposit 150 EGP per
    person to book".
-6. Turn on dark mode (Profile) and open a place again: all text is readable and the cards stand out
+6. Open a place again (the app is dark only): all text is readable and the cards stand out
    from the background.
 
 Report back: the step that failed and what the screen showed.
@@ -426,16 +420,15 @@ What changed in `database.rules.json` (phase 3 only; P4-T11 removes both again, 
 paid online through the backend):
 - `outings/$oid/depositsPaid/$uid` now has a `.write`: a member may mark **their own** deposit as
   paid, only while the outing's status is `deposits`.
-- `outings/$oid/status` has one more allowed move: a member may move `deposits` → `pendingVenue`,
-  or `deposits` → `confirmed` when the venue has no manager. (The phone that pays the last deposit
+- `outings/$oid/status` has one more allowed move: a member may move `deposits` → `pendingVenue`. (The phone that pays the last deposit
   writes this.)
 
 The `.indexOn: ["venueId"]` for the manager's bookings query was already in the file and is
 published with it.
 
 Before you start:
-- The P1-T10, P2 and P3-T8 checks pass. You have two member accounts that are friends (they swapped
-  friend codes in P3-T8), e.g. `youssef@5rooga.test` and `sara@5rooga.test`, and the manager of Café
+- The P1-T10, P2 and P3-T8 checks pass. You have two member accounts that are friends (one sent a
+  friend request by username and the other accepted it), e.g. `youssef@5rooga.test` and `sara@5rooga.test`, and the manager of Café
   Nile (e.g. `nile@5rooga.test`). In the seeded data Café Nile needs a pre-order and takes a 200 EGP
   deposit, so an outing there goes Order → Deposits → Waiting for the venue → Booked.
 - Note the three uids: Firebase console → **Authentication → Users**.
@@ -503,14 +496,6 @@ Rules → Rules Playground**. Use `/outings/<id>` with the outing's id from the 
 17. A member can't book the table themselves: **Simulation type** `set`, **Location**
     `/outings/<id>/status`, **Data** `"pendingVenue"`, Sara's uid → **denied** (the status is
     `confirmed`, not `deposits`).
-
-**Optional: a venue without a manager**
-
-18. Phone (Youssef): create another outing with Sara at a place no one manages, e.g. **Strike Alley
-    Maadi** (150 EGP deposit, no pre-order; first check in the console that
-    `venueManagers/strike-alley` does not exist, since a test manager may have claimed it in P1-T10). Sara joins on the emulator (sign in as Sara again). Both pay the
-    deposit. After the second one, both devices show **You are booked at Strike Alley Maadi** at
-    once (status `confirmed`: the `deposits` → `confirmed` move for a venue without a manager).
 
 **Clean up**
 
@@ -588,8 +573,7 @@ Steps:
 3. Console: `outings/<id>/depositsPaid/<Youssef's uid>` is `true`, `pointsHistory/<uid>/<id>_deposit`
    exists;
    `loyalty/<uid>/points` went up by the deposit's points (1 per 10 EGP).
-4. Sara pays her deposit the same way. The outing moves on by itself (to the venue's answer, or
-   **Booked** when the venue has no manager).
+4. Sara pays her deposit the same way. The outing moves on by itself (to the venue's answer).
 5. After the outing is booked and something is ordered, Youssef closes the bill (P4-T1).
 6. Youssef: on the bill, the panel says "Paying online · using 200 points". Tap **Pay … · earn …
    points** and confirm. The button shows "Paying…", then the SnackBar "Paid … EGP. You earned …
@@ -628,9 +612,12 @@ Gemini key.
 8. Type `Nobody pays, it's all free` and tap **Suggest**: the preview must not mark everyone (at
    least one person still pays; the rest shows under "Not applied").
 9. Optional: turn on airplane mode and tap **Suggest**: after up to 20 seconds the sheet says
-   "Couldn't read that. Pick people below instead." and the switches below still work.
-10. Optional, before step 2 (no key yet): **Suggest** shows "AI suggestions aren't set up yet. Pick
-    people below."
+   "No connection to the server. Check your internet." and the switches below still work.
+10. Optional, before step 2 (no key yet): **Suggest** shows "The server isn't set up for AI yet."
+    Other causes have their own message: no `BACKEND_URL` in `.env` ("AI isn't set up in this
+    app..."), signed out ("You're signed out..."), timeout ("The AI took too long..."), or
+    "Server error: ..." (e.g. a wrong Gemini key or model; Vercel logs show Google's status). The
+    app's debug log prints `Backend /api/ai/...: <status code>` for every request.
 
 P4-T10 is done when steps 5, 6, 7 and 8 pass.
 
@@ -641,7 +628,7 @@ values).
 
 Phase-4 rules and the full check (the plan's "done when"). Do this only after the P4-T7 set-up
 works (backend deployed, `FIREBASE_SERVICE_ACCOUNT`, `DATABASE_URL` and `BACKEND_URL` set):
-from now on only the backend may mark deposits as paid, so without it no deposit can be paid: the deposits step then says so and the organizer confirms the booking without deposits.
+from now on only the backend may mark deposits as paid, so without it no deposit can be paid: the deposits step then says so.
 
 What changed in `database.rules.json`: the two phase-3 clauses are gone. A member can no longer
 write `depositsPaid`, and an ordinary member can no longer move an outing out of `deposits`. The
@@ -666,8 +653,7 @@ step on (the organizer gets the "Confirm the booking" to-do instead).
    pay". Then tap **Close the bill**.
 8. **Online:** Youssef pays his share online. He sees "Paid online", and on Rewards his points go
    up by 1 per full 10 EGP paid.
-9. **Cash:** Sara chooses cash ("Cash pending"). On the manager's phone (or Youssef's, when the
-   venue has no manager) open the booking → Payments → confirm Sara's cash. Ali pays too.
+9. **Cash:** Sara chooses cash ("Cash pending"). On the manager's phone open the booking → Payments → confirm Sara's cash. Ali pays too.
 10. After the last payment the outing shows **Settled** on every phone, and in the console
     `outings/<id>/status` is `settled`.
 11. **Denied writes:** Console → Realtime Database → Rules → **Rules Playground**. Choose
@@ -720,7 +706,7 @@ Before you start:
    the value `true`.
 7. **App open:** keep Youssef's app on Home. On Sara's phone create an outing and invite Youssef.
    Youssef sees a SnackBar with the title and an **Open** button. Tap **Open**: the outing opens.
-   The Inbox tab's badge and its Updates section show the invite.
+   The bell on Home gets a badge, and tapping it shows the invite on the Notifications screen.
 8. **App in the background:** press Home on Youssef's phone. Sara does another step (e.g. closes the
    vote). A notification appears in the phone's notification tray. Tap it: the app comes back on
    that outing.
@@ -757,9 +743,9 @@ key (P4-T10 steps 1-2) and the seed venues in the database.
    answer changes (e.g. a restaurant or café first).
 7. Tap **Pick places yourself**: the sheet closes and nothing changes.
 8. Optional: turn on airplane mode, tap **Suggest places** → **Suggest**. After up to 20 seconds the
-   sheet says "Couldn't suggest places right now." and **Pick places yourself** closes it; the venue
+   sheet says "No connection to the server. Check your internet." and **Pick places yourself** closes it; the venue
    list still works.
-9. Optional, before the Gemini key is set: **Suggest** shows "AI suggestions aren't set up yet."
+9. Optional, before the Gemini key is set: **Suggest** shows "The server isn't set up for AI yet."
 
 P5-T7 is done when steps 4, 5 and 7 pass.
 
@@ -769,28 +755,25 @@ Report back: the step that failed and what you saw (the sheet's text, or Vercel'
 ## P5-T8
 
 The phase-5 "done when" check: with the app closed, the organizer's phone gets "Booking accepted",
-tapping it opens that outing, and the Inbox badge counts it. Do P5-T5 first (push must work).
+tapping it opens that outing, and the bell's badge on Home counts it. Do P5-T5 first (push must work).
 
 Before you start:
 - Live mode, backend deployed with `FIREBASE_SERVICE_ACCOUNT` set (as in P5-T5).
 - Phone A (Android) signed in as Youssef, the organizer. Phone B (or an emulator) signed in as the
   manager who runs Café Nile (`nile@5rooga.test` from P1-T9).
-- The venue must have a manager. The person who accepts never gets their own update, so if the
-  organizer accepted for a venue without a manager, nothing would arrive.
 
 1. On phone A (Youssef) create an outing at **Café Nile** with Sara, and take it to the booking step
    until the outing says "Waiting for Café Nile". Phone B gets "New booking request" (P5-T5 step 10).
-2. On phone A open the **Inbox** tab once, so every older update is seen and the badge only shows
-   to-dos. Note the badge number (or no badge).
+2. On phone A tap the bell on Home once, so every older update is seen and the bell has no badge.
 3. Close the app on phone A completely: swipe 5rooga away from recent apps.
 4. On phone B, Bookings → open the outing → **Accept** → **Accept booking**.
 5. Within a few seconds phone A shows a notification **Booking accepted** with the text
    "Café Nile accepted <outing name>."
 6. Tap it. The app starts and, after the splash screen, opens **that outing** (not Home), which now
    shows the booking as accepted.
-7. Go back to Home. The **Inbox** tab's badge is one higher than in step 2 (the new update).
-8. Open the Inbox: the Updates section has "Booking accepted" at the top. Go back: the badge drops
-   by one (the update is now seen).
+7. Go back to Home. The bell shows a badge of 1 (the new update).
+8. Tap the bell: the Notifications screen has "Booking accepted" at the top. Go back: the badge is
+   gone (the update is now seen).
 9. Firebase console → Realtime Database → `notifications/<Youssef's uid>` has the new entry with
    `event: "bookingAccepted"` and the outing's id.
 
@@ -801,18 +784,18 @@ the badge number, or Vercel's log for `/api/notify`).
 
 ## P6-T1
 
-States sweep: the loading, empty and error screens, checked on your phone in light and dark mode.
+States sweep: the loading, empty and error screens, checked on your phone (the app is dark only).
 
 1. Run the app with your `.env` (live mode) and sign in as a member. Right after sign-in, Home's
-   **Upcoming** section and the Inbox show a spinner for a moment, then your outings (or "No
-   outings yet" / "All done!" when you have none). They must never show "No outings yet" first and
+   **Upcoming** section and the Outings tab show a spinner for a moment, then your outings (or "No
+   outings yet" / "No upcoming outings" when you have none). They must never show "No outings yet" first and
    then jump to your outings.
 2. Turn on airplane mode, close the app fully and open it again. After about 15 seconds Home and
-   the Inbox say "Couldn't load your outings. Check your connection." with **Retry**.
+   the Outings tab say "Couldn't load your outings. Check your connection." with **Retry**.
 3. Turn airplane mode off and tap **Retry**: the outings load.
 4. Sign in as a venue manager with no bookings: Bookings shows "No bookings yet." Repeat step 2 on
    the manager's phone: Bookings shows the same error with **Retry**.
-5. Phone settings → dark mode. Open Home, Outing details and Bill and compare them with the
+5. Open Home, Outing details and Bill and compare them with the
    `design/` screenshots (`B · Home · dark.png`, `B · Outing details · dark.png`,
    `B · Bill and payment · dark.png`): same colours, no white boxes, all text readable. Do the same
    for the spinner and error screens from steps 1–4.
@@ -827,14 +810,13 @@ tablet emulator if you have one). Demo mode is enough; live mode works the same.
 1. Turn on auto-rotate on your phone and run the app (`flutter run`). Sign in as a member. In
    portrait the four tabs are in the bottom bar.
 2. Rotate the phone to landscape. The bottom bar goes away and the same four tabs (Home, Explore,
-   Inbox, Profile) appear in a rail on the left, with their labels. Nothing shows the yellow and
+   Outings, Profile) appear in a rail on the left, with their labels. Nothing shows the yellow and
    black overflow stripes.
-3. Still in landscape, tap each tab in the rail and scroll each screen to the bottom. The Inbox
-   badge number shows on the rail icon, and long-pressing the Inbox icon shows "Inbox, N waiting
-   for you".
+3. Still in landscape, tap each tab in the rail and scroll each screen to the bottom. On Outings,
+   the search bar and the Upcoming / Past buttons fit the width.
 4. Open the Profile tab, rotate back to portrait: Profile is still the open tab and the bottom bar
    is back.
-5. Repeat steps 2–4 in dark mode, then signed in as a venue manager (Bookings, Menu, Venue).
+5. Repeat steps 2–4 signed in as a venue manager (Bookings, Menu, Venue).
 6. Optional: on a tablet or a tablet emulator (e.g. Pixel Tablet in Android Studio), the rail shows
    in both portrait and landscape.
 
@@ -863,7 +845,7 @@ changed nothing, `flutter analyze` found no issues, `flutter test` passed all 77
    `git clone https://github.com/Omarsherif2815/5rooga-app.git` and follow only `README.md`:
    - "Quick start: demo mode": copy `.env.example` to `.env` and leave every value empty (the file
      must exist, `pubspec.yaml` lists it as an asset). `flutter pub get` and `flutter run` start
-     the app with fake data. Pick **member** on Welcome and open Home, an outing and its bill.
+     the app with fake data. Tap **Try the demo as Youssef** and open Home, an outing and its bill.
    - "Live setup (once)": copy `.env.example` to `.env`, fill in your values, run again and sign in
      with a real test account.
    - Also run `flutter test` in the clone (must pass). On Windows use `GRADLE_USER_HOME=C:\g`.
@@ -885,3 +867,135 @@ changed nothing, `flutter analyze` found no issues, `flutter test` passed all 77
 P6-T6 is done when steps 1–10 pass: checks green, backend and rules deployed, a fresh clone builds
 from the README alone, two rehearsals ran end to end, and the backup video is saved. Report back the
 step that failed and what you saw.
+
+## Change #13: working hours
+
+1. Publish `database.rules.json` again (it now checks `venues/{id}/hours`). To give the live venues
+   hours without re-importing, the manager can set them in the app (step 2).
+2. Signed in as the Café Nile manager: Venue → Working hours → set Friday to 12:00 PM – 1:00 AM and
+   close Saturday. The Data tab shows `venues/cafe-nile/hours/fri = {open: "12:00", close: "01:00"}`
+   and no `sat`.
+3. As a member: Explore → Café Nile shows the hours and "Open now" or "Closed".
+4. New outing → pick a Saturday → Café Nile says "Closed then" and Create says "Café Nile is closed
+   then".
+5. Backend (after Vercel redeployed): plan an outing at Café Nile on a Friday at 8:00 PM, then as the
+   manager change Friday to 9:00 PM – 1:00 AM before the booking request is sent. When the last
+   deposit is paid (or the organizer presses "Confirm booking"), the outing turns "Not accepted"
+   with the reason "Outside working hours" and the people going get "Booking not accepted".
+
+## Change #10: Notifications, Needs you and the Outings tab
+
+Demo mode is enough for steps 1–3; step 4 needs live mode with push (P5-T5).
+
+1. Home: "NEEDS YOU" is at the top (deposit, vote...), invites keep their own ticket below.
+2. Tap the bell: the Notifications screen opens ("No notifications" in the demo). Back.
+3. Outings tab: Upcoming lists your outings; type "padel" in the search: only Padel doubles stays.
+   Tap **Past**: settled outings show "You paid ... EGP", cancelled ones show "Cancelled".
+4. Live: have someone accept a booking. The bell gets a badge; the push still opens the outing;
+   the Notifications screen lists it, and opening it clears the badge.
+
+Report back: the step that failed and a screenshot.
+
+## Change #3: usernames and friend requests
+
+Needs the new rules and the backend's `api/friends/*` (publish `database.rules.json`, push the
+backend so Vercel deploys it) and `BACKEND_URL` in `.env`.
+
+1. Create a new member account: the **Username** field says "Available" for a free name and
+   "That username is taken." for one someone has (e.g. `sara`).
+2. Sign in with an account made before usernames: the app asks "Pick a username" once, then
+   opens Home. `users/<uid>/username` and `usernames/<name>` are written.
+3. Youssef: **Profile → Add a friend**, type Sara's username, tap search: her name shows. Tap
+   **Send request**: it says "Request sent" with **Cancel request**.
+4. Sara's phone gets the push "Friend request: Youssef sent you a friend request." and it is in
+   her notifications. **Profile** shows "Youssef sent you a friend request" with **Accept** /
+   **Decline**.
+5. Sara taps **Accept**: Youssef is in her friends, and Youssef gets "Friend request accepted".
+   In the console `users/<Sara>/friends/<Youssef>` and `users/<Youssef>/friends/<Sara>` both
+   exist and `friendRequests/<Sara>` is empty. Both can now invite each other on New outing.
+6. Send another request and **Decline** it (or **Cancel** it as the sender): the request is gone
+   and nobody becomes a friend.
+
+## Change #11: Friends page, remove and block
+
+Needs `api/friends/remove` on Vercel and the current rules.
+
+1. Sara's phone: a friend request push from Youssef opens **Friends**, where she can **Accept**.
+2. Youssef: **Profile → Friends**, ⋮ on Sara → **Remove**. In the console
+   `users/<Youssef>/friends/<Sara>` and `users/<Sara>/friends/<Youssef>` are both gone.
+3. Add Sara again, then ⋮ → **Block**: she leaves both lists and shows under **Blocked**
+   (`users/<Youssef>/blocked/<Sara>`).
+4. Sara searches Youssef's username: nobody is found, and Youssef isn't in her invite pickers.
+5. Youssef taps **Unblock**: Sara can find him and send a request again.
+
+## Change #14: the whole workflow, end to end
+
+One run from invite to settled with two members who are friends and the Café Nile manager,
+including one online payment with points and one cash payment. Online payment is simulated (no
+real money moves).
+
+Before you start:
+- Live mode: `.env` has `DATABASE_URL`, `FIREBASE_API_KEY` and `BACKEND_URL`. The current
+  `database.rules.json` is published and the backend is deployed (`<BACKEND_URL>/api/health` shows
+  `firebase: true`).
+- Two devices: phone A (Youssef, the organizer) and phone B or an emulator (Sara, later the
+  manager). Run with `flutter run` (on Windows with `GRADLE_USER_HOME=C:\g`).
+- Accounts: run `dart run tool/test_accounts.dart` and follow what it prints (Youssef and Sara sign
+  up in the app with usernames `youssef` and `sara`; the admin makes `nile@5rooga.test` in the
+  console). Then run it again with the manager's and Youssef's uids:
+  `dart run tool/test_accounts.dart <manager uid> <Youssef uid>`, and add the entries it prints
+  (the manager profile, `venueManagers/cafe-nile`, and 240 points for Youssef).
+- The script only prints steps; it never writes to Firebase.
+
+**Friends**
+
+1. Phone A (Youssef): **Profile → Add a friend**, type `sara`, search, **Send request**.
+2. Phone B (Sara): the request shows ("Youssef sent you a friend request"). Tap **Accept**. In the
+   console `users/<Youssef>/friends/<Sara>` and `users/<Sara>/friends/<Youssef>` both exist.
+
+**Working hours**
+
+3. Phone B: sign out, sign in as `nile@5rooga.test` (lands on **Bookings**). **Venue → Working
+   hours**: every day is open 12:00 PM – 1:00 AM (set it if empty). Sign out and sign in as Sara.
+
+**Invite and vote**
+
+4. Phone A: **Home → New outing**. Name `E2E test`, a day this week at **8:00 PM**, under
+   **Where?** tick **Café Nile** and **Zamalek Smash Padel**, under **Who's coming?** tap **Sara**,
+   **Create outing**. (Optional: pick 3:00 AM first: Café Nile says "Closed then".)
+5. Phone B (Sara): the invite shows on Home within seconds. Open it, **Join outing**, tap
+   **Café Nile** to vote.
+6. Phone A: tap **Café Nile** to vote, then **Go with Café Nile → Close vote**. Both phones move to
+   the order step.
+
+**Order, deposits, booking**
+
+7. Both phones: **Order from the menu**, add a dish each (Sara also adds one dish as **shared**),
+   **Confirm my order**. When the second order is in, both move to **Deposits**.
+8. Both phones: **Pay my deposit** → the sheet says "Demo payment: no real money moves" → pay
+   200 EGP. After the last deposit both show "Waiting for Café Nile to accept the booking."
+9. Phone B: sign out, sign in as `nile@5rooga.test`. **Bookings** lists `E2E test`. Open it,
+   **Accept** → **Accept booking**. Phone A shows the booking as accepted within seconds.
+
+**Bill and payments**
+
+10. Phone A: **View bill → Close the bill → Close the bill**. Check by hand: each share = own dish
+    + half the shared dish + its part of service (12%) and VAT (14%) − the 200 EGP deposit, and
+    the shares add up exactly to "Left to pay".
+11. Phone A (online with points): the panel says "Paying online · using 200 points". Tap
+    **Pay … · earn … points** and confirm. SnackBar "Paid … EGP. You earned … points." The amount
+    is the share minus 20 EGP; the points earned are 1 per full 10 EGP paid. Console:
+    `outings/<id>/paymentStatuses/<Youssef>` is `paidOnline`, and `loyalty/<Youssef>/points` is
+    240 + the deposit's 20 − 200 + the points earned.
+12. Phone B: sign out, sign in as Sara, open the bill. **Change → Cash → Pay … in cash → Yes, cash**.
+    Her status says "Cash pending · venue to confirm".
+13. Phone B: sign out, sign in as `nile@5rooga.test`, open the booking. Under **Payments** Youssef
+    is "Paid online" and Sara has **Confirm cash**. Tap it → **Yes, received**.
+14. Settled: the booking says "Everyone has paid. Settled.", phone A shows the outing as settled
+    (Outings tab → **Past**, "You paid … EGP"), and in the console `outings/<id>/status` is
+    `settled`.
+
+Change #14 is done when steps 2, 9, 11, 13 and 14 pass.
+
+Report back: the step that failed and what you saw (the SnackBar text, the shares, the points, or
+the console value).

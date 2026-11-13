@@ -29,8 +29,8 @@ class Session {
 
   final UserRole role;
 
-  /// The venue a manager runs; null for members and for a manager who has
-  /// not claimed a venue yet.
+  /// The venue a manager runs (the admin sets it in `users/{uid}`); null
+  /// for members.
   final String? venueId;
 
   bool get isManager => role == UserRole.venueManager;

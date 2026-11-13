@@ -62,7 +62,7 @@ void main() {
       ...orderJson(venue: venue),
       'declined': {'omar': true},
       'ordersConfirmed': {'sara': true},
-    })..managers.add('cafe-nile');
+    });
     final youssef = live(db, 'youssef');
     await settle();
 
@@ -77,7 +77,7 @@ void main() {
   });
 
   test('the venue accepting sends bookingAccepted', () async {
-    final db = seeded('-N4', pendingJson())..managers.add('cafe-nile');
+    final db = seeded('-N4', pendingJson());
     final venue = live(
       db,
       'uid-manager',

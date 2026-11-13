@@ -28,17 +28,14 @@ OutingsProvider livePhone(SharedDb db) {
 Future<void> pumpLive(
   WidgetTester tester,
   OutingsProvider outings,
-  String outingId, {
-  ThemeMode mode = ThemeMode.light,
-}) async {
+  String outingId,
+) async {
   usePhoneScreen(tester);
   await tester.pumpWidget(
     ChangeNotifierProvider.value(
       value: outings,
       child: MaterialApp(
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        themeMode: mode,
+        theme: AppTheme.dark,
         home: LiveOuting(outingId: outingId, builder: nameFromStream),
       ),
     ),
@@ -102,7 +99,7 @@ void main() {
   ) async {
     final db = seeded('-N1', voteJson());
     final outings = livePhone(db);
-    await pumpLive(tester, outings, '-N1', mode: ThemeMode.dark);
+    await pumpLive(tester, outings, '-N1');
     await settleLive(tester);
     expect(find.text('Name: Friday dinner'), findsOneWidget);
 

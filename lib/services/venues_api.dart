@@ -3,7 +3,8 @@ import '../models/models.dart';
 import 'db_api.dart';
 
 /// Reads venues and their menus (`venues/{id}` and `menus/{venueId}`), and
-/// links a venue manager to their venue (`venueManagers/{venueId}`).
+/// saves a manager's changes to their own venue. The admin links managers
+/// to venues (`venueManagers/{venueId}`) in the Firebase console.
 class VenuesApi {
   const VenuesApi(this._db);
 
@@ -44,32 +45,4 @@ class VenuesApi {
   /// removes the node.
   Future<void> saveMenu(Venue venue) =>
       _db.put('menus/${venue.id}', venue.menuToJson());
-
-  /// The ids of the venues that already have a manager
-  /// (`venueManagers/{venueId}: managerUid`).
-  Future<Set<String>> fetchClaims() async =>
-      jsonMap(await _db.get('venueManagers')).keys.toSet();
-
-  /// Makes [uid] the manager of the listed venue [venueId], in one root
-  /// PATCH. The rules refuse it when the venue already has a manager or the
-  /// user already runs a venue (first come, first served).
-  Future<void> claim(String uid, String venueId) =>
-      _db.update(claimPaths(uid, venueId));
-
-  /// Adds [venue] (not listed yet) and makes [uid] its manager, in one root
-  /// PATCH. The venue starts without a menu.
-  Future<void> createVenue(String uid, Venue venue) =>
-      _db.update(createPaths(uid, venue));
-
-  /// `{venueManagers/{venueId}: uid, users/{uid}/venueId: venueId}`.
-  Map<String, Object?> claimPaths(String uid, String venueId) => {
-    'venueManagers/$venueId': uid,
-    'users/$uid/venueId': venueId,
-  };
-
-  /// [claimPaths] plus the new venue at `venues/{id}`.
-  Map<String, Object?> createPaths(String uid, Venue venue) => {
-    'venues/${venue.id}': venue.toJson(),
-    ...claimPaths(uid, venue.id),
-  };
 }

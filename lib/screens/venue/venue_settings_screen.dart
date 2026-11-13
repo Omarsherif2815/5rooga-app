@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import '../../logic/dates.dart';
+import '../../logic/hours.dart';
 import '../../logic/money.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/user_provider.dart';
@@ -13,11 +15,13 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/edit_profile_sheet.dart';
 import '../../widgets/person_avatar.dart';
+import '../../widgets/pick_time.dart';
 import '../../widgets/profile_photo_button.dart';
 import '../../widgets/venue_icon.dart';
 import 'my_venue.dart';
 
-/// The venue's rules for guests: ordering ahead and the deposit.
+/// The venue's rules for guests: ordering ahead, the deposit and the
+/// working hours.
 ///
 /// Signed in for real, it also shows the manager's account, with their
 /// profile photo (the same control as a member's Profile).
@@ -124,6 +128,71 @@ class VenueSettingsScreen extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             'Changes apply to outings planned from now on.',
+            style: context.text.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          Text('Working hours', style: context.text.titleMedium),
+          const SizedBox(height: AppSpacing.sm),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final (i, day) in weekdayKeys.indexed)
+                  ListTile(
+                    title: Text(Dates.weekdays[i]),
+                    subtitle: Text(
+                      venue.hours == null
+                          ? 'Not set'
+                          : venue.hours![day]?.label ?? 'Closed',
+                    ),
+                    trailing: const Icon(Icons.edit_outlined),
+                    enabled: canEdit,
+                    onTap: () async {
+                      final result = await showDialog<({DayHours? hours})>(
+                        context: context,
+                        builder: (context) => _DayHoursDialog(
+                          day: Dates.weekdays[i],
+                          initial: venue.hours == null
+                              ? const DayHours('12:00', '00:00')
+                              : venue.hours![day],
+                        ),
+                      );
+                      if (result == null || !context.mounted) return;
+                      // No hours yet means always open: the first edit
+                      // starts every day at the default, so the other six
+                      // days don't close by accident.
+                      final hours = {
+                        ...(venue.hours ??
+                            {
+                              for (final d in weekdayKeys)
+                                d: const DayHours('12:00', '00:00'),
+                            }),
+                      };
+                      final picked = result.hours;
+                      if (picked == null) {
+                        hours.remove(day);
+                      } else {
+                        hours[day] = picked;
+                      }
+                      // No hours at all would mean "always open".
+                      if (hours.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Keep at least one day open.'),
+                          ),
+                        );
+                        return;
+                      }
+                      actions.setHours(venueId, hours);
+                    },
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Booking requests outside these hours are turned down '
+            'automatically.',
             style: context.text.bodySmall,
           ),
           if (live) ...[
@@ -356,6 +425,92 @@ class _DepositDialogState extends State<_DepositDialog> {
           onPressed: pounds == null
               ? null
               : () => Navigator.pop(context, Money.egp(pounds)),
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+/// One day's hours: open or closed, and the opening and closing time
+/// (12-hour, AM / PM). Pops `(hours: null)` for closed.
+class _DayHoursDialog extends StatefulWidget {
+  const _DayHoursDialog({required this.day, required this.initial});
+
+  final String day;
+
+  /// Null when the day is closed.
+  final DayHours? initial;
+
+  @override
+  State<_DayHoursDialog> createState() => _DayHoursDialogState();
+}
+
+class _DayHoursDialogState extends State<_DayHoursDialog> {
+  late bool _open = widget.initial != null;
+  late String _opens = widget.initial?.open ?? '12:00';
+  late String _closes = widget.initial?.close ?? '00:00';
+
+  static TimeOfDay _toTime(String hhmm) =>
+      TimeOfDay(hour: minutesOf(hhmm) ~/ 60, minute: minutesOf(hhmm) % 60);
+
+  static String _toHhmm(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:'
+      '${t.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _pick(bool opening) async {
+    final time = await pickTime(context, _toTime(opening ? _opens : _closes));
+    if (time == null) return;
+    setState(() {
+      if (opening) {
+        _opens = _toHhmm(time);
+      } else {
+        _closes = _toHhmm(time);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.day),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(_open ? 'Open' : 'Closed'),
+            value: _open,
+            onChanged: (v) => setState(() => _open = v),
+          ),
+          if (_open) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Opens'),
+              trailing: Text(timeLabel(_opens)),
+              onTap: () => _pick(true),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Closes'),
+              subtitle: DayHours(_opens, _closes).overnight
+                  ? const Text('The next morning')
+                  : null,
+              trailing: Text(timeLabel(_closes)),
+              onTap: () => _pick(false),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, (
+            hours: _open ? DayHours(_opens, _closes) : null,
+          )),
           child: const Text('Save'),
         ),
       ],

@@ -6,6 +6,7 @@ import {
   answerSchema,
   checkAnswer,
   readRequest,
+  readFavourites,
   suggestVenues,
 } from '../lib/venueSuggestions.js';
 import { askJson } from '../lib/gemini.js';
@@ -148,6 +149,23 @@ test('suggestVenues asks Gemini with the venue list and checks the answer', asyn
   assert.match(sentPrompt, /Zamalek Smash Padel/);
   assert.match(sentPrompt, /Group size: 5/);
   assert.equal(sentSchema.properties.suggestions.items.properties.venueId.enum.length, 3);
+});
+
+test('favourites (list or set) are optional and go into the prompt', async () => {
+  assert.deepEqual(readFavourites(['padel', ' cafés ', 3, '']), ['padel', 'cafés']);
+  assert.deepEqual(readFavourites({ bowling: true, padel: false }), ['bowling']);
+  assert.deepEqual(readFavourites(null), []);
+
+  const prompts = [];
+  const fakeAsk = async (prompt) => {
+    prompts.push(prompt);
+    return { suggestions: [] };
+  };
+  const request = readRequest({ prompt: 'Anything' });
+  await suggestVenues(venues, menus, request, fakeAsk, { padel: true });
+  await suggestVenues(venues, menus, request, fakeAsk);
+  assert.match(prompts[0], /favourite kinds of places: \["padel"\]/);
+  assert.doesNotMatch(prompts[1], /favourite/);
 });
 
 test('no venues means no suggestions, without asking Gemini', async () => {

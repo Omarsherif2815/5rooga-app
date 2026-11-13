@@ -75,7 +75,7 @@ class Services {
   /// Firebase Auth (sign-up, sign-in, token refresh).
   final AuthApi? auth;
 
-  /// Profiles, friend codes and points. Used only in live mode (the demo
+  /// Profiles, usernames, friend requests and points. Used only in live mode (the demo
   /// always shows Youssef).
   final UsersApi? users;
   final VenuesApi? venues;

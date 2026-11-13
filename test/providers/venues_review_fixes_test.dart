@@ -211,22 +211,6 @@ void main() {
       expect(body['name'], 'Café Nile');
     });
 
-    test('a new venue gets a distance once its location is set', () async {
-      final venues = VenuesProvider(null, null, null, null, FakeLocation(here));
-      venues.addVenue(
-        const Venue(
-          id: 'koshary-corner',
-          name: 'Koshary Corner',
-          area: 'Dokki',
-          kind: VenueKind.restaurant,
-        ),
-      );
-      venues.setHere(zamalek.lat, zamalek.lng);
-      expect(venues.distanceKm(venues.byId('koshary-corner')), isNull);
-      expect(await venues.setLocationHere('koshary-corner'), isTrue);
-      expect(venues.distanceKm(venues.byId('koshary-corner')), isNotNull);
-    });
-
     test('location off or denied changes nothing', () async {
       final venues = live(location: FakeLocation(null));
       expect(await venues.setLocationHere('cafe-nile'), isFalse);

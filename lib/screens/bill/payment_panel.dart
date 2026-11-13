@@ -38,7 +38,6 @@ class _PaymentPanelState extends State<PaymentPanel> {
     final myStatus = outing.statusOf(outing.currentUserId);
     final hasPaid = myStatus != PaymentStatus.notPaid;
     final quote = state.payment ?? payments.quote(outingId);
-    final isLight = context.theme.brightness == Brightness.light;
     final isCash = state.method == PaymentMethod.cash;
     final busy = payments.isPaying(outingId);
     final onlineAvailable = payments.onlineAvailable;
@@ -51,15 +50,11 @@ class _PaymentPanelState extends State<PaymentPanel> {
 
     Widget shell(Widget child) => Material(
       color: context.colors.surface,
-      elevation: isLight ? 8 : 0,
-      shadowColor: context.colors.onSurface.withValues(alpha: 0.3),
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppRadius.sheet),
         ),
-        side: isLight
-            ? BorderSide.none
-            : BorderSide(color: context.colors.outlineVariant),
+        side: BorderSide(color: context.colors.outlineVariant),
       ),
       child: SafeArea(
         top: false,

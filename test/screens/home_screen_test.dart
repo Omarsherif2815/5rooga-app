@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rooga/providers/user_provider.dart';
 import 'package:rooga/router.dart';
@@ -8,46 +7,39 @@ import '../helpers.dart';
 void main() {
   final evening = FixedClock(DateTime(2026, 11, 11, 19, 30));
 
-  Future<void> openHome(
-    WidgetTester tester, {
-    ThemeMode mode = ThemeMode.light,
-  }) => pumpRoute(tester, Routes.home, mode: mode, clock: evening);
+  Future<void> openHome(WidgetTester tester) =>
+      pumpRoute(tester, Routes.home, clock: evening);
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('shows greeting, points, invite and upcoming (${mode.name})', (
-      tester,
-    ) async {
-      await openHome(tester, mode: mode);
+  testWidgets('shows greeting, points, invite and upcoming', (tester) async {
+    await openHome(tester);
 
-      expect(find.text('Good evening'), findsOneWidget);
-      expect(find.text('Youssef'), findsOneWidget);
-      expect(find.text('5ROOGA POINTS'), findsOneWidget);
-      expect(find.text('240'), findsOneWidget);
-      // Blocks of 100: 240 points are worth 20 EGP off, not 24.
-      expect(find.text('= 20 EGP off'), findsOneWidget);
-      expect(find.text('60 more for another 10 EGP'), findsOneWidget);
-      expect(find.text('1 pt / 10 EGP'), findsOneWidget);
-      expect(find.text('New outing'), findsOneWidget);
-      expect(find.text('INVITE · MARIAM'), findsOneWidget);
-      expect(find.text('Strike Alley Maadi · Sat 6:00 PM'), findsOneWidget);
-      expect(find.text('Upcoming'), findsOneWidget);
-      expect(find.text('Café Nile · 8:00 PM'), findsOneWidget);
-      expect(find.text('Zamalek Smash Padel · 9:00 PM'), findsOneWidget);
-      expect(find.text('Voting on 2 places'), findsOneWidget);
-      expect(find.text('TBD'), findsOneWidget);
-      expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Inbox'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    expect(find.text('Good evening'), findsOneWidget);
+    expect(find.text('Youssef'), findsOneWidget);
+    expect(find.text('5ROOGA POINTS'), findsOneWidget);
+    expect(find.text('240'), findsOneWidget);
+    // Blocks of 100: 240 points are worth 20 EGP off, not 24.
+    expect(find.text('= 20 EGP off'), findsOneWidget);
+    expect(find.text('60 more for another 10 EGP'), findsOneWidget);
+    expect(find.text('1 pt / 10 EGP'), findsOneWidget);
+    expect(find.text('New outing'), findsOneWidget);
+    expect(find.text('INVITE · MARIAM'), findsOneWidget);
+    expect(find.text('Strike Alley Maadi · Sat 6:00 PM'), findsOneWidget);
+    expect(find.text('Upcoming'), findsOneWidget);
+    expect(find.text('Café Nile · 8:00 PM'), findsOneWidget);
+    expect(find.text('Zamalek Smash Padel · 9:00 PM'), findsOneWidget);
+    expect(find.text('Voting on 2 places'), findsOneWidget);
+    expect(find.text('TBD'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Outings'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('upcoming is sorted by date, TBD last, with status chips', (
     tester,
   ) async {
     await openHome(tester);
 
-    // .last: Friday dinner is also on the Next up card at the top.
-    final friday = tester.getTopLeft(find.text('Friday dinner').last).dy;
+    final friday = tester.getTopLeft(find.text('Friday dinner')).dy;
     final padel = tester.getTopLeft(find.text('Padel doubles')).dy;
     final escape = tester.getTopLeft(find.text('Escape room')).dy;
     expect(friday, lessThan(padel));
@@ -114,8 +106,7 @@ void main() {
 
   testWidgets('icon buttons have labels and targets are 48 dp', (tester) async {
     await openHome(tester);
-    expect(find.byTooltip('Notifications, 3 waiting for you'), findsOneWidget);
-    expect(find.byTooltip('Inbox, 3 waiting for you'), findsOneWidget);
+    expect(find.byTooltip('Notifications'), findsOneWidget);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });

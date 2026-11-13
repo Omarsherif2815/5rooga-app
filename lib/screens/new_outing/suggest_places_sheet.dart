@@ -9,12 +9,6 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/venue_icon.dart';
 
-/// Shown when the AI couldn't answer (timeout, no connection, server error).
-const suggestFailedText = "Couldn't suggest places right now.";
-
-/// Shown when the backend (or its Gemini key) isn't set up yet.
-const suggestNotSetUpText = "AI suggestions aren't set up yet.";
-
 /// "Suggest places" on New outing: the member describes what the group
 /// wants, the AI on our backend picks up to 3 of our venues with a reason
 /// each, and the member ticks the ones to add. Returns the venues to add,
@@ -75,12 +69,8 @@ class _SuggestPlacesSheetState extends State<_SuggestPlacesSheet> {
         prompt: text,
         groupSize: widget.groupSize,
       );
-    } on BackendException catch (e) {
-      final notSetUp = e.code == 'AI_NOT_SET_UP' || e.code == 'NOT_SET_UP';
-      message = notSetUp ? suggestNotSetUpText : suggestFailedText;
-    } catch (_) {
-      // Timeout or no connection.
-      message = suggestFailedText;
+    } catch (e) {
+      message = aiErrorText(e);
     }
     if (!mounted) return;
     // Keep only venues this app has loaded (the backend checks ids too).
@@ -104,7 +94,8 @@ class _SuggestPlacesSheetState extends State<_SuggestPlacesSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final api = context.read<Services>().backend;
+    final services = context.read<Services>();
+    final api = services.backend;
     final suggestions = _suggestions ?? const [];
 
     return SafeArea(
@@ -131,7 +122,10 @@ class _SuggestPlacesSheetState extends State<_SuggestPlacesSheet> {
             ),
             const SizedBox(height: AppSpacing.md),
             if (api == null)
-              Text(suggestNotSetUpText, style: context.text.bodyMedium)
+              Text(
+                aiOffText(demo: services.isDemo),
+                style: context.text.bodyMedium,
+              )
             else ...[
               TextField(
                 controller: _text,

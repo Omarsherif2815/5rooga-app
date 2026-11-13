@@ -59,12 +59,6 @@ class OutingsApi {
     query: {'orderBy': 'venueId', 'equalTo': venueId},
   ).map((json) => _bookings(json, managerUid));
 
-  /// Whether [venueId] has a manager on 5rooga
-  /// (`venueManagers/{venueId}` exists). Without one the organizer acts as
-  /// the venue (see `afterPlanning`).
-  Future<bool> hasManager(String venueId) async =>
-      await _db.get('venueManagers/$venueId') != null;
-
   Stream<Object?> _watch(String path, {Map<String, String> query = const {}}) =>
       watchPath(
         _db,

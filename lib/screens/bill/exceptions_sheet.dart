@@ -12,12 +12,6 @@ import '../../widgets/person_avatar.dart';
 /// The reasons someone can pay 0. English for now.
 const exceptionReasonChoices = ['Birthday', 'Treat', 'Guest'];
 
-/// Shown when the AI couldn't answer (timeout, no connection, server error).
-const aiFallbackText = "Couldn't read that. Pick people below instead.";
-
-/// Shown when the backend (or its Gemini key) isn't set up yet.
-const aiNotSetUpText = "AI suggestions aren't set up yet. Pick people below.";
-
 /// Who pays 0 on this bill. Lists the people going (only they are on the
 /// bill). The organizer can change it until the bill is closed; everyone
 /// else (and the organizer after that) sees it read-only.
@@ -76,12 +70,8 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
     String? message;
     try {
       suggestion = await api.splitRules(outingId: widget.outing.id, text: text);
-    } on BackendException catch (e) {
-      final notSetUp = e.code == 'AI_NOT_SET_UP' || e.code == 'NOT_SET_UP';
-      message = notSetUp ? aiNotSetUpText : aiFallbackText;
-    } catch (_) {
-      // Timeout or no connection.
-      message = aiFallbackText;
+    } catch (e) {
+      message = aiErrorText(e);
     }
     if (!mounted) return;
     setState(() {
@@ -175,7 +165,8 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
 
   /// "Describe it": a sentence for the AI, then its preview and Apply.
   Widget _describeIt(BuildContext context, Outing outing) {
-    final api = context.read<Services>().backend;
+    final services = context.read<Services>();
+    final api = services.backend;
     final suggestion = _suggestion;
     // Only people going can pay 0 (the backend checks this too).
     final found = {
@@ -190,7 +181,7 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
         Text('Describe it', style: context.text.titleSmall),
         const SizedBox(height: AppSpacing.sm),
         if (api == null)
-          Text(aiNotSetUpText, style: context.text.bodySmall)
+          Text(aiOffText(demo: services.isDemo), style: context.text.bodySmall)
         else ...[
           TextField(
             controller: _text,

@@ -25,8 +25,8 @@ void main() {
 
     youssef.confirmBooking('-N5', withoutDeposits: true);
     await youssef.pendingWrites;
-    expect(db.writes.single, {'outings/-N5/status': 'confirmed'});
-    expect(youssef.byId('-N5').status, OutingStatus.confirmed);
+    expect(db.writes.single, {'outings/-N5/status': 'pendingVenue'});
+    expect(youssef.byId('-N5').status, OutingStatus.pendingVenue);
   });
 
   test('who pays 0 is locked once the bill is closed', () async {
@@ -44,27 +44,7 @@ void main() {
     expect(youssef.byId('-N4').canEditExceptions, isFalse);
   });
 
-  test('a venue without a manager: the organizer confirms cash and '
-      'settles', () async {
-    final db = seeded('-N4', {...pendingJson(), 'status': 'confirmed'});
-    final youssef = await phone(db, 'youssef');
-    expect(await youssef.venueHasManager('-N4'), isFalse);
-    await youssef.closeBill('-N4');
-    final sara = await phone(db, 'sara');
-    youssef.setMyPayment('-N4', PaymentStatus.cashPending);
-    sara.setMyPayment('-N4', PaymentStatus.cashPending);
-    await youssef.pendingWrites;
-    await sara.pendingWrites;
-    await settle();
-
-    await youssef.confirmCash('-N4', 'youssef');
-    await youssef.confirmCash('-N4', 'sara');
-    expect(db.at('outings/-N4/paymentStatuses/sara'), 'paidCash');
-    expect(db.at('outings/-N4/status'), 'settled');
-  });
-
-  testWidgets('the bill screen shows the closed bill and, without a '
-      'manager, lets the organizer confirm cash', (tester) async {
+  testWidgets('the bill screen shows the closed bill', (tester) async {
     final db = seeded('-N4', {...pendingJson(), 'status': 'confirmed'});
     // Not phone(): the app's providers dispose it at the end.
     final youssef = (await tester.runAsync(() async {
@@ -100,9 +80,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('${closed.shares.length} people'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Cash received'), 200);
-    await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Confirm cash from Sara'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

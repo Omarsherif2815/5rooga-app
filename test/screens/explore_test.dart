@@ -111,50 +111,46 @@ void main() {
     });
   });
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('empty: no match, and Clear filters brings them back ($mode)', (
-      tester,
-    ) async {
-      await pumpRoute(tester, Routes.explore, mode: mode);
+  testWidgets('empty: no match, and Clear filters brings them back', (
+    tester,
+  ) async {
+    await pumpRoute(tester, Routes.explore);
 
-      await tester.enterText(find.byType(SearchBar), 'nowhere at all');
-      await tester.pumpAndSettle();
-      expect(
-        find.text('No places match. Try another word or clear the filters.'),
-        findsOneWidget,
-      );
-      expect(find.byType(Card), findsNothing);
+    await tester.enterText(find.byType(SearchBar), 'nowhere at all');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No places match. Try another word or clear the filters.'),
+      findsOneWidget,
+    );
+    expect(find.byType(Card), findsNothing);
 
-      await tester.tap(find.widgetWithText(TextButton, 'Clear filters'));
-      await tester.pumpAndSettle();
-      expect(find.text(countText(FakeData.venues.length)), findsOneWidget);
-      expect(find.text('nowhere at all'), findsNothing);
+    await tester.tap(find.widgetWithText(TextButton, 'Clear filters'));
+    await tester.pumpAndSettle();
+    expect(find.text(countText(FakeData.venues.length)), findsOneWidget);
+    expect(find.text('nowhere at all'), findsNothing);
+  });
+
+  testWidgets('error with nothing to show offers Retry', (tester) async {
+    var offline = true;
+    final venues = liveVenues((request) async {
+      if (offline) throw http.ClientException('No internet');
+      return answer(request);
     });
+    await pumpRoute(tester, Routes.explore, venues: venues);
 
-    testWidgets('error with nothing to show offers Retry ($mode)', (
-      tester,
-    ) async {
-      var offline = true;
-      final venues = liveVenues((request) async {
-        if (offline) throw http.ClientException('No internet');
-        return answer(request);
-      });
-      await pumpRoute(tester, Routes.explore, mode: mode, venues: venues);
+    expect(
+      find.text("Couldn't load places. Check your connection."),
+      findsOneWidget,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
 
-      expect(
-        find.text("Couldn't load places. Check your connection."),
-        findsOneWidget,
-      );
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-
-      offline = false;
-      await tester.tap(find.widgetWithText(FilledButton, 'Retry'));
-      await tester.pumpAndSettle();
-      expect(find.text('Café Nile'), findsOneWidget);
-      expect(find.text(countText(2)), findsOneWidget);
-      expect(find.text('Retry'), findsNothing);
-    });
-  }
+    offline = false;
+    await tester.tap(find.widgetWithText(FilledButton, 'Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Café Nile'), findsOneWidget);
+    expect(find.text(countText(2)), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+  });
 
   group('Near me', () {
     /// The places' names, top to bottom.
@@ -169,12 +165,8 @@ void main() {
       );
     }
 
-    Future<void> pumpTall(
-      WidgetTester tester,
-      VenuesProvider venues, {
-      ThemeMode mode = ThemeMode.light,
-    }) async {
-      await pumpRoute(tester, Routes.explore, venues: venues, mode: mode);
+    Future<void> pumpTall(WidgetTester tester, VenuesProvider venues) async {
+      await pumpRoute(tester, Routes.explore, venues: venues);
       // Tall enough to show every place at once.
       tester.view.physicalSize = const Size(390 * 3, 3000 * 3);
       await tester.pumpAndSettle();
@@ -199,32 +191,25 @@ void main() {
       expect(find.text('Padel court · Zamalek · Mid · 0.9 km'), findsOneWidget);
     });
 
-    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('tapping Near me puts the nearest first ($mode)', (
-        tester,
-      ) async {
-        final location = FakeLocation((lat: 30.0609, lng: 31.2234));
-        final venues = VenuesProvider(null, null, null, null, location);
-        await pumpTall(tester, venues, mode: mode);
-        expect(location.asked, 0, reason: 'asks only when tapped');
+    testWidgets('tapping Near me puts the nearest first', (tester) async {
+      final location = FakeLocation((lat: 30.0609, lng: 31.2234));
+      final venues = VenuesProvider(null, null, null, null, location);
+      await pumpTall(tester, venues);
+      expect(location.asked, 0, reason: 'asks only when tapped');
 
-        await tapChip(tester, 'Near me');
-        expect(location.asked, 1);
-        expect(shownOrder(tester), nearestFirst);
-        final chip = tester.widget<FilterChip>(
-          find.widgetWithText(FilterChip, 'Near me'),
-        );
-        expect(chip.selected, isTrue);
+      await tapChip(tester, 'Near me');
+      expect(location.asked, 1);
+      expect(shownOrder(tester), nearestFirst);
+      final chip = tester.widget<FilterChip>(
+        find.widgetWithText(FilterChip, 'Near me'),
+      );
+      expect(chip.selected, isTrue);
 
-        // Off again: the usual order, distances still shown.
-        await tapChip(tester, 'Near me');
-        expect(shownOrder(tester), [for (final v in FakeData.venues) v.name]);
-        expect(
-          find.text('Restaurant · Zamalek · Mid · 0.0 km'),
-          findsOneWidget,
-        );
-      });
-    }
+      // Off again: the usual order, distances still shown.
+      await tapChip(tester, 'Near me');
+      expect(shownOrder(tester), [for (final v in FakeData.venues) v.name]);
+      expect(find.text('Restaurant · Zamalek · Mid · 0.0 km'), findsOneWidget);
+    });
 
     testWidgets('denied keeps the usual order and says how to fix it', (
       tester,
@@ -269,7 +254,7 @@ void main() {
     await tester.pumpWidget(
       AppProviders(
         venues: venues,
-        child: MaterialApp(theme: AppTheme.light, home: const ExploreScreen()),
+        child: MaterialApp(theme: AppTheme.dark, home: const ExploreScreen()),
       ),
     );
     await tester.pump();
@@ -363,7 +348,10 @@ void main() {
       );
       await pumpRoute(tester, Routes.explore, venues: venues);
 
-      expect(find.text('Offline. Showing places saved 12:40'), findsOneWidget);
+      expect(
+        find.text('Offline. Showing places saved 12:40 PM'),
+        findsOneWidget,
+      );
       expect(find.text('Café Nile'), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
     });

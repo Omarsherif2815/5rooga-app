@@ -81,10 +81,7 @@ void main() {
         return http.Response('{}', 200);
       }),
     );
-    final paths = {
-      'users/u1/name': 'Sara',
-      'friendCodes/K7P2QX': {'uid': 'u1', 'name': 'Sara'},
-    };
+    final paths = {'users/u1/name': 'Sara', 'usernames/sara': 'u1'};
     await db.update(paths);
     expect(seen, hasLength(1));
     expect(seen.single.method, 'PATCH');

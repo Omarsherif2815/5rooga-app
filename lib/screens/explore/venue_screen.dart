@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../logic/dates.dart';
+import '../../logic/hours.dart';
 import '../../models/models.dart';
 import '../../providers/venues_provider.dart';
 import '../../router.dart';
@@ -54,6 +56,10 @@ class VenueScreen extends StatelessWidget {
           _InfoCard(venue: venue, km: km),
           const SizedBox(height: AppSpacing.cardGap),
           _RulesCard(venue: venue),
+          if (venue.hours != null) ...[
+            const SizedBox(height: AppSpacing.cardGap),
+            _HoursCard(venue: venue),
+          ],
           const SizedBox(height: AppSpacing.xl),
           Text('Menu', style: context.text.titleLarge),
           if (sections.isEmpty)
@@ -175,6 +181,60 @@ class _InfoCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The working hours for each day, and whether the place is open now.
+class _HoursCard extends StatelessWidget {
+  const _HoursCard({required this.venue});
+
+  final Venue venue;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = venue.isOpen(DateTime.now());
+    final secondary = context.text.bodyMedium?.copyWith(
+      color: context.colors.onSurfaceVariant,
+    );
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Working hours', style: context.text.titleMedium),
+                ),
+                Text(
+                  open ? 'Open now' : 'Closed',
+                  style: context.text.labelLarge?.copyWith(
+                    color: open
+                        ? context.appColors.success
+                        : context.appColors.warning,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            for (final (i, day) in weekdayKeys.indexed)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(Dates.weekdays[i], style: secondary)),
+                    Text(
+                      venue.hours![day]?.label ?? 'Closed',
+                      style: context.text.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

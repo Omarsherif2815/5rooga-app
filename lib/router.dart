@@ -4,35 +4,31 @@ import 'package:provider/provider.dart';
 import 'models/session.dart';
 import 'providers/auth_provider.dart';
 import 'screens/bill/bill_screen.dart';
-import 'screens/dev/theme_preview_screen.dart';
 import 'screens/explore/venue_screen.dart';
 import 'screens/menu/menu_screen.dart';
 import 'screens/new_outing/new_outing_screen.dart';
+import 'screens/notifications/notifications_screen.dart';
 import 'screens/outing/outing_screen.dart';
+import 'screens/profile/friends_screen.dart';
 import 'screens/shell/app_shell.dart';
 import 'screens/rewards/rewards_screen.dart';
 import 'screens/venue/booking_detail_screen.dart';
-import 'screens/venue/venue_setup_screen.dart';
 import 'screens/venue/venue_shell.dart';
 import 'screens/welcome/auth_form_screen.dart';
-import 'screens/welcome/welcome_screen.dart';
 import 'services/deep_links.dart';
 
 /// Route names. Screens that need an id get it as the route's arguments,
 /// e.g. `Navigator.pushNamed(context, Routes.outing, arguments: id)`.
 abstract final class Routes {
-  /// Where the app starts, and where logout goes: sign in as a member or a
-  /// venue manager.
+  /// Where the app starts, and where logout goes: sign in or create an
+  /// account (members only; the admin gives managers their account). In the
+  /// demo it offers "Try the demo as Youssef" or "as Café Nile" instead.
   static const auth = '/auth';
-
-  /// Sign in or create an account (live mode only).
-  /// Arguments: the role picked on Welcome (UserRole?, member by default).
-  static const authForm = '/auth/form';
 
   // The member's four tabs.
   static const home = '/';
   static const explore = '/explore';
-  static const inbox = '/inbox';
+  static const outings = '/outings';
   static const profile = '/profile';
 
   /// Arguments: an optional venue id to start with (String?).
@@ -50,8 +46,14 @@ abstract final class Routes {
   /// Arguments: the outing id (String).
   static const menu = '/menu';
 
+  /// Every update the backend sent (opened from the bell on Home).
+  static const notifications = '/notifications';
+
   /// The points balance and history.
   static const rewards = '/rewards';
+
+  /// Friends, friend requests and blocked people (from Profile).
+  static const friends = '/friends';
 
   // The venue manager's three tabs. Only managers may open /manage routes
   // (see [guardRoute]).
@@ -59,30 +61,23 @@ abstract final class Routes {
   static const manageMenu = '/manage/menu';
   static const manageSettings = '/manage/settings';
 
-  /// Link a venue to a manager's account. A manager without a venue is
-  /// sent here from every /manage route.
-  static const manageSetup = '/manage/setup';
-
   /// Arguments: the outing id (String).
   static const manageBooking = '/manage/booking';
-
-  /// Developer-only: the theme and shared widgets preview.
-  static const themePreview = '/dev/theme';
 }
 
-/// The home page for a signed-in [session]: a venue manager's venue (or
-/// the venue setup while they have none), or the member's Home.
-String homeRouteFor(Session session) {
-  if (!session.isManager) return Routes.home;
-  return session.venueId == null ? Routes.manageSetup : Routes.manage;
-}
+/// The home page for a signed-in [session]: a venue manager's venue, or
+/// the member's Home. The role (and the manager's venue) come from
+/// `users/{uid}`, which the admin sets up for managers.
+String homeRouteFor(Session session) =>
+    session.isManager ? Routes.manage : Routes.home;
 
 /// Routes only members may open. A manager who opens one gets their own
 /// home instead.
 const memberOnlyRoutes = {
   Routes.home,
   Routes.explore,
-  Routes.inbox,
+  Routes.outings,
+  Routes.notifications,
   Routes.profile,
   Routes.newOuting,
   Routes.venue,
@@ -90,6 +85,7 @@ const memberOnlyRoutes = {
   Routes.bill,
   Routes.menu,
   Routes.rewards,
+  Routes.friends,
 };
 
 /// True for [root] itself and every route below it (`/manage/menu` is
@@ -99,30 +95,24 @@ bool _isUnder(String name, String root) =>
 
 /// The route whose page is shown when [name] is opened (the route guards).
 ///
-/// - Signed out: only the `/auth` pages; anything else shows Welcome.
+/// - Signed out: anything shows the sign-in page (`/auth`).
 /// - Signed in without a profile ([AuthProvider.needsProfile]): every page
-///   shows the form's name and role step.
-/// - Signed in: the `/auth` pages show the role's home.
-/// - `/manage` pages are for managers only; members get Home. A manager
-///   without a venue gets the venue setup, and one with a venue gets the
-///   venue instead of the setup.
+///   shows the sign-in page's name step.
+/// - Signed in: `/auth` shows the role's home.
+/// - `/manage` pages are for managers only; members get Home.
 /// - Member pages opened by a manager show the manager's home.
 ///
 /// Without [auth], or in demo mode, nothing is guarded.
 String? guardRoute(String? name, AuthProvider? auth) {
   if (auth == null || auth.isDemo || name == null) return name;
   final session = auth.session;
-  final isAuthPage = _isUnder(name, Routes.auth);
-  if (session == null) return isAuthPage ? name : Routes.auth;
-  if (auth.needsProfile) return Routes.authForm;
+  if (session == null) return Routes.auth;
+  if (auth.needsProfile) return Routes.auth;
 
   final home = homeRouteFor(session);
-  if (isAuthPage) return home;
+  if (name == Routes.auth) return home;
   if (_isUnder(name, Routes.manage)) {
-    if (!session.isManager) return Routes.home;
-    if (session.venueId == null) return Routes.manageSetup;
-    if (name == Routes.manageSetup) return Routes.manage;
-    return name;
+    return session.isManager ? name : Routes.home;
   }
   if (session.isManager && memberOnlyRoutes.contains(name)) return home;
   return name;
@@ -136,11 +126,11 @@ String? guardRoute(String? name, AuthProvider? auth) {
 /// decide which page is built; the route keeps the name it was opened with.
 Route<dynamic> onGenerateRoute(RouteSettings settings, {AuthProvider? auth}) {
   final Widget page = switch (guardRoute(settings.name, auth)) {
-    Routes.auth => const WelcomeScreen(),
-    Routes.authForm => const AuthFormScreen(),
+    Routes.auth => const AuthFormScreen(),
     Routes.home => const MemberShell(),
     Routes.explore => const MemberShell(initialTab: MemberTab.explore),
-    Routes.inbox => const MemberShell(initialTab: MemberTab.inbox),
+    Routes.outings => const MemberShell(initialTab: MemberTab.outings),
+    Routes.notifications => const NotificationsScreen(),
     Routes.profile => const MemberShell(initialTab: MemberTab.profile),
     Routes.newOuting => const NewOutingScreen(),
     Routes.venue => const VenueScreen(),
@@ -148,18 +138,17 @@ Route<dynamic> onGenerateRoute(RouteSettings settings, {AuthProvider? auth}) {
     Routes.bill => const BillScreen(),
     Routes.menu => const MenuScreen(),
     Routes.rewards => const RewardsScreen(),
+    Routes.friends => const FriendsScreen(),
     Routes.manage => const VenueShell(),
     Routes.manageMenu => const VenueShell(initialTab: VenueTab.menu),
     Routes.manageSettings => const VenueShell(initialTab: VenueTab.venue),
-    Routes.manageSetup => const VenueSetupScreen(),
     Routes.manageBooking => const BookingDetailScreen(),
-    Routes.themePreview => const ThemePreviewScreen(),
-    _ => const WelcomeScreen(),
+    _ => const AuthFormScreen(),
   };
   return MaterialPageRoute<void>(settings: settings, builder: (_) => page);
 }
 
-/// Signs out and goes back to Welcome, removing every page below it, so
+/// Signs out and goes back to the sign-in page, removing every page below it, so
 /// Back cannot return to the signed-in pages. In demo mode only the
 /// navigation happens (the demo is always signed in).
 Future<void> signOutAndLeave(BuildContext context) async {
@@ -206,9 +195,9 @@ class PageObserver extends NavigatorObserver {
 }
 
 /// Moves to the right page when the session changes by itself, not from a
-/// button: a refused token refresh signs out (→ Welcome), a restore that
+/// button: a refused token refresh signs out (→ sign in), a restore that
 /// finished late, or [AuthProvider.syncProfile] finding a missing profile
-/// (→ the name and role step) or a venue (→ the venue's pages).
+/// (→ the name step) or a new role (→ that role's home).
 ///
 /// After each change it waits for the frame, so a screen that navigates
 /// itself after signing in or out goes first. Then, if the route guards no

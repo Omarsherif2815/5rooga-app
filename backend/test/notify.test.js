@@ -83,14 +83,12 @@ for (const row of table) {
   });
 }
 
-test('without a manager the organizer acts as the venue', () => {
-  canTrigger('bookingAccepted', outing({ status: 'confirmed' }), ctx('you', [], null));
-  canTrigger('settled', outing({ status: 'settled' }), ctx('you', [], null));
-  // Only a real manager can reject a booking.
-  throwsCode(() => canTrigger('bookingRejected', outing({ status: 'rejected' }), ctx('you', [], null)), 403, 'NOT_ALLOWED');
-  // Cash to confirm goes to the organizer.
+test('only the manager acts as the venue, never the organizer', () => {
+  throwsCode(() => canTrigger('bookingAccepted', outing({ status: 'confirmed' }), ctx('you')), 403, 'NOT_ALLOWED');
+  throwsCode(() => canTrigger('settled', outing({ status: 'settled' }), ctx('you')), 403, 'NOT_ALLOWED');
+  // Cash to confirm goes to the manager.
   const cash = outing({ status: 'billClosed', paymentStatuses: { sara: 'cashPending' } });
-  assert.deepEqual(recipients('cashPending', cash, ctx('sara', [], null)), ['you']);
+  assert.deepEqual(recipients('cashPending', cash, ctx('sara')), ['m1']);
 });
 
 test('an invitee whose "no" moved the outing on may ask the venue', () => {
@@ -110,8 +108,9 @@ test('an internal call (payments) skips the caller check but not the state', () 
 });
 
 test('the caller never gets their own notification', () => {
-  // The manager accepts; with no manager the organizer accepts and is left out.
-  assert.deepEqual(recipients('bookingAccepted', outing({ status: 'confirmed' }), ctx('you', [], null)), ['sara', 'omar', 'ali']);
+  // The organizer chooses the place and is left out of "Place chosen".
+  const chosen = recipients('placeChosen', outing({ venueId: 'cafe-nile' }), ctx('you'));
+  assert.equal(chosen.includes('you'), false);
 });
 
 test('bad request body gets 400', () => {

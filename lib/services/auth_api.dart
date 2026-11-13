@@ -17,6 +17,9 @@ class AuthException implements Exception {
   /// The code used when the phone could not reach Firebase.
   static const network = 'NETWORK_ERROR';
 
+  /// Our own code (not Firebase's): someone already has the username.
+  static const usernameTaken = 'USERNAME_TAKEN';
+
   final String code;
 
   /// The code from a Firebase error message: everything before the first
@@ -46,7 +49,10 @@ class AuthException implements Exception {
     'INVALID_EMAIL' => 'Enter a valid email address.',
     'TOO_MANY_ATTEMPTS_TRY_LATER' => 'Too many tries. Wait a minute.',
     'USER_DISABLED' => 'This account has been turned off.',
-    network => 'No internet connection.',
+    usernameTaken => 'That username is taken. Pick another one.',
+    network =>
+      'No internet connection. Check your Wi-Fi or mobile data and '
+          'try again.',
     _ => 'Something went wrong. Try again.',
   };
 
@@ -92,6 +98,22 @@ class AuthApi {
   /// Signs in. Throws [AuthException] (e.g. `INVALID_LOGIN_CREDENTIALS`).
   Future<Session> signIn(String email, String password) =>
       _withPassword('signInWithPassword', email, password);
+
+  /// Asks Firebase to email a "reset your password" link to [email].
+  ///
+  /// An unknown email is not an error here: the app says the same thing
+  /// either way, so nobody can test which emails have an account.
+  Future<void> sendPasswordReset(String email) async {
+    try {
+      await _post(
+        Uri.parse('$_accounts:sendOobCode?key=$apiKey'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'requestType': 'PASSWORD_RESET', 'email': email}),
+      );
+    } on AuthException catch (e) {
+      if (e.code != 'EMAIL_NOT_FOUND') rethrow;
+    }
+  }
 
   /// Swaps [refreshToken] for a new ID token. The answer uses snake_case
   /// (`id_token`, `user_id`), unlike sign-in.

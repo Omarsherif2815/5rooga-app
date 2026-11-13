@@ -100,12 +100,6 @@ enum OutingStatus {
   }
 }
 
-/// The status after the planning steps: the venue has to accept the
-/// booking when it has a manager on 5rooga; otherwise the booking is
-/// simply noted.
-OutingStatus afterPlanning(bool venueHasManager) =>
-    venueHasManager ? OutingStatus.pendingVenue : OutingStatus.confirmed;
-
 /// One outing: where and when, who is going, votes, orders, deposits,
 /// and the bill.
 class Outing {

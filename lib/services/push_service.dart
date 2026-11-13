@@ -21,7 +21,7 @@ import 'users_api.dart';
 ///   each sign-in and whenever Firebase gives a new token. Sign-out deletes
 ///   it ([AuthProvider.signOut]).
 /// - App open: the message shows as a SnackBar with an "Open" action, and
-///   the Inbox's updates reload.
+///   the Notifications updates reload.
 /// - App in the background or closed: the system shows the notification;
 ///   tapping it opens its page ([openFromPayload]).
 class PushService {

@@ -31,11 +31,7 @@ Future<void> settleLive(WidgetTester tester) async {
 }
 
 /// The live bill page of `-N5`, as [uid] sees it.
-Future<OutingsProvider> pumpLiveBill(
-  WidgetTester tester,
-  String uid, {
-  ThemeMode mode = ThemeMode.light,
-}) async {
+Future<OutingsProvider> pumpLiveBill(WidgetTester tester, String uid) async {
   final db = seeded('-N5', confirmedJson());
   final outings = OutingsProvider(null, FakeOutingsApi(db))
     ..useSession(session(uid));
@@ -52,9 +48,7 @@ Future<OutingsProvider> pumpLiveBill(
         ),
       ],
       child: MaterialApp(
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        themeMode: mode,
+        theme: AppTheme.dark,
         onGenerateInitialRoutes: (_) => [
           onGenerateRoute(
             const RouteSettings(name: Routes.bill, arguments: '-N5'),
@@ -69,31 +63,25 @@ Future<OutingsProvider> pumpLiveBill(
 }
 
 void main() {
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('the organizer closes the bill, then can pay (${mode.name})', (
-      tester,
-    ) async {
-      final outings = await pumpLiveBill(tester, 'youssef', mode: mode);
-      expect(find.text('Paying opens once the bill is closed.'), findsOne);
+  testWidgets('the organizer closes the bill, then can pay', (tester) async {
+    final outings = await pumpLiveBill(tester, 'youssef');
+    expect(find.text('Paying opens once the bill is closed.'), findsOne);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Close the bill'));
-      await tester.pumpAndSettle();
-      expect(find.text('Close the bill?'), findsOneWidget);
-      // The sheet's button (the card's is behind it).
-      await tester.tap(
-        find.widgetWithText(FilledButton, 'Close the bill').last,
-      );
-      await settleLive(tester);
-      await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Close the bill'));
+    await tester.pumpAndSettle();
+    expect(find.text('Close the bill?'), findsOneWidget);
+    // The sheet's button (the card's is behind it).
+    await tester.tap(find.widgetWithText(FilledButton, 'Close the bill').last);
+    await settleLive(tester);
+    await tester.pumpAndSettle();
 
-      expect(outings.byId('-N5').status, OutingStatus.billClosed);
-      expect(find.text('Bill closed. Everyone can pay now.'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Close the bill'), findsNothing);
-      expect(find.text('Paying opens once the bill is closed.'), findsNothing);
-      expect(find.textContaining(RegExp(r'^Pay \d')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    expect(outings.byId('-N5').status, OutingStatus.billClosed);
+    expect(find.text('Bill closed. Everyone can pay now.'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Close the bill'), findsNothing);
+    expect(find.text('Paying opens once the bill is closed.'), findsNothing);
+    expect(find.textContaining(RegExp(r'^Pay \d')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('a member waits for the organizer and has no close card', (
     tester,

@@ -1,3 +1,4 @@
+import '../logic/hours.dart';
 import '../logic/money.dart';
 import '../models/models.dart';
 
@@ -16,6 +17,7 @@ abstract final class FakeData {
 
   static const cafeNile = Venue(
     id: 'cafe-nile',
+    hours: _restaurantHours,
     name: 'Café Nile',
     area: 'Zamalek',
     lat: 30.0609,
@@ -104,6 +106,7 @@ abstract final class FakeData {
 
   static const sakiaRooftop = Venue(
     id: 'sakia-rooftop',
+    hours: _cafeHours,
     name: 'Sakia Rooftop',
     area: 'Garden City',
     lat: 30.0366,
@@ -142,6 +145,7 @@ abstract final class FakeData {
 
   static const strikeAlley = Venue(
     id: 'strike-alley',
+    hours: _bowlingHours,
     name: 'Strike Alley Maadi',
     area: 'Maadi',
     lat: 29.9602,
@@ -152,6 +156,7 @@ abstract final class FakeData {
 
   static const smashPadel = Venue(
     id: 'smash-padel',
+    hours: _padelHours,
     name: 'Zamalek Smash Padel',
     area: 'Zamalek',
     lat: 30.0665,
@@ -162,6 +167,7 @@ abstract final class FakeData {
 
   static const lockedRoom = Venue(
     id: 'locked-room',
+    hours: _escapeRoomHours,
     name: 'The Locked Room',
     area: 'Heliopolis',
     lat: 30.0911,
@@ -172,6 +178,7 @@ abstract final class FakeData {
 
   static const puzzleBox = Venue(
     id: 'puzzle-box',
+    hours: _escapeRoomHours,
     name: 'Puzzle Box',
     area: 'New Cairo',
     lat: 30.0074,
@@ -179,6 +186,55 @@ abstract final class FakeData {
     kind: VenueKind.escapeRoom,
     deposit: Money.egp(200),
   );
+
+  // Working hours (the same every day): cafés 9 AM – 1 AM, restaurants
+  // 12 PM – 1 AM, bowling 12 PM – 2 AM, padel 7 AM – 12 AM, escape rooms
+  // 12 PM – 12 AM.
+  static const _cafeHours = {
+    'mon': DayHours('09:00', '01:00'),
+    'tue': DayHours('09:00', '01:00'),
+    'wed': DayHours('09:00', '01:00'),
+    'thu': DayHours('09:00', '01:00'),
+    'fri': DayHours('09:00', '01:00'),
+    'sat': DayHours('09:00', '01:00'),
+    'sun': DayHours('09:00', '01:00'),
+  };
+  static const _restaurantHours = {
+    'mon': DayHours('12:00', '01:00'),
+    'tue': DayHours('12:00', '01:00'),
+    'wed': DayHours('12:00', '01:00'),
+    'thu': DayHours('12:00', '01:00'),
+    'fri': DayHours('12:00', '01:00'),
+    'sat': DayHours('12:00', '01:00'),
+    'sun': DayHours('12:00', '01:00'),
+  };
+  static const _bowlingHours = {
+    'mon': DayHours('12:00', '02:00'),
+    'tue': DayHours('12:00', '02:00'),
+    'wed': DayHours('12:00', '02:00'),
+    'thu': DayHours('12:00', '02:00'),
+    'fri': DayHours('12:00', '02:00'),
+    'sat': DayHours('12:00', '02:00'),
+    'sun': DayHours('12:00', '02:00'),
+  };
+  static const _padelHours = {
+    'mon': DayHours('07:00', '00:00'),
+    'tue': DayHours('07:00', '00:00'),
+    'wed': DayHours('07:00', '00:00'),
+    'thu': DayHours('07:00', '00:00'),
+    'fri': DayHours('07:00', '00:00'),
+    'sat': DayHours('07:00', '00:00'),
+    'sun': DayHours('07:00', '00:00'),
+  };
+  static const _escapeRoomHours = {
+    'mon': DayHours('12:00', '00:00'),
+    'tue': DayHours('12:00', '00:00'),
+    'wed': DayHours('12:00', '00:00'),
+    'thu': DayHours('12:00', '00:00'),
+    'fri': DayHours('12:00', '00:00'),
+    'sat': DayHours('12:00', '00:00'),
+    'sun': DayHours('12:00', '00:00'),
+  };
 
   /// Every place the app knows about, for the "New outing" form.
   static const venues = [

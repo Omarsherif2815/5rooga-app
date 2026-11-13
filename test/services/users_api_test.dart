@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -16,26 +15,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 const dbUrl = 'https://rooga-test.firebaseio.com';
 final now = DateTime.utc(2026, 11, 15, 18, 2, 11);
 
-/// Picks the given letters of [UsersApi.codeAlphabet], in order.
-class FakeRandom implements Random {
-  FakeRandom(String codes)
-    : _values = [
-        for (final c in codes.split('')) UsersApi.codeAlphabet.indexOf(c),
-      ];
-
-  final List<int> _values;
-  var _i = 0;
-
-  @override
-  int nextInt(int max) => _values[_i++ % _values.length];
-
-  @override
-  bool nextBool() => false;
-
-  @override
-  double nextDouble() => 0;
-}
-
 http.Response json(Object? body, [int status = 200]) => http.Response(
   jsonEncode(body),
   status,
@@ -51,24 +30,21 @@ final saraSession = Session(
 );
 
 /// A [UsersApi] whose requests go to [handler], with the token `tok`.
-UsersApi usersApi(
-  Future<http.Response> Function(http.Request) handler, {
-  String codes = 'K7P2QX',
-}) {
+UsersApi usersApi(Future<http.Response> Function(http.Request) handler) {
   final db = DbApi(baseUrl: dbUrl, token: 'tok', client: MockClient(handler));
-  return UsersApi(db, random: FakeRandom(codes), now: () => now);
+  return UsersApi(db, now: () => now);
 }
 
 void main() {
   group('createProfile', () {
-    test('writes the profile and the friend code in one root PATCH', () async {
+    test('writes the profile and the username in one root PATCH', () async {
       final requests = <http.Request>[];
       final api = usersApi((r) async {
         requests.add(r);
         return json(jsonDecode(r.body));
       });
 
-      final user = await api.createProfile(saraSession, 'Sara Hassan');
+      final user = await api.createProfile(saraSession, 'Sara Hassan', 'sara');
 
       expect(requests, hasLength(1));
       final request = requests.single;
@@ -79,12 +55,12 @@ void main() {
           'name': 'Sara Hassan',
           'email': 'sara@5rooga.test',
           'role': 'member',
-          'friendCode': 'K7P2QX',
+          'username': 'sara',
           'createdAt': '2026-11-15T18:02:11.000Z',
         },
-        'friendCodes/K7P2QX': {'uid': 'uid-sara', 'name': 'Sara Hassan'},
+        'usernames/sara': 'uid-sara',
       });
-      expect(user.friendCode, 'K7P2QX');
+      expect(user.username, 'sara');
       expect(user.firstName, 'Sara');
     });
 
@@ -97,39 +73,19 @@ void main() {
       await api.createProfile(
         saraSession.copyWith(role: UserRole.venueManager),
         'Omar',
+        'omar',
       );
       expect(((body as Map)['users/uid-sara'] as Map)['role'], 'venueManager');
     });
 
-    test('tries a new code when the rules refuse a taken one', () async {
-      final bodies = <Map<String, dynamic>>[];
-      final api = usersApi((r) async {
-        bodies.add(jsonDecode(r.body) as Map<String, dynamic>);
-        return bodies.length == 1
-            ? json({'error': 'Permission denied'}, 401)
-            : json(bodies.last);
-      }, codes: 'K7P2QXABCDEF');
-
-      final user = await api.createProfile(saraSession, 'Sara');
-
-      expect(bodies, hasLength(2));
-      expect(bodies[0].keys, contains('friendCodes/K7P2QX'));
-      expect(bodies[1].keys, contains('friendCodes/ABCDEF'));
-      expect((bodies[1]['users/uid-sara'] as Map)['friendCode'], 'ABCDEF');
-      expect(user.friendCode, 'ABCDEF');
-    });
-
-    test('gives up after 3 refused codes', () async {
-      var calls = 0;
-      final api = usersApi((r) async {
-        calls++;
-        return json({'error': 'Permission denied'}, 401);
-      });
+    test('a taken username (refused by the rules) throws', () async {
+      final api = usersApi(
+        (r) async => json({'error': 'Permission denied'}, 401),
+      );
       await expectLater(
-        api.createProfile(saraSession, 'Sara'),
+        api.createProfile(saraSession, 'Sara', 'sara'),
         throwsA(isA<DbException>()),
       );
-      expect(calls, UsersApi.maxCodeTries);
     });
 
     test('no connection is not retried', () async {
@@ -139,7 +95,7 @@ void main() {
         throw http.ClientException('offline');
       });
       await expectLater(
-        api.createProfile(saraSession, 'Sara'),
+        api.createProfile(saraSession, 'Sara', 'sara'),
         throwsA(isA<http.ClientException>()),
       );
       expect(calls, 1);
@@ -152,22 +108,11 @@ void main() {
         return json({'error': 'boom'}, 500);
       });
       await expectLater(
-        api.createProfile(saraSession, 'Sara'),
+        api.createProfile(saraSession, 'Sara', 'sara'),
         throwsA(isA<DbException>()),
       );
       expect(calls, 1);
     });
-  });
-
-  test('friend codes use only the allowed letters', () {
-    final api = UsersApi(
-      DbApi(baseUrl: dbUrl, client: MockClient((_) async => json(null))),
-      random: Random(7),
-    );
-    final pattern = RegExp(r'^[A-HJ-NP-Z2-9]{6}$');
-    for (var i = 0; i < 200; i++) {
-      expect(api.newFriendCode(), matches(pattern));
-    }
   });
 
   group('fetch', () {
@@ -179,7 +124,7 @@ void main() {
           'name': 'Sara Hassan',
           'email': 'sara@5rooga.test',
           'role': 'member',
-          'friendCode': 'K7P2QX',
+          'username': 'sara',
           'createdAt': '2026-11-15T18:02:11.000Z',
           'friends': {
             'uid-omar': {'name': 'Omar'},
@@ -192,7 +137,7 @@ void main() {
 
       expect(url.path, '/users/uid-sara.json');
       expect(profile!.user.name, 'Sara Hassan');
-      expect(profile.user.friendCode, 'K7P2QX');
+      expect(profile.user.username, 'sara');
       expect([for (final f in profile.friends) f.name], ['Ali', 'Omar']);
       expect([for (final f in profile.friends) f.id], ['uid-ali', 'uid-omar']);
       expect([for (final f in profile.friends) f.colorIndex], [1, 2]);
@@ -266,29 +211,29 @@ void main() {
           'expiresIn': '3600',
         });
       }
-      return json(jsonDecode(r.body));
+      return json(r.method == 'GET' ? null : jsonDecode(r.body));
     });
     final db = DbApi(baseUrl: dbUrl, client: client);
     final services = Services(
       db: db,
       auth: AuthApi(apiKey: 'test-key', client: client, now: () => now),
-      users: UsersApi(db, random: FakeRandom('K7P2QX'), now: () => now),
+      users: UsersApi(db, now: () => now),
     );
     final auth = AuthProvider(services, clock: FixedClock(now));
     addTearDown(auth.dispose);
 
     await auth.signUp(
       name: 'Sara',
+      username: 'sara',
       email: 'sara@5rooga.test',
       password: 'secret1',
-      role: UserRole.member,
     );
 
     final patch = requests.singleWhere((r) => r.method == 'PATCH');
     expect(patch.url.toString(), '$dbUrl/.json?auth=id-1');
     expect((jsonDecode(patch.body) as Map).keys, [
       'users/uid-sara',
-      'friendCodes/K7P2QX',
+      'usernames/sara',
     ]);
     expect(auth.needsProfile, isFalse);
   });

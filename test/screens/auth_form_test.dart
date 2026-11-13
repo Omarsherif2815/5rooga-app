@@ -5,12 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:rooga/models/models.dart';
 import 'package:rooga/providers/auth_provider.dart';
 import 'package:rooga/providers/user_provider.dart';
 import 'package:rooga/router.dart';
 import 'package:rooga/screens/shell/app_shell.dart';
-import 'package:rooga/screens/venue/venue_setup_screen.dart';
 import 'package:rooga/screens/venue/venue_shell.dart';
 import 'package:rooga/screens/welcome/auth_form_screen.dart';
 import 'package:rooga/services/auth_api.dart';
@@ -44,6 +42,8 @@ http.Response signedIn(String uid, String email) => json({
   'expiresIn': '3600',
 });
 
+final offlineMessage = const AuthException(AuthException.network).message;
+
 bool isAuth(http.Request r) => r.url.host == 'identitytoolkit.googleapis.com';
 
 /// Live services whose every request (Auth and database) goes to [handler].
@@ -55,13 +55,11 @@ Services liveServices(Handler handler) {
   );
 }
 
-/// Opens the form in live mode, as Welcome does, with [role].
+/// Opens the sign-in page in live mode.
 Future<AuthProvider> openForm(
   WidgetTester tester,
   Handler handler, {
-  UserRole role = UserRole.member,
   CreateProfile? createProfile,
-  ThemeMode mode = ThemeMode.light,
 }) async {
   final services = liveServices(handler);
   final auth = AuthProvider(
@@ -69,14 +67,7 @@ Future<AuthProvider> openForm(
     clock: FixedClock(now),
     createProfile: createProfile,
   );
-  await pumpRoute(
-    tester,
-    Routes.authForm,
-    arguments: role,
-    services: services,
-    auth: auth,
-    mode: mode,
-  );
+  await pumpRoute(tester, Routes.auth, services: services, auth: auth);
   return auth;
 }
 
@@ -96,38 +87,50 @@ Future<void> tapButton(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> chooseSignIn(WidgetTester tester) async {
+Future<void> chooseMode(WidgetTester tester, String label) async {
   await tester.tap(
     find.descendant(
       of: find.byWidgetPredicate((w) => w is SegmentedButton),
-      matching: find.text('Sign in'),
+      matching: find.text(label),
     ),
   );
   await tester.pumpAndSettle();
 }
 
+Future<void> chooseSignIn(WidgetTester tester) => chooseMode(tester, 'Sign in');
+
+Future<void> chooseCreateAccount(WidgetTester tester) =>
+    chooseMode(tester, 'Create account');
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('AuthFormScreen', () {
-    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('shows the create-account form (${mode.name})', (
-        tester,
-      ) async {
-        final auth = await openForm(
-          tester,
-          (_) async => json(null),
-          mode: mode,
-        );
-        expect(find.text('Create your account'), findsOneWidget);
-        expect(find.byKey(const Key('name')), findsOneWidget);
-        expect(find.byKey(const Key('email')), findsOneWidget);
-        expect(find.byKey(const Key('password')), findsOneWidget);
-        expect(find.byTooltip('Show password'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-        await finish(tester, auth);
-      });
-    }
+    testWidgets('opens on sign in, with a note for venue managers', (
+      tester,
+    ) async {
+      final auth = await openForm(tester, (_) async => json(null));
+      expect(find.text('Welcome back'), findsOneWidget);
+      expect(
+        find.text(
+          'Venue managers: sign in with the account the 5rooga team gave you.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('name')), findsNothing);
+      // No way to make a manager account, and no demo buttons.
+      expect(find.text('Manage a venue'), findsNothing);
+      expect(find.text('Try the demo as Youssef'), findsNothing);
+
+      await chooseCreateAccount(tester);
+      expect(find.text('Create your account'), findsOneWidget);
+      expect(find.byKey(const Key('name')), findsOneWidget);
+      expect(find.byKey(const Key('email')), findsOneWidget);
+      expect(find.byKey(const Key('password')), findsOneWidget);
+      expect(find.byTooltip('Show password'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await finish(tester, auth);
+    });
 
     testWidgets('empty email and short password show field errors', (
       tester,
@@ -153,6 +156,7 @@ void main() {
       tester,
     ) async {
       final auth = await openForm(tester, (_) async => json(null));
+      await chooseCreateAccount(tester);
       await enter(tester, 'name', '   ');
       await enter(tester, 'email', 'sara@example');
       await enter(tester, 'password', 'secret1');
@@ -167,31 +171,39 @@ void main() {
       await finish(tester, auth);
     });
 
-    testWidgets('EMAIL_EXISTS shows its SnackBar', (tester) async {
+    testWidgets('EMAIL_EXISTS shows its error above the button', (
+      tester,
+    ) async {
       final auth = await openForm(
         tester,
         (_) async => firebaseError('EMAIL_EXISTS'),
       );
+      await chooseCreateAccount(tester);
       await enter(tester, 'name', 'Sara');
+      await enter(tester, 'username', 'sara');
       await enter(tester, 'email', 'sara@example.com');
       await enter(tester, 'password', 'secret1');
       await tapButton(tester, 'Create account');
 
       expect(
-        find.descendant(
-          of: find.byType(SnackBar),
-          matching: find.text(
-            'That email already has an account. Sign in instead.',
-          ),
-        ),
+        find.text('That email already has an account. Sign in instead.'),
         findsOneWidget,
+      );
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byIcon(Icons.error_outline), findsOneWidget);
+
+      // Switching mode clears it.
+      await chooseSignIn(tester);
+      expect(
+        find.text('That email already has an account. Sign in instead.'),
+        findsNothing,
       );
       expect(auth.isSignedIn, isFalse);
       expect(find.byType(AuthFormScreen), findsOneWidget);
       await finish(tester, auth);
     });
 
-    testWidgets('wrong password and no connection show their SnackBars', (
+    testWidgets('wrong password and no connection show inline errors', (
       tester,
     ) async {
       var offline = false;
@@ -207,7 +219,7 @@ void main() {
 
       offline = true;
       await tapButton(tester, 'Sign in');
-      expect(find.text('No internet connection.'), findsOneWidget);
+      expect(find.text(offlineMessage), findsOneWidget);
       expect(find.text('Wrong email or password.'), findsNothing);
       await finish(tester, auth);
     });
@@ -219,7 +231,9 @@ void main() {
         tester,
         (_) async => firebaseError('INVALID_EMAIL'),
       );
+      await chooseCreateAccount(tester);
       await enter(tester, 'name', 'Sara');
+      await enter(tester, 'username', 'sara');
       await enter(tester, 'email', 'sara@example.com');
       await enter(tester, 'password', 'secret1');
       await tapButton(tester, 'Create account');
@@ -238,7 +252,9 @@ void main() {
     testWidgets('the button shows progress while waiting', (tester) async {
       final answer = Completer<http.Response>();
       final auth = await openForm(tester, (_) => answer.future);
+      await chooseCreateAccount(tester);
       await enter(tester, 'name', 'Sara');
+      await enter(tester, 'username', 'sara');
       await enter(tester, 'email', 'sara@example.com');
       await enter(tester, 'password', 'secret1');
       await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
@@ -262,10 +278,12 @@ void main() {
       final auth = await openForm(
         tester,
         (r) async => signedIn('uid-sara', 'sara@example.com'),
-        createProfile: (session, name) async =>
+        createProfile: (session, name, _) async =>
             created.add('${session.uid} $name ${session.role.name}'),
       );
+      await chooseCreateAccount(tester);
       await enter(tester, 'name', ' Sara ');
+      await enter(tester, 'username', 'sara');
       await enter(tester, 'email', ' sara@example.com ');
       await enter(tester, 'password', 'secret1');
       await tapButton(tester, 'Create account');
@@ -277,31 +295,7 @@ void main() {
       await finish(tester, auth);
     });
 
-    testWidgets('a new venue manager keeps the role and goes to setup', (
-      tester,
-    ) async {
-      final auth = await openForm(
-        tester,
-        (r) async => signedIn('uid-omar', 'omar@example.com'),
-        role: UserRole.venueManager,
-        createProfile: (session, name) async {},
-      );
-      expect(
-        find.text('You are signing up as a venue manager.'),
-        findsOneWidget,
-      );
-      await enter(tester, 'name', 'Omar');
-      await enter(tester, 'email', 'omar@example.com');
-      await enter(tester, 'password', 'secret1');
-      await tapButton(tester, 'Create account');
-
-      expect(auth.session?.role, UserRole.venueManager);
-      // No venue yet: the venue setup, not the venue's tabs.
-      expect(find.byType(VenueSetupScreen), findsOneWidget);
-      await finish(tester, auth);
-    });
-
-    testWidgets('sign-in uses the role from the database, not Welcome', (
+    testWidgets('a manager signs in with the admin-made account', (
       tester,
     ) async {
       final auth = await openForm(tester, (r) async {
@@ -322,9 +316,7 @@ void main() {
       await finish(tester, auth);
     });
 
-    testWidgets('a missing profile asks for the name and role again', (
-      tester,
-    ) async {
+    testWidgets('a missing profile asks for the name again', (tester) async {
       final created = <String>[];
       final auth = await openForm(
         tester,
@@ -332,7 +324,7 @@ void main() {
           if (isAuth(r)) return signedIn('uid-ali', 'ali@example.com');
           return json(null); // users/uid-ali does not exist
         },
-        createProfile: (session, name) async =>
+        createProfile: (session, name, _) async =>
             created.add('$name ${session.role.name}'),
       );
       await chooseSignIn(tester);
@@ -346,17 +338,18 @@ void main() {
       expect(find.text('Enter your name.'), findsOneWidget);
 
       await enter(tester, 'name', 'Ali');
-      await tester.tap(find.text('Manage a venue'));
-      await tester.pumpAndSettle();
+
+      await enter(tester, 'username', 'sara');
       await tapButton(tester, 'Save and continue');
 
-      expect(created, ['Ali venueManager']);
+      // A new profile is always a member's.
+      expect(created, ['Ali member']);
       expect(auth.needsProfile, isFalse);
-      expect(find.byType(VenueSetupScreen), findsOneWidget);
+      expect(find.byType(MemberShell), findsOneWidget);
       await finish(tester, auth);
     });
 
-    testWidgets('a failed profile save shows a SnackBar and stays', (
+    testWidgets('a failed profile save shows an error and stays', (
       tester,
     ) async {
       var fail = true;
@@ -365,11 +358,13 @@ void main() {
         // The profile step reads users/uid-sara first: it isn't there.
         (r) async =>
             isAuth(r) ? signedIn('uid-sara', 'sara@example.com') : json(null),
-        createProfile: (session, name) async {
+        createProfile: (session, name, _) async {
           if (fail) throw http.ClientException('no network');
         },
       );
+      await chooseCreateAccount(tester);
       await enter(tester, 'name', 'Sara');
+      await enter(tester, 'username', 'sara');
       await enter(tester, 'email', 'sara@example.com');
       await enter(tester, 'password', 'secret1');
       await tapButton(tester, 'Create account');
@@ -379,7 +374,7 @@ void main() {
       expect(find.text('Finish your profile'), findsOneWidget);
 
       await tapButton(tester, 'Save and continue');
-      expect(find.text('No internet connection.'), findsOneWidget);
+      expect(find.text(offlineMessage), findsOneWidget);
       expect(find.text('Finish your profile'), findsOneWidget);
 
       fail = false;
@@ -389,42 +384,84 @@ void main() {
     });
   });
 
-  group('WelcomeScreen in live mode', () {
-    testWidgets('the cards open the form with the chosen role', (tester) async {
-      final services = liveServices((_) async => json(null));
-      final auth = AuthProvider(services, clock: FixedClock(now));
-      await pumpRoute(tester, Routes.auth, services: services, auth: auth);
-      expect(
-        find.text('You sign in with your email and password next.'),
-        findsOneWidget,
-      );
+  group('Forgot password', () {
+    testWidgets('sends the reset email for the typed address', (tester) async {
+      final sent = <Object?>[];
+      final auth = await openForm(tester, (r) async {
+        sent.add(jsonDecode(r.body));
+        return json({'email': 'sara@example.com'});
+      });
+      await enter(tester, 'email', 'sara@example.com');
+      await tester.tap(find.text('Forgot password?'));
+      await tester.pumpAndSettle();
 
-      await tester.tap(find.text('I manage a venue'));
+      expect(find.text('Reset your password'), findsOneWidget);
+      await tester.tap(find.text('Send link'));
       await tester.pumpAndSettle();
-      expect(find.byType(AuthFormScreen), findsOneWidget);
-      expect(
-        find.text('You are signing up as a venue manager.'),
-        findsOneWidget,
-      );
 
-      await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text("I'm going out with friends"));
-      await tester.pumpAndSettle();
+      expect(sent, [
+        {'requestType': 'PASSWORD_RESET', 'email': 'sara@example.com'},
+      ]);
+      expect(find.text('Reset your password'), findsNothing);
       expect(
-        find.text('You are signing up to go out with friends.'),
+        find.text(
+          'If sara@example.com has an account, a reset link is on its way. '
+          'Check your email.',
+        ),
         findsOneWidget,
       );
       await finish(tester, auth);
     });
 
-    testWidgets('demo mode still goes straight in', (tester) async {
+    testWidgets('checks the email and shows a lost connection', (tester) async {
+      final auth = await openForm(
+        tester,
+        (_) async => throw http.ClientException('offline'),
+      );
+      await tester.tap(find.text('Forgot password?'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send link'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter your email.'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('resetEmail')), 'a@b.co');
+      await tester.tap(find.text('Send link'));
+      await tester.pumpAndSettle();
+      expect(find.text(offlineMessage), findsOneWidget);
+      expect(find.text('Reset your password'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reset your password'), findsNothing);
+      await finish(tester, auth);
+    });
+
+    testWidgets('is only offered when signing in', (tester) async {
+      final auth = await openForm(tester, (_) async => json(null));
+      expect(find.text('Forgot password?'), findsOneWidget);
+      await chooseCreateAccount(tester);
+      expect(find.text('Forgot password?'), findsNothing);
+      await finish(tester, auth);
+    });
+  });
+
+  group('demo mode', () {
+    testWidgets('shows two demo buttons instead of the form', (tester) async {
       await pumpRoute(tester, Routes.auth);
-      expect(find.textContaining('Demo version'), findsOneWidget);
-      await tester.tap(find.text("I'm going out with friends"));
+      expect(find.byKey(const Key('email')), findsNothing);
+      expect(find.text('Try the demo as Café Nile'), findsOneWidget);
+      await tester.tap(find.text('Try the demo as Youssef'));
       await tester.pumpAndSettle();
       expect(find.byType(MemberShell), findsOneWidget);
       expect(find.byType(AuthFormScreen), findsNothing);
+    });
+
+    testWidgets('Café Nile opens the venue', (tester) async {
+      await pumpRoute(tester, Routes.auth);
+      await tester.tap(find.text('Try the demo as Café Nile'));
+      await tester.pumpAndSettle();
+      expect(find.byType(VenueShell), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

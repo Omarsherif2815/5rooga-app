@@ -47,11 +47,3 @@ export function allSettled(outing) {
       statuses[id] === 'paidCash',
   );
 }
-
-// True when the venue has a manager on 5rooga (venueManagers/{venueId} exists).
-// `database` is the admin database (from firebaseAdmin.db()).
-export async function hasManager(database, venueId) {
-  if (!venueId) return false;
-  const snap = await database.ref(`venueManagers/${venueId}`).get();
-  return snap.exists();
-}

@@ -20,19 +20,13 @@ void main() {
   final noNetwork = MockClient((_) async => fail('no upload expected'));
 
   /// Opens the dish editor for a new dish over [venues].
-  Future<void> openEditor(
-    WidgetTester tester,
-    VenuesProvider venues, {
-    ThemeMode mode = ThemeMode.light,
-  }) async {
+  Future<void> openEditor(WidgetTester tester, VenuesProvider venues) async {
     usePhoneScreen(tester);
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: venues,
         child: MaterialApp(
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          themeMode: mode,
+          theme: AppTheme.dark,
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
@@ -48,19 +42,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('live without Cloudinary hides the photo button with a note '
-        '(${mode.name})', (tester) async {
-      await openEditor(
-        tester,
-        VenuesProvider([FakeData.cafeNile], VenuesApi(db)),
-        mode: mode,
-      );
-      expect(find.text('Add a dish'), findsOneWidget);
-      expect(find.text('Add a photo'), findsNothing);
-      expect(find.text('Dish photos aren\'t set up yet.'), findsOneWidget);
-    });
-  }
+  testWidgets('live without Cloudinary hides the photo button with a note', (
+    tester,
+  ) async {
+    await openEditor(
+      tester,
+      VenuesProvider([FakeData.cafeNile], VenuesApi(db)),
+    );
+    expect(find.text('Add a dish'), findsOneWidget);
+    expect(find.text('Add a photo'), findsNothing);
+    expect(find.text('Dish photos aren\'t set up yet.'), findsOneWidget);
+  });
 
   testWidgets('live with Cloudinary offers the photo button', (tester) async {
     final cloudinary = CloudinaryApi(

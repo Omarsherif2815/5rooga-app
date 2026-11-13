@@ -32,9 +32,7 @@ void main() {
       ChangeNotifierProvider.value(
         value: venues,
         child: MaterialApp(
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          themeMode: ThemeMode.dark,
+          theme: AppTheme.dark,
           scaffoldMessengerKey: messengerKey,
           builder: (context, child) =>
               ErrorSnackListener(messengerKey: messengerKey, child: child!),
@@ -55,7 +53,7 @@ void main() {
     expect(venues.byId('cafe-nile').menu.first.available, isFalse);
 
     // Another change notifies again, but the message isn't shown twice.
-    venues.addVenue(FakeData.cafeNile);
+    venues.setHere(30.06, 31.22);
     // Let the SnackBar finish showing, time out (4 s) and hide.
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 5));

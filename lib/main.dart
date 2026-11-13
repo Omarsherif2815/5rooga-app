@@ -9,7 +9,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
-import 'providers/settings_provider.dart';
 import 'services/env.dart';
 import 'services/local_cache.dart';
 import 'services/push_service.dart';
@@ -60,7 +59,7 @@ Future<void> main() async {
   // venue, or no profile yet). A slow network must not keep the app on the
   // splash screen: after 3 seconds it starts anyway, and the rest finishes
   // in the background. RoogaApp then moves to the right page by itself
-  // (SessionRedirect), e.g. back to Welcome when the refresh is refused.
+  // (SessionRedirect), e.g. back to sign in when the refresh is refused.
   final auth = AuthProvider(services);
   try {
     await auth
@@ -75,15 +74,10 @@ Future<void> main() async {
     debugPrint('Restoring the session failed: $e');
   }
 
-  // The saved light/dark choice, so the first frame already uses it.
-  final settings = SettingsProvider();
-  await settings.load();
-
   runApp(
     RoogaApp(
       services: services,
       auth: auth,
-      settings: settings,
       initialRoute: initialRouteFor(auth),
     ),
   );

@@ -19,32 +19,23 @@ Future<void> tapText(WidgetTester tester, String text) async {
 
 void main() {
   group('photo menu', () {
-    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('sections, popular picks and sold out (${mode.name})', (
-        tester,
-      ) async {
-        await pumpRoute(
-          tester,
-          Routes.menu,
-          arguments: 'friday-dinner',
-          mode: mode,
-        );
+    testWidgets('sections, popular picks and sold out', (tester) async {
+      await pumpRoute(tester, Routes.menu, arguments: 'friday-dinner');
 
-        expect(find.text('Popular at your table'), findsOneWidget);
-        expect(find.widgetWithText(ChoiceChip, 'Starters'), findsOneWidget);
-        expect(find.widgetWithText(ChoiceChip, 'Drinks'), findsOneWidget);
-        // Already in my order: the mixed grill and the lemon mint.
-        expect(find.text('2 items · 380 EGP'), findsOneWidget);
+      expect(find.text('Popular at your table'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Starters'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Drinks'), findsOneWidget);
+      // Already in my order: the mixed grill and the lemon mint.
+      expect(find.text('2 items · 380 EGP'), findsOneWidget);
 
-        await tester.scrollUntilVisible(
-          find.text('Sold out today'),
-          200,
-          scrollable: verticalList,
-        );
-        expect(find.text('Sold out today'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
+      await tester.scrollUntilVisible(
+        find.text('Sold out today'),
+        200,
+        scrollable: verticalList,
+      );
+      expect(find.text('Sold out today'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('a section chip jumps to that section', (tester) async {
       await pumpRoute(tester, Routes.menu, arguments: 'friday-dinner');
@@ -99,15 +90,17 @@ void main() {
   });
 
   group('home', () {
-    testWidgets('Next up shows the soonest outing that needs you', (
+    testWidgets('Needs you lists what is waiting, without the invites', (
       tester,
     ) async {
       await pumpRoute(tester, Routes.home);
 
-      expect(find.text('NEXT UP'), findsOneWidget);
-      expect(find.text('Pay your deposit'), findsOneWidget);
+      expect(find.text('NEEDS YOU'), findsOneWidget);
+      expect(find.text('Pay your deposit for Friday dinner'), findsOneWidget);
+      expect(find.text('Vote on a place for Escape room'), findsOneWidget);
+      expect(find.text('Mariam invited you to Bowling night'), findsNothing);
 
-      await tapText(tester, 'Pay your deposit');
+      await tapText(tester, 'Pay your deposit for Friday dinner');
       expect(find.text('Outing'), findsOneWidget);
     });
 

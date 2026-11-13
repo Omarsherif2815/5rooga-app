@@ -10,10 +10,7 @@ import 'package:rooga/providers/auth_provider.dart';
 import 'package:rooga/providers/user_provider.dart';
 import 'package:rooga/router.dart';
 import 'package:rooga/screens/shell/app_shell.dart';
-import 'package:rooga/screens/venue/venue_setup_screen.dart';
-import 'package:rooga/screens/venue/venue_shell.dart';
 import 'package:rooga/screens/welcome/auth_form_screen.dart';
-import 'package:rooga/screens/welcome/welcome_screen.dart';
 import 'package:rooga/services/auth_api.dart';
 import 'package:rooga/services/db_api.dart';
 import 'package:rooga/services/services.dart';
@@ -119,7 +116,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('guards without a profile', () {
-    test('every page shows the name and role step', () async {
+    test('every page shows the name step', () async {
       final firebase = FakeFirebase(); // users/uid-member is missing
       final auth = authFor(firebase, session(UserRole.member));
       await auth.restore();
@@ -131,21 +128,24 @@ void main() {
         Routes.home,
         Routes.profile,
         Routes.manage,
-        Routes.manageSetup,
       ]) {
-        expect(guardRoute(name, auth), Routes.authForm, reason: name);
+        expect(guardRoute(name, auth), Routes.auth, reason: name);
       }
-      expect(initialRouteFor(auth), Routes.authForm);
+      expect(initialRouteFor(auth), Routes.auth);
       auth.dispose();
     });
   });
 
   group('SessionRedirect', () {
-    testWidgets('a refused refresh leaves the signed-in pages for Welcome', (
+    testWidgets('a refused refresh leaves the signed-in pages for sign in', (
       tester,
     ) async {
       final firebase = FakeFirebase()
-        ..profiles['users/uid-member'] = {'name': 'Sara', 'role': 'member'};
+        ..profiles['users/uid-member'] = {
+          'name': 'Sara',
+          'role': 'member',
+          'username': 'sara',
+        };
       final auth = authFor(firebase, session(UserRole.member));
       await tester.runAsync(auth.restore);
       await startApp(tester, auth);
@@ -158,21 +158,21 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(auth.isSignedIn, isFalse);
-      expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect(find.byType(AuthFormScreen), findsOneWidget);
       expect(find.byType(MemberShell, skipOffstage: false), findsNothing);
       expect(canGoBack(tester), isFalse);
       expect(tester.takeException(), isNull);
       await finish(tester, auth);
     });
 
-    testWidgets('a restore that ends after Welcome showed opens Home', (
+    testWidgets('a restore that ends after sign in showed opens Home', (
       tester,
     ) async {
       final firebase = FakeFirebase();
       final auth = authFor(firebase, session(UserRole.member));
       // main() gave up waiting: the app starts signed out.
       await startApp(tester, auth);
-      expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect(find.byType(AuthFormScreen), findsOneWidget);
 
       await tester.runAsync(auth.restore);
       await tester.pumpAndSettle();
@@ -188,7 +188,7 @@ void main() {
       final firebase = FakeFirebase();
       final auth = authFor(
         firebase,
-        session(UserRole.venueManager), // users/uid-venueManager is missing
+        session(UserRole.member), // users/uid-member is missing
       );
       await tester.runAsync(() async {
         await auth.restore();
@@ -200,11 +200,6 @@ void main() {
       expect(find.text('Finish your profile'), findsOneWidget);
       expect(find.byKey(const Key('email')), findsNothing);
       expect(find.byTooltip('Back'), findsNothing);
-      // The role picked at sign-up is kept.
-      final role = tester.widget<SegmentedButton<UserRole>>(
-        find.byType(SegmentedButton<UserRole>),
-      );
-      expect(role.selected, {UserRole.venueManager});
 
       // Back can't leave the step.
       await tester.binding.handlePopRoute();
@@ -216,7 +211,7 @@ void main() {
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
       expect(auth.isSignedIn, isFalse);
-      expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect(find.byType(AuthFormScreen), findsOneWidget);
       await finish(tester, auth);
     });
 
@@ -234,32 +229,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Finish your profile'), findsOneWidget);
-      expect(canGoBack(tester), isFalse);
-      await finish(tester, auth);
-    });
-
-    testWidgets('a venue found in the profile leaves the setup', (
-      tester,
-    ) async {
-      // The claim landed, but its answer was lost: the saved session has
-      // no venue, users/{uid} has one.
-      final firebase = FakeFirebase()
-        ..profiles['users/uid-venueManager'] = {
-          'name': 'Omar',
-          'role': 'venueManager',
-          'venueId': 'strike-alley',
-        };
-      final auth = authFor(firebase, session(UserRole.venueManager));
-      await tester.runAsync(auth.restore);
-      await startApp(tester, auth);
-      expect(find.byType(VenueSetupScreen), findsOneWidget);
-
-      await tester.runAsync(auth.syncProfile);
-      await tester.pumpAndSettle();
-
-      expect(auth.session!.venueId, 'strike-alley');
-      expect(find.byType(VenueShell), findsOneWidget);
-      expect(find.text('Strike Alley Maadi · venue manager'), findsOneWidget);
       expect(canGoBack(tester), isFalse);
       await finish(tester, auth);
     });
@@ -291,19 +260,14 @@ void main() {
 
     testWidgets('signing in from the form lands on Home once', (tester) async {
       final firebase = FakeFirebase()
-        ..profiles['users/uid-member'] = {'name': 'Sara', 'role': 'member'};
+        ..profiles['users/uid-member'] = {
+          'name': 'Sara',
+          'role': 'member',
+          'username': 'sara',
+        };
       final auth = authFor(firebase, null);
       await startApp(tester, auth);
 
-      await tester.tap(find.text("I'm going out with friends"));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byWidgetPredicate((w) => w is SegmentedButton),
-          matching: find.text('Sign in'),
-        ),
-      );
-      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('email')), 'a@example.com');
       await tester.enterText(find.byKey(const Key('password')), 'secret1');
       final button = find.widgetWithText(FilledButton, 'Sign in');

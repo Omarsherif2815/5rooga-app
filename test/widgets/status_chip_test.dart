@@ -23,31 +23,26 @@ void main() {
     );
   });
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('the new chips show their label (${mode.name})', (
+  testWidgets('the new chips show their label', (tester) async {
+    await pumpThemed(
       tester,
-    ) async {
-      await pumpThemed(
-        tester,
-        const Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                StatusChip(ChipStatus.waiting),
-                StatusChip(ChipStatus.notAccepted),
-                StatusChip(ChipStatus.settled),
-                StatusChip(ChipStatus.cancelled),
-              ],
-            ),
+      const Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              StatusChip(ChipStatus.waiting),
+              StatusChip(ChipStatus.notAccepted),
+              StatusChip(ChipStatus.settled),
+              StatusChip(ChipStatus.cancelled),
+            ],
           ),
         ),
-        mode: mode,
-      );
-      for (final label in ['Waiting', 'Not accepted', 'Settled', 'Cancelled']) {
-        expect(find.text(label), findsOneWidget);
-      }
-      expect(tester.takeException(), isNull);
-    });
-  }
+      ),
+    );
+    for (final label in ['Waiting', 'Not accepted', 'Settled', 'Cancelled']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
 }

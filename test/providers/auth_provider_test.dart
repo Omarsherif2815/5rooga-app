@@ -290,7 +290,7 @@ void main() {
 
     test('the role and venue come from the profile and are saved', () async {
       // Saved as Café Nile's manager, but the profile says Strike Alley
-      // (e.g. claimed on another phone).
+      // (e.g. the admin moved them to another venue).
       final (auth, _) = await restored(
         () => {'name': 'Sara', 'role': 'venueManager', 'venueId': 'strike'},
       );
@@ -354,17 +354,17 @@ void main() {
               ? json(signInBody)
               : json(null),
         ),
-        createProfile: (session, name) async =>
+        createProfile: (session, name, _) async =>
             written.add('$name ${session.role.name}'),
       );
       await auth.signIn(email: 'sara@example.com', password: 'secret1');
       expect(auth.needsProfile, isTrue);
 
-      await auth.completeProfile(name: 'Sara', role: UserRole.venueManager);
+      await auth.completeProfile(name: 'Sara', username: 'sara');
 
-      expect(written, ['Sara venueManager']);
+      expect(written, ['Sara member']);
       expect(auth.needsProfile, isFalse);
-      expect(auth.session!.role, UserRole.venueManager);
+      expect(auth.session!.role, UserRole.member);
       auth.dispose();
     });
 
@@ -378,13 +378,13 @@ void main() {
               ? json(signInBody)
               : json(profile),
         ),
-        createProfile: (session, name) async {
+        createProfile: (session, name, _) async {
           written.add(name);
           if (written.length == 1) {
             profile = {
               'name': name,
               'role': session.role.name,
-              'friendCode': 'K7P2QX',
+              'username': 'sara',
             };
             throw http.ClientException('connection closed');
           }
@@ -392,19 +392,64 @@ void main() {
       );
       await auth.signUp(
         name: 'Sara',
+        username: 'sara',
         email: 'sara@example.com',
         password: 'secret1',
-        role: UserRole.member,
       );
       expect(auth.needsProfile, isTrue);
 
-      // A different role on the step: the rules would refuse it, and a
-      // second write would leave a second friend code. Neither happens.
-      await auth.completeProfile(name: 'Sara H', role: UserRole.venueManager);
+      // The profile is kept as it is; nothing is written again.
+      await auth.completeProfile(name: 'Sara H', username: 'sara');
 
       expect(written, ['Sara']);
       expect(auth.needsProfile, isFalse);
       expect(auth.session!.role, UserRole.member);
+      auth.dispose();
+    });
+
+    test('an older account without a username picks one', () async {
+      final patches = <Object?>[];
+      final client = MockClient((r) async {
+        if (r.url.host == 'identitytoolkit.googleapis.com') {
+          return json(signInBody);
+        }
+        if (r.method == 'PATCH') {
+          patches.add(jsonDecode(r.body));
+          return json(jsonDecode(r.body));
+        }
+        return json(switch (r.url.path) {
+          '/users/uid-sara.json' => {'name': 'Sara', 'role': 'member'},
+          '/usernames/taken.json' => 'uid-omar',
+          _ => null,
+        });
+      });
+      final db = DbApi(baseUrl: dbUrl, client: client);
+      final auth = provider(
+        Services(
+          db: db,
+          auth: AuthApi(apiKey: 'test-key', client: client, now: () => now),
+          users: UsersApi(db),
+        ),
+      );
+      await auth.signIn(email: 'sara@example.com', password: 'secret1');
+      expect(auth.needsProfile, isTrue);
+      expect(auth.needsName, isFalse, reason: 'the profile is there');
+
+      await expectLater(
+        auth.completeProfile(name: '', username: 'taken'),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.code,
+            'code',
+            AuthException.usernameTaken,
+          ),
+        ),
+      );
+      await auth.completeProfile(name: '', username: 'sara');
+      expect(patches, [
+        {'users/uid-sara/username': 'sara', 'usernames/sara': 'uid-sara'},
+      ]);
+      expect(auth.needsProfile, isFalse);
       auth.dispose();
     });
 
@@ -418,12 +463,12 @@ void main() {
           if (offline) throw http.ClientException('offline');
           return json(null);
         }),
-        createProfile: (_, _) async => fail('nothing is written offline'),
+        createProfile: (_, _, _) async => fail('nothing is written offline'),
       );
       await auth.signIn(email: 'sara@example.com', password: 'secret1');
       offline = true;
       await expectLater(
-        auth.completeProfile(name: 'Sara', role: UserRole.member),
+        auth.completeProfile(name: 'Sara', username: 'sara'),
         throwsA(isA<http.ClientException>()),
       );
       expect(auth.needsProfile, isTrue);
@@ -593,12 +638,12 @@ void main() {
       expect(await savedJson(), isNull);
     });
 
-    test('signUp keeps the chosen role and writes the profile', () async {
+    test('signUp makes a member account and writes the profile', () async {
       Session? written;
       String? writtenName;
       final auth = provider(
         liveServices((_) async => json(signInBody)),
-        createProfile: (session, name) async {
+        createProfile: (session, name, _) async {
           written = session;
           writtenName = name;
         },
@@ -606,15 +651,15 @@ void main() {
 
       await auth.signUp(
         name: 'Sara Hany',
+        username: 'sara',
         email: 'sara@example.com',
         password: 'secret1',
-        role: UserRole.venueManager,
       );
 
       expect(written!.uid, 'uid-sara');
-      expect(written!.role, UserRole.venueManager);
+      expect(written!.role, UserRole.member);
       expect(writtenName, 'Sara Hany');
-      expect(auth.session!.role, UserRole.venueManager);
+      expect(auth.session!.role, UserRole.member);
       expect(auth.needsProfile, isFalse);
       expect(await savedJson(), isNotNull);
       auth.dispose();
@@ -623,13 +668,13 @@ void main() {
     test('a failed profile write still signs in, then asks again', () async {
       final auth = provider(
         liveServices((_) async => json(signInBody)),
-        createProfile: (_, _) async => throw http.ClientException('offline'),
+        createProfile: (_, _, _) async => throw http.ClientException('offline'),
       );
       await auth.signUp(
         name: 'Sara',
+        username: 'sara',
         email: 'sara@example.com',
         password: 'secret1',
-        role: UserRole.member,
       );
       expect(auth.isSignedIn, isTrue);
       expect(auth.needsProfile, isTrue);

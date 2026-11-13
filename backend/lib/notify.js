@@ -13,9 +13,8 @@ const isOrganizer = (o, c) => c.uid === o.organizerId;
 const isGoing = (o, c) => goingIds(o).includes(c.uid);
 // Anyone in the outing, also an invitee whose "no" was the last step missing.
 const isMember = (o, c) => Boolean(o.members?.[c.uid]);
+// Every venue has a manager (the admin links them), so the venue side is the manager.
 const isManager = (o, c) => Boolean(c.manager) && c.uid === c.manager;
-// The venue side: the manager, or the organizer when the venue has no manager.
-const isVenueSide = (o, c) => (c.manager ? c.uid === c.manager : isOrganizer(o, c));
 
 const venueName = (o) => o.venue?.name ?? 'The venue';
 const personName = (o, id) => o.members?.[id]?.name ?? 'Someone';
@@ -49,7 +48,7 @@ export const EVENTS = {
     body: (o) => `${o.name}: ${goingIds(o).length} people want to book.`,
   },
   bookingAccepted: {
-    who: isVenueSide,
+    who: isManager,
     ready: status('confirmed'),
     to: (o) => goingIds(o),
     route: '/outing',
@@ -78,8 +77,8 @@ export const EVENTS = {
   cashPending: {
     who: isGoing,
     ready: (o, c) => o.paymentStatuses?.[c.uid] === 'cashPending',
-    // Whoever confirms the cash: the manager, or the organizer without one.
-    to: (o, c) => [c.manager ?? o.organizerId],
+    // The manager confirms the cash.
+    to: (o, c) => [c.manager],
     route: '/manage/booking',
     title: 'Cash payment to confirm',
     body: (o, c) => `${personName(o, c.uid)} will pay cash for ${o.name}.`,
@@ -87,7 +86,7 @@ export const EVENTS = {
     subject: (c) => c.uid,
   },
   cashConfirmed: {
-    who: isVenueSide,
+    who: isManager,
     ready: (o, c) => c.to.every((id) => o.paymentStatuses?.[id] === 'paidCash'),
     to: (o, c) => c.to,
     route: '/bill',
@@ -95,7 +94,7 @@ export const EVENTS = {
     body: (o) => `${venueName(o)} confirmed your cash payment for ${o.name}.`,
   },
   settled: {
-    who: isVenueSide,
+    who: isManager,
     ready: status('settled'),
     to: (o) => [o.organizerId],
     route: '/bill',
@@ -170,17 +169,24 @@ export async function notifyEvent(database, push, uid, request, { internal = fal
   const entry = { ...message(event, outing, outingId, c), at: now.toISOString() };
   const id = inboxId(event, outingId, c);
 
+  const pushed = await deliver(database, push, people, id, entry);
+  return { ok: true, recipients: people.length, pushed };
+}
+
+// Writes `entry` into every person's inbox under `id` (one update), then
+// pushes it to their phones. Returns how many phones got it. Also used for
+// friend requests (lib/friends.js).
+export async function deliver(database, push, people, id, entry) {
   if (people.length > 0) {
     const update = {};
     for (const person of people) update[`notifications/${person}/${id}`] = entry;
     await database.ref().update(update);
   }
-
   let pushed = 0;
   if (push) {
     for (const person of people) pushed += await pushTo(database, push, person, entry);
   }
-  return { ok: true, recipients: people.length, pushed };
+  return pushed;
 }
 
 // Pushes to every phone of one person and removes dead tokens.
@@ -192,7 +198,7 @@ async function pushTo(database, push, uid, entry) {
   const result = await push.sendEachForMulticast({
     tokens,
     notification: { title: entry.title, body: entry.body },
-    data: { route: entry.route, outingId: entry.outingId, event: entry.event },
+    data: { route: entry.route, outingId: entry.outingId ?? '', event: entry.event },
     android: { priority: 'high' },
   });
   const dead = deadTokens(tokens, result.responses);
