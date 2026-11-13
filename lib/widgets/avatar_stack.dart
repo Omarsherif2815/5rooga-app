@@ -5,22 +5,16 @@ import '../theme/app_theme.dart';
 import 'person_avatar.dart';
 
 /// Small overlapping avatars of who's going, e.g. on cards. Shows up to
-/// [max] people and a "+N" for the rest. Screen readers hear the names.
+/// 4 people and a "+N" for the rest. Screen readers hear the names.
 class AvatarStack extends StatelessWidget {
-  const AvatarStack({
-    super.key,
-    required this.members,
-    this.size = 28,
-    this.max = 4,
-  });
+  const AvatarStack({super.key, required this.members, this.size = 28});
 
   final List<Member> members;
   final double size;
-  final int max;
 
   @override
   Widget build(BuildContext context) {
-    final shown = members.take(max).toList();
+    final shown = members.take(4).toList();
     final more = members.length - shown.length;
     final step = size * 0.7;
     final ring = context.colors.surface;

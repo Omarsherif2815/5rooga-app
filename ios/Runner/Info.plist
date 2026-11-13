@@ -3,9 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Take photos of your dishes for the menu.</string>
+	<string>Take a profile photo or photos of your dishes for the menu.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose photos of your dishes for the menu.</string>
+	<string>Choose a profile photo or photos of your dishes for the menu.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Show the places nearest to you first on Explore.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

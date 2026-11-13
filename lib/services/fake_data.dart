@@ -18,6 +18,8 @@ abstract final class FakeData {
     id: 'cafe-nile',
     name: 'Café Nile',
     area: 'Zamalek',
+    lat: 30.0609,
+    lng: 31.2234,
     kind: VenueKind.restaurant,
     needsPreorder: true,
     deposit: Money.egp(200),
@@ -104,6 +106,8 @@ abstract final class FakeData {
     id: 'sakia-rooftop',
     name: 'Sakia Rooftop',
     area: 'Garden City',
+    lat: 30.0366,
+    lng: 31.2317,
     kind: VenueKind.cafe,
     menu: [
       MenuItem(
@@ -140,6 +144,8 @@ abstract final class FakeData {
     id: 'strike-alley',
     name: 'Strike Alley Maadi',
     area: 'Maadi',
+    lat: 29.9602,
+    lng: 31.2569,
     kind: VenueKind.bowling,
     deposit: Money.egp(150),
   );
@@ -148,6 +154,8 @@ abstract final class FakeData {
     id: 'smash-padel',
     name: 'Zamalek Smash Padel',
     area: 'Zamalek',
+    lat: 30.0665,
+    lng: 31.2160,
     kind: VenueKind.padel,
     deposit: Money.egp(100),
   );
@@ -156,6 +164,8 @@ abstract final class FakeData {
     id: 'locked-room',
     name: 'The Locked Room',
     area: 'Heliopolis',
+    lat: 30.0911,
+    lng: 31.3225,
     kind: VenueKind.escapeRoom,
     deposit: Money.egp(250),
   );
@@ -164,6 +174,8 @@ abstract final class FakeData {
     id: 'puzzle-box',
     name: 'Puzzle Box',
     area: 'New Cairo',
+    lat: 30.0074,
+    lng: 31.4913,
     kind: VenueKind.escapeRoom,
     deposit: Money.egp(200),
   );
@@ -186,7 +198,7 @@ abstract final class FakeData {
     date: DateTime(2026, 11, 12, 20),
     tableLabel: 'table 7',
     organizerId: sara.id,
-    stage: OutingStage.deposits,
+    status: OutingStatus.deposits,
     isLive: true,
     members: const [youssef, sara, omar, ali],
     currentUserId: youssef.id,
@@ -218,7 +230,7 @@ abstract final class FakeData {
     name: 'Padel doubles',
     date: DateTime(2026, 11, 15, 21),
     organizerId: youssef.id,
-    stage: OutingStage.booked,
+    status: OutingStatus.confirmed,
     members: const [youssef, ali, omar, mariam],
     currentUserId: youssef.id,
     candidates: const [smashPadel],
@@ -232,7 +244,7 @@ abstract final class FakeData {
     name: 'Escape room',
     date: null,
     organizerId: 'ali',
-    stage: OutingStage.vote,
+    status: OutingStatus.vote,
     members: [youssef, ali, sara, mariam],
     currentUserId: 'youssef',
     candidates: [lockedRoom, puzzleBox],
@@ -249,7 +261,7 @@ abstract final class FakeData {
     name: 'Bowling night',
     date: DateTime(2026, 11, 14, 18),
     organizerId: mariam.id,
-    stage: OutingStage.deposits,
+    status: OutingStatus.deposits,
     members: const [youssef, mariam, sara, omar],
     currentUserId: youssef.id,
     candidates: const [strikeAlley],
@@ -259,4 +271,27 @@ abstract final class FakeData {
   );
 
   static final outings = [fridayDinner, padelDoubles, escapeRoom, bowlingNight];
+
+  /// The demo user's points history, newest first. Earlier outings (not
+  /// the ones above); together they make the demo balance of 240.
+  static final pointsHistory = [
+    PointsEntry(
+      id: 'h3',
+      points: -200,
+      label: 'Movie night',
+      at: DateTime(2026, 10, 24, 22),
+    ),
+    PointsEntry(
+      id: 'h2',
+      points: 264,
+      label: 'Padel tournament',
+      at: DateTime(2026, 10, 10, 21),
+    ),
+    PointsEntry(
+      id: 'h1',
+      points: 176,
+      label: 'Brunch by the Nile',
+      at: DateTime(2026, 9, 20, 13),
+    ),
+  ];
 }

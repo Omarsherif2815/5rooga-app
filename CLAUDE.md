@@ -20,8 +20,9 @@ Follows `5rooga — Implementation Plan.md` and the course lectures.
     except `firebase_core` + `firebase_messaging` in phase 5)
   - Vercel API (`backend/`): Gemini, payments, notifications. Secrets only in Vercel env vars
   - `.env` via `flutter_dotenv` (never committed), `shared_preferences`, `hive` for caching
-- Approved for the plan, added when their phase starts: `http`, `flutter_dotenv`, `shared_preferences`,
+- Added in phase 0 (approved by the plan): `http`, `flutter_dotenv`, `shared_preferences`,
   `hive`, `hive_flutter`, `geolocator`, `intl`
+- `.env` (from `.env.example`) holds DATABASE_URL etc. Without a DATABASE_URL the app uses fake data.
 - Screens use fake data until the phase that replaces it.
 - Tests: `flutter_test`
 
@@ -43,8 +44,10 @@ lib/
     app_theme.dart          # ThemeData for light and dark
     app_colors.dart         # ThemeExtension<AppColors> (extra colours below)
     app_spacing.dart        # spacing + radius constants
-  models/                   # models (toJson/fromJson added in phase 0)
-  services/                 # fake_data.dart now; phase 0 adds db_api, auth_api, backend_api,
+  models/                   # one file per model, each with toJson/fromJson; models.dart exports
+                            #   them; json.dart has the database JSON helpers (sets as {id: true})
+  services/                 # env, db_api (Realtime Database REST), venues_api, fake_data; later
+                            #   auth_api, backend_api,
                             #   cloudinary_api, local_cache
   providers/                # ChangeNotifiers: settings, user, outings, venues, payments
   logic/                    # pure Dart, no Flutter imports, unit-tested
@@ -54,7 +57,8 @@ lib/
   screens/                  # one folder per area
     welcome/ shell/ home/ explore/ inbox/ profile/ new_outing/ outing/ menu/ bill/ venue/ dev/
   widgets/                  # shared widgets (TicketCard, SplitBar, StatusChip, PersonAvatar, ...)
-backend/                    # (phase 0) Vercel project: api/health.js, later AI, payments, notify
+backend/                    # Vercel project (root dir `backend`): api/health.js, later AI, payments, notify
+seed/database.json          # venues + menus to import in the Firebase console (dart run tool/make_seed.dart)
 test/                       # logic/ (bill_split_test, points_test, ...), providers/, screens/
 
 Routes: `/auth` (start and logout, via pushReplacementNamed), member tabs `/`, `/explore`, `/inbox`,

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 import '../../logic/money.dart';
 import '../../models/models.dart';
+import '../../providers/venues_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/dish_photo.dart';
@@ -140,6 +142,9 @@ class _DishEditorState extends State<_DishEditor> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.initial != null;
+    // In a live build without Cloudinary a picked photo couldn't be saved,
+    // so the photo button is hidden (any saved photo still shows).
+    final canAddPhotos = context.read<VenuesProvider>().canAddPhotos;
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -161,7 +166,23 @@ class _DishEditorState extends State<_DishEditor> {
               style: context.text.titleLarge,
             ),
             const SizedBox(height: AppSpacing.md),
-            _PhotoBox(draft: _draft, onTap: _choosePhoto),
+            if (canAddPhotos)
+              _PhotoBox(draft: _draft, onTap: _choosePhoto)
+            else ...[
+              if (_photoPath != null) ...[
+                DishPhoto(
+                  item: _draft,
+                  height: 180,
+                  width: double.infinity,
+                  radius: AppRadius.card,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+              Text(
+                "Dish photos aren't set up yet.",
+                style: context.text.bodySmall,
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
             TextField(
               controller: _name,

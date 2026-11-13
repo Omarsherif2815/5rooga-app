@@ -8,6 +8,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/dish_photo.dart';
 import 'dish_editor_sheet.dart';
+import 'my_venue.dart';
 
 /// The venue manager's menu, by section: photos, sold out today, and
 /// adding or editing dishes.
@@ -16,15 +17,20 @@ class VenueMenuScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final venue = context.watch<VenuesProvider>().byId(managedVenueId);
+    final venueId = myVenueId(context);
+    final venues = context.watch<VenuesProvider>();
+    final venue = venues.tryById(venueId);
     final actions = context.read<VenuesProvider>();
+    if (venue == null) return const VenueNotLoaded(title: 'Menu');
+    // Only the database's copy can be changed (see VenueReadOnlyNote).
+    final canEdit = venues.canEdit;
     final noPhoto = venue.menu.where((m) => m.photoPath == null).length;
 
     Future<void> edit(MenuItem? item) async {
       final result = await showDishEditor(context, initial: item);
       if (result == null || !context.mounted) return;
       if (result.remove && item != null) {
-        final index = actions.removeMenuItem(managedVenueId, item.id);
+        final index = actions.removeMenuItem(venueId, item.id);
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
@@ -32,27 +38,28 @@ class VenueMenuScreen extends StatelessWidget {
               content: Text('${item.name} removed.'),
               action: SnackBarAction(
                 label: 'Undo',
-                onPressed: () =>
-                    actions.restoreMenuItem(managedVenueId, item, index),
+                onPressed: () => actions.restoreMenuItem(venueId, item, index),
               ),
             ),
           );
       } else if (result.item != null) {
         if (item == null) {
-          actions.addMenuItem(managedVenueId, result.item!);
+          actions.addMenuItem(venueId, result.item!);
         } else {
-          actions.updateMenuItem(managedVenueId, result.item!);
+          actions.updateMenuItem(venueId, result.item!);
         }
       }
     }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Menu')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => edit(null),
-        icon: const Icon(Icons.add),
-        label: const Text('Add dish'),
-      ),
+      floatingActionButton: canEdit
+          ? FloatingActionButton.extended(
+              onPressed: () => edit(null),
+              icon: const Icon(Icons.add),
+              label: const Text('Add dish'),
+            )
+          : null,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.screen,
@@ -61,6 +68,7 @@ class VenueMenuScreen extends StatelessWidget {
           96,
         ),
         children: [
+          const VenueReadOnlyNote(),
           if (noPhoto > 0)
             Container(
               padding: const EdgeInsets.all(AppSpacing.md),
@@ -109,9 +117,10 @@ class VenueMenuScreen extends StatelessWidget {
                       if (i > 0) const Divider(),
                       _DishRow(
                         item: item,
-                        onTap: () => edit(item),
-                        onAvailable: (v) =>
-                            actions.setAvailable(managedVenueId, item.id, v),
+                        onTap: canEdit ? () => edit(item) : null,
+                        onAvailable: canEdit
+                            ? (v) => actions.setAvailable(venueId, item.id, v)
+                            : null,
                       ),
                     ],
                   ],
@@ -132,8 +141,10 @@ class _DishRow extends StatelessWidget {
   });
 
   final MenuItem item;
-  final VoidCallback onTap;
-  final ValueChanged<bool> onAvailable;
+
+  /// Null while the menu can't be changed (also turns off [onAvailable]).
+  final VoidCallback? onTap;
+  final ValueChanged<bool>? onAvailable;
 
   @override
   Widget build(BuildContext context) {

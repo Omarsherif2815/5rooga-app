@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/outing.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 
@@ -17,6 +18,14 @@ enum ChipStatus {
   ordering('Ordering'),
   billOpen('Bill open'),
 
+  /// Waiting for the venue to accept the booking.
+  waiting('Waiting'),
+
+  /// The venue turned the booking down.
+  notAccepted('Not accepted'),
+  settled('Settled'),
+  cancelled('Cancelled'),
+
   /// An outing that is happening now. Shown with a small dot.
   live('Live');
 
@@ -24,6 +33,19 @@ enum ChipStatus {
 
   /// English label. Kept here so it is easy to translate later.
   final String label;
+
+  /// The chip for an outing's stored [status].
+  static ChipStatus forOuting(OutingStatus status) => switch (status) {
+    OutingStatus.vote => voting,
+    OutingStatus.order => ordering,
+    OutingStatus.deposits => deposits,
+    OutingStatus.pendingVenue => waiting,
+    OutingStatus.rejected => notAccepted,
+    OutingStatus.confirmed => booked,
+    OutingStatus.billClosed => billOpen,
+    OutingStatus.settled => settled,
+    OutingStatus.cancelled => cancelled,
+  };
 }
 
 /// A small 28 dp label with a coloured background. The text always says
@@ -52,6 +74,13 @@ class StatusChip extends StatelessWidget {
         scheme.onPrimaryContainer,
       ),
       ChipStatus.billOpen => (app.brassContainer, app.onBrassContainer),
+      ChipStatus.waiting => (app.warningContainer, app.onWarningContainer),
+      ChipStatus.notAccepted => (scheme.surfaceContainer, scheme.error),
+      ChipStatus.settled => (app.successContainer, app.onSuccessContainer),
+      ChipStatus.cancelled => (
+        scheme.surfaceContainer,
+        scheme.onSurfaceVariant,
+      ),
       ChipStatus.live => (app.successContainer, app.onSuccessContainer),
     };
 

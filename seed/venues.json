@@ -1,0 +1,56 @@
+{
+  "cafe-nile": {
+    "name": "Café Nile",
+    "area": "Zamalek",
+    "kind": "restaurant",
+    "needsPreorder": true,
+    "deposit": 20000,
+    "lat": 30.0609,
+    "lng": 31.2234
+  },
+  "sakia-rooftop": {
+    "name": "Sakia Rooftop",
+    "area": "Garden City",
+    "kind": "cafe",
+    "needsPreorder": false,
+    "deposit": 0,
+    "lat": 30.0366,
+    "lng": 31.2317
+  },
+  "strike-alley": {
+    "name": "Strike Alley Maadi",
+    "area": "Maadi",
+    "kind": "bowling",
+    "needsPreorder": false,
+    "deposit": 15000,
+    "lat": 29.9602,
+    "lng": 31.2569
+  },
+  "smash-padel": {
+    "name": "Zamalek Smash Padel",
+    "area": "Zamalek",
+    "kind": "padel",
+    "needsPreorder": false,
+    "deposit": 10000,
+    "lat": 30.0665,
+    "lng": 31.216
+  },
+  "locked-room": {
+    "name": "The Locked Room",
+    "area": "Heliopolis",
+    "kind": "escapeRoom",
+    "needsPreorder": false,
+    "deposit": 25000,
+    "lat": 30.0911,
+    "lng": 31.3225
+  },
+  "puzzle-box": {
+    "name": "Puzzle Box",
+    "area": "New Cairo",
+    "kind": "escapeRoom",
+    "needsPreorder": false,
+    "deposit": 20000,
+    "lat": 30.0074,
+    "lng": 31.4913
+  }
+}

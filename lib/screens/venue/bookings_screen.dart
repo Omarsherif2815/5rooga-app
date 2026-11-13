@@ -8,12 +8,28 @@ import '../../providers/venues_provider.dart';
 import '../../router.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/state_message.dart';
 import '../../widgets/status_chip.dart';
+import 'my_venue.dart';
 
 /// How many people in [o] are waiting for the venue to confirm their cash.
 int cashPendingIn(Outing o) => o.members
     .where((m) => o.statusOf(m.id) == PaymentStatus.cashPending)
     .length;
+
+/// The bookings at [venueId], soonest first. Under the `VenueShell` they
+/// come from its `StreamProvider<List<Outing>>`; elsewhere (a page opened
+/// on its own) straight from the [OutingsProvider].
+List<Outing> bookingsOf(BuildContext context, String venueId) {
+  final streamed = context.watch<List<Outing>?>();
+  if (streamed == null) {
+    return context.watch<OutingsProvider>().bookingsAt(venueId);
+  }
+  return [
+    for (final o in streamed)
+      if (o.venueId == venueId) o,
+  ];
+}
 
 /// The venue manager's list of bookings.
 class BookingsScreen extends StatelessWidget {
@@ -21,10 +37,12 @@ class BookingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final venue = context.watch<VenuesProvider>().byId(managedVenueId);
-    final bookings = context.watch<OutingsProvider>().bookingsAt(
-      managedVenueId,
-    );
+    final venueId = myVenueId(context);
+    final venue = context.watch<VenuesProvider>().tryById(venueId);
+    final bookings = bookingsOf(context, venueId);
+    final outings = context.watch<OutingsProvider>();
+    final listError = outings.listError;
+    if (venue == null) return const VenueNotLoaded(title: 'Bookings');
 
     return Scaffold(
       appBar: AppBar(
@@ -40,13 +58,22 @@ class BookingsScreen extends StatelessWidget {
           ],
         ),
       ),
-      body: bookings.isEmpty
+      body: bookings.isEmpty && outings.listLoading
+          ? const LoadingMessage('Loading your bookings')
+          : bookings.isEmpty && listError != null
           ? Center(
-              child: Text(
-                'No bookings yet.',
-                style: context.text.bodyMedium?.copyWith(
-                  color: context.colors.onSurfaceVariant,
-                ),
+              child: StateMessage(
+                icon: Icons.cloud_off_outlined,
+                title: listError,
+                onRetry: outings.retryList,
+              ),
+            )
+          : bookings.isEmpty
+          ? const Center(
+              child: StateMessage(
+                icon: Icons.event_available_outlined,
+                title: 'No bookings yet.',
+                text: 'Groups that book your venue show up here.',
               ),
             )
           : ListView(
@@ -76,15 +103,9 @@ class _BookingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final date = outing.date;
     final cash = cashPendingIn(outing);
-    final ordered = outing.ordersConfirmed.length;
-    final people = outing.members.length;
-    final chip = switch (outing.stage) {
-      OutingStage.vote => ChipStatus.voting,
-      OutingStage.order => ChipStatus.ordering,
-      OutingStage.deposits => ChipStatus.deposits,
-      OutingStage.booked => ChipStatus.booked,
-      OutingStage.bill => ChipStatus.billOpen,
-    };
+    final ordered = outing.ordersConfirmedCount;
+    final people = outing.goingIds.length;
+    final chip = ChipStatus.forOuting(outing.status);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -120,7 +141,7 @@ class _BookingCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 '$ordered of $people ordered · '
-                '${outing.depositsPaid.length} of $people deposits paid',
+                '${outing.depositsPaidCount} of $people deposits paid',
                 style: context.text.bodyMedium,
               ),
               if (cash > 0) ...[

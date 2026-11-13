@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../logic/dates.dart';
-import '../../services/fake_data.dart';
 import '../../models/models.dart';
 import '../../providers/outings_provider.dart';
+import '../../providers/user_provider.dart';
 import '../../providers/venues_provider.dart';
 import '../../router.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/add_friend_dialog.dart';
 import '../../widgets/person_avatar.dart';
 import '../../widgets/venue_icon.dart';
+import 'suggest_places_sheet.dart';
 
 /// One simple form: what, when, where (one place or a few to vote on),
 /// and who is coming.
@@ -85,6 +87,21 @@ class _NewOutingScreenState extends State<NewOutingScreen> {
     });
   }
 
+  /// Asks the AI for places (you + the invited friends) and ticks the ones
+  /// the member chose. Null means they pick places themselves.
+  Future<void> _suggestPlaces() async {
+    final picked = await showSuggestPlacesSheet(
+      context,
+      groupSize: _friends.length + 1,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      for (final venue in picked) {
+        if (!_places.any((p) => p.id == venue.id)) _places.add(venue);
+      }
+    });
+  }
+
   void _create() {
     final id = context.read<OutingsProvider>().create(
       name: _name.text.trim(),
@@ -110,6 +127,7 @@ class _NewOutingScreenState extends State<NewOutingScreen> {
   Widget build(BuildContext context) {
     final missing = _missing;
     final date = _date;
+    final friends = context.watch<UserProvider>().friends;
 
     return Scaffold(
       appBar: AppBar(title: const Text('New outing')),
@@ -124,6 +142,8 @@ class _NewOutingScreenState extends State<NewOutingScreen> {
           const _Section('What\'s the plan?'),
           TextField(
             controller: _name,
+            // The database rules allow names of 1-60 characters.
+            maxLength: 60,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.done,
             decoration: const InputDecoration(
@@ -168,6 +188,15 @@ class _NewOutingScreenState extends State<NewOutingScreen> {
                 ? '${_places.length} places picked · your friends will vote'
                 : 'Pick one place, or a few and let your friends vote.',
           ),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(AppSizes.minTouchTarget),
+            ),
+            onPressed: _suggestPlaces,
+            icon: const Icon(Icons.auto_awesome_outlined),
+            label: const Text('Suggest places'),
+          ),
+          const SizedBox(height: AppSpacing.md),
           Card(
             clipBehavior: Clip.antiAlias,
             child: Column(
@@ -196,29 +225,35 @@ class _NewOutingScreenState extends State<NewOutingScreen> {
           ),
           _Section(
             'Who\'s coming?',
-            subtitle: _friends.isEmpty
+            subtitle: friends.isEmpty
+                ? 'Add friends with their friend code to invite them.'
+                : _friends.isEmpty
                 ? 'Tap your friends to invite them.'
                 : '${_friends.length + 1} people with you',
           ),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final friend in FakeData.friends)
-                FilterChip(
-                  avatar: PersonAvatar(
-                    name: friend.name,
-                    colorIndex: friend.colorIndex,
-                    size: 24,
+          if (friends.isEmpty)
+            const AddFriendLink()
+          else
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final friend in friends)
+                  FilterChip(
+                    avatar: PersonAvatar(
+                      name: friend.name,
+                      colorIndex: friend.colorIndex,
+                      size: 24,
+                    ),
+                    label: Text(friend.name),
+                    selected: _friends.any((f) => f.id == friend.id),
+                    onSelected: (on) => setState(() {
+                      _friends.removeWhere((f) => f.id == friend.id);
+                      if (on) _friends.add(friend);
+                    }),
                   ),
-                  label: Text(friend.name),
-                  selected: _friends.contains(friend),
-                  onSelected: (on) => setState(() {
-                    on ? _friends.add(friend) : _friends.remove(friend);
-                  }),
-                ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
       bottomNavigationBar: DecoratedBox(

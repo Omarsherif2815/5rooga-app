@@ -7,6 +7,7 @@ import '../../logic/split.dart';
 import '../../models/models.dart';
 import '../../providers/outings_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../services/backend_api.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/confirm_sheet.dart';
@@ -32,13 +33,15 @@ class _PaymentPanelState extends State<PaymentPanel> {
   Widget build(BuildContext context) {
     final payments = context.watch<PaymentsProvider>();
     final state = payments.choiceFor(outingId);
-    final points = context.watch<UserProvider>().user.points;
+    final points = context.watch<UserProvider>().points;
     final outing = context.watch<OutingsProvider>().byId(outingId);
     final myStatus = outing.statusOf(outing.currentUserId);
     final hasPaid = myStatus != PaymentStatus.notPaid;
     final quote = state.payment ?? payments.quote(outingId);
     final isLight = context.theme.brightness == Brightness.light;
     final isCash = state.method == PaymentMethod.cash;
+    final busy = payments.isPaying(outingId);
+    final onlineAvailable = payments.onlineAvailable;
 
     final redeemable = PointsRules.redeemable(
       share: quote.share,
@@ -46,7 +49,7 @@ class _PaymentPanelState extends State<PaymentPanel> {
     );
     final canUsePoints = !hasPaid && !isCash && redeemable > 0;
 
-    return Material(
+    Widget shell(Widget child) => Material(
       color: context.colors.surface,
       elevation: isLight ? 8 : 0,
       shadowColor: context.colors.onSurface.withValues(alpha: 0.3),
@@ -67,91 +70,102 @@ class _PaymentPanelState extends State<PaymentPanel> {
             AppSpacing.lg,
             AppSpacing.lg,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!hasPaid)
-                _Summary(
-                  isCash: isCash,
-                  pointsUsed: canUsePoints && state.usePoints ? redeemable : 0,
-                  expanded: _expanded,
-                  onToggle: () => setState(() => _expanded = !_expanded),
-                ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                child: !_expanded || hasPaid
-                    ? const SizedBox(width: double.infinity)
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(height: AppSpacing.sm),
-                          SegmentedButton<PaymentMethod>(
-                            showSelectedIcon: false,
-                            style: SegmentedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(
-                                AppSizes.buttonHeight,
-                              ),
-                            ),
-                            segments: const [
-                              ButtonSegment(
-                                value: PaymentMethod.online,
-                                label: Text('Online'),
-                                icon: Icon(Icons.credit_card_outlined),
-                              ),
-                              ButtonSegment(
-                                value: PaymentMethod.cash,
-                                label: Text('Cash'),
-                                icon: Icon(Icons.payments_outlined),
-                              ),
-                            ],
-                            selected: {state.method},
-                            onSelectionChanged: hasPaid
-                                ? null
-                                : (selection) => payments.selectMethod(
-                                    outingId,
-                                    selection.first,
-                                  ),
+          child: child,
+        ),
+      ),
+    );
+
+    // Live, paying opens once the organizer has closed the bill.
+    if (!hasPaid && !payments.canPay(outingId)) {
+      return shell(_WaitingForBill(outing: outing));
+    }
+
+    return shell(
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!hasPaid)
+            _Summary(
+              isCash: isCash,
+              onlineAvailable: onlineAvailable,
+              pointsUsed: canUsePoints && state.usePoints ? redeemable : 0,
+              expanded: _expanded,
+              onToggle: () => setState(() => _expanded = !_expanded),
+            ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            child: !_expanded || hasPaid
+                ? const SizedBox(width: double.infinity)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: AppSpacing.sm),
+                      SegmentedButton<PaymentMethod>(
+                        showSelectedIcon: false,
+                        style: SegmentedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(
+                            AppSizes.buttonHeight,
                           ),
-                          const SizedBox(height: AppSpacing.md),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            secondary: const _PointsCoin(),
-                            title: Text(
-                              redeemable > 0
-                                  ? 'Use $redeemable points '
-                                        '(${(-PointsRules.discountFor(redeemable)).format()})'
-                                  : 'Use points',
-                            ),
-                            subtitle: Text(
-                              _pointsSubtitle(
-                                isCash: isCash,
-                                balance: points,
-                                redeemable: redeemable,
-                              ),
-                            ),
-                            value: canUsePoints && state.usePoints,
-                            onChanged: canUsePoints
-                                ? (v) => payments.setUsePoints(outingId, v)
-                                : null,
+                        ),
+                        segments: [
+                          ButtonSegment(
+                            value: PaymentMethod.online,
+                            label: const Text('Online'),
+                            icon: const Icon(Icons.credit_card_outlined),
+                            enabled: onlineAvailable,
+                          ),
+                          const ButtonSegment(
+                            value: PaymentMethod.cash,
+                            label: Text('Cash'),
+                            icon: Icon(Icons.payments_outlined),
                           ),
                         ],
+                        selected: {state.method},
+                        onSelectionChanged: hasPaid || busy
+                            ? null
+                            : (selection) => payments.selectMethod(
+                                outingId,
+                                selection.first,
+                              ),
                       ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(AppSizes.payButtonHeight),
-                ),
-                onPressed: hasPaid || !quote.share.isPositive
-                    ? null
-                    : () => _pay(context, payments),
-                child: Text(_payLabel(quote, myStatus)),
-              ),
-            ],
+                      const SizedBox(height: AppSpacing.md),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const _PointsCoin(),
+                        title: Text(
+                          redeemable > 0
+                              ? 'Use $redeemable points '
+                                    '(${(-PointsRules.discountFor(redeemable)).format()})'
+                              : 'Use points',
+                        ),
+                        subtitle: Text(
+                          _pointsSubtitle(
+                            isCash: isCash,
+                            balance: points,
+                            redeemable: redeemable,
+                          ),
+                        ),
+                        value: canUsePoints && state.usePoints,
+                        onChanged: canUsePoints && !busy
+                            ? (v) => payments.setUsePoints(outingId, v)
+                            : null,
+                      ),
+                    ],
+                  ),
           ),
-        ),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(AppSizes.payButtonHeight),
+            ),
+            onPressed: hasPaid || busy || !quote.share.isPositive
+                ? null
+                : () => _pay(context, payments),
+            child: Text(busy ? 'Paying…' : _payLabel(quote, myStatus)),
+          ),
+        ],
       ),
     );
   }
@@ -206,11 +220,21 @@ class _PaymentPanelState extends State<PaymentPanel> {
       ],
       note: isCash
           ? 'Your status shows "Cash pending" until the venue confirms.'
-          : null,
+          : 'Demo payment: no real money moves.',
       confirmLabel: isCash ? 'Yes, cash' : 'Pay ${quote.amountToPay.format()}',
     );
     if (!ok || !context.mounted) return;
-    final paid = payments.pay(outingId);
+    final PaymentQuote paid;
+    try {
+      paid = await payments.pay(outingId);
+    } on BackendException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (!context.mounted) return;
     HapticFeedback.mediumImpact();
     final Money amount = paid.amountToPay;
     final message = paid.method == PaymentMethod.cash
@@ -219,6 +243,28 @@ class _PaymentPanelState extends State<PaymentPanel> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// Shown instead of the payment choices while the bill isn't closed yet.
+class _WaitingForBill extends StatelessWidget {
+  const _WaitingForBill({required this.outing});
+
+  final Outing outing;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = outing.isOrganizer
+        ? 'Paying opens once the bill is closed.'
+        : 'Waiting for ${outing.member(outing.organizerId).name} to close '
+              'the bill. You can pay then.';
+    return Row(
+      children: [
+        Icon(Icons.schedule, color: context.colors.onSurfaceVariant),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(child: Text(text, style: context.text.bodyLarge)),
+      ],
+    );
   }
 }
 
@@ -250,19 +296,23 @@ class _PointsCoin extends StatelessWidget {
 class _Summary extends StatelessWidget {
   const _Summary({
     required this.isCash,
+    required this.onlineAvailable,
     required this.pointsUsed,
     required this.expanded,
     required this.onToggle,
   });
 
   final bool isCash;
+  final bool onlineAvailable;
   final int pointsUsed;
   final bool expanded;
   final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
-    final text = isCash
+    final text = !onlineAvailable
+        ? "Paying cash at the venue. Online payments aren't set up yet."
+        : isCash
         ? 'Paying cash at the venue'
         : pointsUsed > 0
         ? 'Paying online · using $pointsUsed points'

@@ -58,7 +58,8 @@ class _StageCard extends StatelessWidget {
   }
 }
 
-/// A row of small bars, one per member, filled when [done] is true for them.
+/// A row of small bars, one per person going, filled when [done] is true
+/// for them.
 class _MemberBars extends StatelessWidget {
   const _MemberBars({required this.outing, required this.done});
 
@@ -69,7 +70,7 @@ class _MemberBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.colors;
     final children = <Widget>[];
-    for (final m in outing.members) {
+    for (final m in outing.goingMembers) {
       if (children.isNotEmpty) {
         children.add(const SizedBox(width: AppSpacing.xs));
       }
@@ -150,8 +151,9 @@ class VoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final voted = outing.votes.length;
-    final total = outing.members.length;
+    final going = outing.goingIds;
+    final voted = going.where(outing.votes.containsKey).length;
+    final total = going.length;
     final organizer = outing.isOrganizer
         ? 'You pick the place when you are ready.'
         : '${outing.member(outing.organizerId).name} picks the place '
@@ -206,10 +208,12 @@ class _VoteOption extends StatelessWidget {
     final votes = outing.votesFor(venue.id);
     final isMine = outing.votes[outing.currentUserId] == venue.id;
     final isLeading = votes > 0 && outing.leadingVenue.id == venue.id;
+    // Only people going count (as in the header and `leadingVenue`).
     final voters = [
-      for (final e in outing.votes.entries)
+      for (final e in outing.goingVotes.entries)
         if (e.value == venue.id) outing.displayName(e.key),
     ];
+    final going = outing.goingIds.length;
     final details = [
       venue.kind.label,
       venue.area,
@@ -267,7 +271,7 @@ class _VoteOption extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   LinearProgressIndicator(
-                    value: votes / outing.members.length,
+                    value: going == 0 ? 0 : votes / going,
                     minHeight: 6,
                     borderRadius: BorderRadius.circular(3),
                     backgroundColor: scheme.surface,
@@ -303,8 +307,8 @@ class OrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final me = outing.currentUserId;
-    final ordered = outing.ordersConfirmed.length;
-    final total = outing.members.length;
+    final ordered = outing.ordersConfirmedCount;
+    final total = outing.goingIds.length;
     final myTotal = outing.ownOrderTotal(me);
 
     return _StageCard(
@@ -317,7 +321,7 @@ class OrderCard extends StatelessWidget {
       children: [
         _MemberBars(outing: outing, done: outing.hasConfirmedOrder),
         const SizedBox(height: AppSpacing.sm),
-        for (final m in outing.members)
+        for (final m in outing.goingMembers)
           _MemberStatusRow(
             outing: outing,
             member: m,
@@ -343,8 +347,7 @@ class DepositsCard extends StatelessWidget {
     final scheme = context.colors;
     return _StageCard(
       title: 'Deposits',
-      trailing:
-          '${outing.depositsPaid.length} of ${outing.members.length} paid',
+      trailing: '${outing.depositsPaidCount} of ${outing.goingIds.length} paid',
       children: [
         _MemberBars(outing: outing, done: outing.hasPaidDeposit),
         const SizedBox(height: AppSpacing.sm),
@@ -369,7 +372,7 @@ class DepositsCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        for (final m in outing.members)
+        for (final m in outing.goingMembers)
           _MemberStatusRow(
             outing: outing,
             member: m,
@@ -384,7 +387,9 @@ class DepositsCard extends StatelessWidget {
 
 // -------------------------------------------------------------- Booked ----
 
-/// "You're booked" message.
+/// The booking step, by status: waiting for the venue, not accepted (with
+/// the venue's reason and, for the organizer, "Ask again"), cancelled, or
+/// "You're booked".
 class BookedCard extends StatelessWidget {
   const BookedCard({super.key, required this.outing});
 
@@ -393,7 +398,36 @@ class BookedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.appColors;
+    final scheme = context.colors;
     final venue = outing.likelyVenue;
+    final organizer = outing.member(outing.organizerId).name;
+    switch (outing.status) {
+      case OutingStatus.pendingVenue:
+        return _BookingNote(
+          icon: Icons.hourglass_top,
+          background: app.warningContainer,
+          foreground: app.onWarningContainer,
+          title: 'Waiting for ${venue.name}',
+          body:
+              '${venue.name} will accept or turn down the booking. '
+              'You will see their answer here.',
+        );
+      case OutingStatus.rejected:
+        return _NotAcceptedCard(outing: outing);
+      case OutingStatus.cancelled:
+        return _BookingNote(
+          icon: Icons.event_busy,
+          background: scheme.surfaceContainer,
+          foreground: scheme.onSurface,
+          title: 'This outing was cancelled',
+          body: outing.isOrganizer
+              ? 'You cancelled it. Nothing more to do.'
+              : '$organizer cancelled it. Nothing more to do.',
+        );
+      default:
+        break;
+    }
+    final table = outing.tableLabel;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -414,6 +448,14 @@ class BookedCard extends StatelessWidget {
                     color: app.onSuccessContainer,
                   ),
                 ),
+                if (table != null)
+                  Text(
+                    'Your table: $table',
+                    style: context.text.bodyMedium?.copyWith(
+                      color: app.onSuccessContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 Text(
                   venue.needsDeposit
                       ? 'Deposits come off each person\'s share of the bill.'
@@ -431,6 +473,144 @@ class BookedCard extends StatelessWidget {
   }
 }
 
+/// A coloured box with an icon, a title and one line of explanation.
+class _BookingNote extends StatelessWidget {
+  const _BookingNote({
+    required this.icon,
+    required this.background,
+    required this.foreground,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final Color background;
+  final Color foreground;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: foreground),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: context.text.bodyLarge?.copyWith(color: foreground),
+                ),
+                Text(
+                  body,
+                  style: context.text.bodySmall?.copyWith(color: foreground),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The venue turned the booking down: their reason, and for the organizer
+/// a way to ask again (usually after changing the date).
+class _NotAcceptedCard extends StatelessWidget {
+  const _NotAcceptedCard({required this.outing});
+
+  final Outing outing;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colors;
+    final venue = outing.likelyVenue;
+    final reason = outing.rejectReason;
+    final organizer = outing.member(outing.organizerId).name;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.event_busy, color: scheme.error),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    "${venue.name} can't take you",
+                    style: context.text.titleMedium?.copyWith(
+                      color: scheme.error,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (reason != null && reason.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(AppRadius.small),
+                ),
+                child: MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Their reason'.toUpperCase(),
+                        style: context.text.labelSmall,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(reason, style: context.text.bodyMedium),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              outing.isOrganizer
+                  ? 'Change the date if you need to, then ask '
+                        '${venue.name} again.'
+                  : '$organizer can change the plan and ask again.',
+              style: context.text.bodySmall,
+            ),
+            if (outing.isOrganizer) ...[
+              const SizedBox(height: AppSpacing.md),
+              FilledButton.tonal(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+                ),
+                onPressed: () {
+                  context.read<OutingsProvider>().askAgain(outing.id);
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(content: Text('Asked ${venue.name} again.')),
+                    );
+                },
+                child: const Text('Ask again'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------- Bill ----
 
 /// "Your share so far", with a way into the bill. Lets people pay ahead.
@@ -441,9 +621,8 @@ class MyShareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final split = splitBill(
-      context.watch<OutingsProvider>().byId(outing.id).bill,
-    );
+    final outings = context.watch<OutingsProvider>();
+    final split = splitBill(outings.byId(outing.id).bill);
     final Money myShare = split.shareOf(outing.currentUserId).toPay;
     final status = outing.statusOf(outing.currentUserId);
     final note = switch (status) {
@@ -452,7 +631,7 @@ class MyShareCard extends StatelessWidget {
       PaymentStatus.cashPending => 'Paying cash · waiting for the venue.',
       PaymentStatus.notPaid =>
         'Includes service and VAT, minus your deposit. '
-            'Pay now or at the venue.',
+            '${outings.paymentsOpen(outing) ? 'Pay now or at the venue.' : 'You pay once the bill is closed.'}',
     };
 
     return Card(

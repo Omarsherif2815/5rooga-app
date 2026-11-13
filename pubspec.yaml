@@ -37,6 +37,15 @@ dependencies:
   google_fonts: ^9.0.0
   image_picker: ^1.2.4
   provider: ^6.1.5+1
+  http: ^1.6.0
+  flutter_dotenv: ^6.0.1
+  shared_preferences: ^2.5.6
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  geolocator: ^14.1.2
+  intl: ^0.20.3
+  firebase_core: ^5.1.0
+  firebase_messaging: ^17.0.1
 
 dev_dependencies:
   flutter_test:
@@ -63,6 +72,8 @@ flutter:
   # IBM Plex fonts, bundled so google_fonts never fetches them at runtime.
   assets:
     - google_fonts/
+    # App settings (DATABASE_URL, ...). Not committed; see .env.example.
+    - .env
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,0 +1,139 @@
+import '../logic/money.dart';
+import 'json.dart';
+import 'menu_item.dart';
+
+/// Kinds of places. Labels are English for now.
+enum VenueKind {
+  restaurant('Restaurant'),
+  cafe('Café'),
+  padel('Padel court'),
+  bowling('Bowling'),
+  escapeRoom('Escape room');
+
+  const VenueKind(this.label);
+  final String label;
+}
+
+/// A place the group can go to.
+class Venue {
+  const Venue({
+    required this.id,
+    required this.name,
+    required this.area,
+    required this.kind,
+    this.needsPreorder = false,
+    this.deposit = Money.zero,
+    this.menu = const [],
+    this.lat,
+    this.lng,
+    this.photoUrl,
+  });
+
+  final String id;
+  final String name;
+  final String area;
+  final VenueKind kind;
+
+  /// True when everyone orders from the menu before going.
+  final bool needsPreorder;
+
+  /// Deposit per person before booking. Zero means no deposit.
+  final Money deposit;
+  final List<MenuItem> menu;
+
+  /// Where the venue is, for "Near me". Null when the venue hasn't set it.
+  final double? lat;
+  final double? lng;
+
+  /// An optional cover photo (an `https://` URL).
+  final String? photoUrl;
+
+  bool get needsDeposit => deposit.isPositive;
+  bool get hasMenu => menu.isNotEmpty;
+
+  MenuItem menuItem(String id) => menu.firstWhere((m) => m.id == id);
+
+  /// How pricey the venue is: 1 (Budget), 2 (Mid) or 3 (Treat). Uses the
+  /// average menu price, or the deposit when there is no menu.
+  int get priceLevel {
+    final piastres = hasMenu
+        ? menu.fold(0, (sum, m) => sum + m.price.piastres) ~/ menu.length
+        : deposit.piastres;
+    if (piastres < const Money.egp(100).piastres) return 1;
+    if (piastres < const Money.egp(200).piastres) return 2;
+    return 3;
+  }
+
+  /// Reads a venue stored at `venues/{id}`. Its menu is stored apart, at
+  /// `menus/{id}`, and passed in as [menu] (see [menuFromJson]).
+  factory Venue.fromJson(
+    String id,
+    Map<String, dynamic> json, {
+    List<MenuItem> menu = const [],
+  }) {
+    return Venue(
+      id: id,
+      name: json['name'] as String? ?? '',
+      area: json['area'] as String? ?? '',
+      kind: enumByName(VenueKind.values, json['kind'], VenueKind.restaurant),
+      needsPreorder: json['needsPreorder'] as bool? ?? false,
+      deposit: Money((json['deposit'] as num?)?.toInt() ?? 0),
+      menu: menu,
+      lat: (json['lat'] as num?)?.toDouble(),
+      lng: (json['lng'] as num?)?.toDouble(),
+      photoUrl: json['photoUrl'] as String?,
+    );
+  }
+
+  /// The venue without its menu, for `venues/{id}`.
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'area': area,
+    'kind': kind.name,
+    'needsPreorder': needsPreorder,
+    'deposit': deposit.piastres,
+    'lat': ?lat,
+    'lng': ?lng,
+    'photoUrl': ?photoUrl,
+  };
+
+  /// Reads a menu stored at `menus/{venueId}`, in its saved order.
+  static List<MenuItem> menuFromJson(Object? json) => [
+    for (final entry in byPosition(json))
+      MenuItem.fromJson(entry.key, entry.value),
+  ];
+
+  /// The menu for `menus/{id}`, keyed by dish id, keeping its order.
+  Map<String, dynamic> menuToJson() => {
+    for (final (i, item) in menu.indexed)
+      item.id: {...item.toJson(), 'position': i},
+  };
+
+  /// The venue with its menu in one object, as outings keep their own copy.
+  factory Venue.fromFullJson(String id, Map<String, dynamic> json) =>
+      Venue.fromJson(id, json, menu: menuFromJson(json['menu']));
+
+  Map<String, dynamic> toFullJson() => {...toJson(), 'menu': menuToJson()};
+
+  Venue copyWith({
+    bool? needsPreorder,
+    Money? deposit,
+    List<MenuItem>? menu,
+    double? lat,
+    double? lng,
+    String? photoUrl,
+  }) {
+    return Venue(
+      id: id,
+      name: name,
+      area: area,
+      kind: kind,
+      needsPreorder: needsPreorder ?? this.needsPreorder,
+      deposit: deposit ?? this.deposit,
+      menu: menu ?? this.menu,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
+      photoUrl: photoUrl ?? this.photoUrl,
+    );
+  }
+}

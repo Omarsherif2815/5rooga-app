@@ -325,6 +325,103 @@ void main() {
     });
   });
 
+  // P4-T2: the plan's cases that the groups above don't cover directly.
+  // ("One person covering another" is not a rule; see open question Q1.)
+  group('plan cases (P4-T2)', () {
+    test('a shared dish is split equally, on top of own items', () {
+      final split = splitBill(
+        const Bill(
+          personIds: ['a', 'b', 'c'],
+          items: [
+            BillItem(name: 'x', price: Money.egp(100), ownerId: 'a'),
+            BillItem.shared(name: 'Mezze', price: Money.egp(90)),
+          ],
+          servicePercent: 0,
+          vatPercent: 0,
+        ),
+      );
+      expect(split.shares.map((s) => s.toPay), const [
+        Money.egp(130), // 100 + 30
+        Money.egp(30),
+        Money.egp(30),
+      ]);
+    });
+
+    test('an exempt member\'s part of a shared dish goes to the others', () {
+      final split = splitBill(
+        const Bill(
+          personIds: ['a', 'b', 'bday'],
+          items: [BillItem.shared(name: 'Mezze', price: Money.egp(90))],
+          exceptionIds: {'bday'},
+          servicePercent: 0,
+          vatPercent: 0,
+        ),
+      );
+      expect(split.shares.map((s) => s.toPay), const [
+        Money.egp(45),
+        Money.egp(45),
+        Money.zero,
+      ]);
+    });
+
+    test('service and VAT are split in proportion to item totals', () {
+      final split = splitBill(
+        const Bill(
+          personIds: ['a', 'b'],
+          items: [
+            BillItem(name: 'x', price: Money.egp(1000), ownerId: 'a'),
+            BillItem(name: 'y', price: Money.egp(500), ownerId: 'b'),
+          ],
+        ),
+      );
+      // Service 12% of 1,500 = 180; VAT 14% of 1,680 = 235.20 → 235.
+      expect(split.service, const Money.egp(180));
+      expect(split.vat, const Money.egp(235));
+      // a ordered 2/3: 1,000 + 120 + 156.67 = 1,276.67 → 1,277.
+      // b ordered 1/3: 500 + 60 + 78.33 = 638.33 → 638.
+      expect(split.shareOf('a').toPay, const Money.egp(1277));
+      expect(split.shareOf('b').toPay, const Money.egp(638));
+      expect(sumToPay(split), const Money.egp(1915));
+    });
+
+    test('an exempt member who paid a deposit gets it back', () {
+      final split = splitBill(
+        const Bill(
+          personIds: ['a', 'bday'],
+          items: [BillItem.shared(name: 'x', price: Money.egp(400))],
+          depositsPaid: {'a': Money.egp(100), 'bday': Money.egp(100)},
+          exceptionIds: {'bday'},
+          servicePercent: 0,
+          vatPercent: 0,
+        ),
+      );
+      expect(split.shareOf('bday').beforeDeposit, Money.zero);
+      expect(split.shareOf('bday').toPay, const Money.egp(-100));
+      expect(split.shareOf('a').toPay, const Money.egp(300)); // 400 − 100
+      expect(split.leftToPay, const Money.egp(200));
+      expect(sumToPay(split), split.leftToPay);
+    });
+
+    test('an exception that does not divide evenly still adds up', () {
+      // d's 100 EGP is shared by three people: 33.33 each.
+      final split = splitBill(
+        const Bill(
+          personIds: ['a', 'b', 'c', 'd'],
+          items: [BillItem(name: 'x', price: Money.egp(100), ownerId: 'd')],
+          exceptionIds: {'d'},
+          servicePercent: 0,
+          vatPercent: 0,
+        ),
+      );
+      expect(split.shares.map((s) => s.toPay), const [
+        Money.egp(34),
+        Money.egp(33),
+        Money.egp(33),
+        Money.zero,
+      ]);
+    });
+  });
+
   group('input checks', () {
     test('prices must be whole EGP', () {
       expect(

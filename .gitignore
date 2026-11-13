@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Secrets: the app's settings. Copy .env.example to .env and fill it in.
+.env
+
+# Gradle output
+/android/build/

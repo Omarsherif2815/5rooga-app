@@ -4,6 +4,9 @@ import 'package:rooga/logic/split.dart';
 import 'package:rooga/services/fake_data.dart';
 import 'package:rooga/models/models.dart';
 import 'package:rooga/providers/outings_provider.dart';
+import 'package:rooga/providers/todos.dart';
+
+import '../fixtures/outings.dart';
 
 void main() {
   late OutingsProvider outings;
@@ -125,6 +128,97 @@ void main() {
       actions().join('bowling-night');
       expect(outings.invites, isEmpty);
       expect(outings.upcoming.map((o) => o.id), contains('bowling-night'));
+    });
+  });
+
+  group('booking handshake (demo)', () {
+    OutingsProvider withLunch(Outing lunch) =>
+        outings = OutingsProvider(demoOutingsWith(lunch));
+
+    test('accept confirms the booking, with an optional table', () async {
+      withLunch(lunchRequest());
+      expect(await actions().acceptBooking(lunchId, tableLabel: ' t 4 '), true);
+      expect(outing(lunchId).status, OutingStatus.confirmed);
+      expect(outing(lunchId).stage, OutingStage.booked);
+      expect(outing(lunchId).tableLabel, 't 4');
+      // Only a booking that is waiting can be answered.
+      expect(await actions().acceptBooking(lunchId), isFalse);
+      expect(await actions().rejectBooking(lunchId, 'Full'), isFalse);
+    });
+
+    test('reject needs a reason, which members then see', () async {
+      withLunch(lunchRequest(organizerId: 'sara'));
+      expect(await actions().rejectBooking(lunchId, '  '), isFalse);
+      expect(outing(lunchId).status, OutingStatus.pendingVenue);
+
+      expect(await actions().rejectBooking(lunchId, ' Fully booked '), true);
+      expect(outing(lunchId).status, OutingStatus.rejected);
+      expect(outing(lunchId).rejectReason, 'Fully booked');
+      expect(
+        outings.todos,
+        isNot(
+          contains(
+            isA<Todo>().having((t) => t.kind, 'kind', TodoKind.askAgain),
+          ),
+        ),
+        reason: 'Youssef is not the organizer',
+      );
+    });
+
+    test('ask again clears the reason (organizer only)', () {
+      withLunch(
+        lunchRequest(status: OutingStatus.rejected, rejectReason: 'Full'),
+      );
+      final todo = outings.todos.singleWhere((t) => t.outingId == lunchId);
+      expect(todo.kind, TodoKind.askAgain);
+      expect(todo.title, "Café Nile can't take you: ask again");
+      expect(todo.subtitle, 'They said: Full');
+
+      actions().askAgain(lunchId);
+      expect(outing(lunchId).status, OutingStatus.pendingVenue);
+      expect(outing(lunchId).rejectReason, isNull);
+      expect(outings.todos.where((t) => t.outingId == lunchId), isEmpty);
+
+      withLunch(
+        lunchRequest(
+          organizerId: 'sara',
+          status: OutingStatus.rejected,
+          rejectReason: 'Full',
+        ),
+      );
+      actions().askAgain(lunchId);
+      expect(outing(lunchId).status, OutingStatus.rejected);
+      expect(outing(lunchId).rejectReason, 'Full');
+    });
+
+    test('cancel hides the outing from Home and the Inbox', () {
+      withLunch(lunchRequest(status: OutingStatus.rejected));
+      expect(outings.upcoming.map((o) => o.id), contains(lunchId));
+      expect(outings.todos.map((t) => t.outingId), contains(lunchId));
+
+      actions().cancel(lunchId);
+      expect(outing(lunchId).status, OutingStatus.cancelled);
+      expect(outings.upcoming.map((o) => o.id), isNot(contains(lunchId)));
+      expect(outings.todos.map((t) => t.outingId), isNot(contains(lunchId)));
+    });
+
+    test('only the organizer cancels, and not once the bill is closed', () {
+      // Sara organises Friday dinner.
+      actions().cancel('friday-dinner');
+      expect(outing('friday-dinner').status, OutingStatus.deposits);
+
+      withLunch(lunchRequest(status: OutingStatus.billClosed));
+      actions().cancel(lunchId);
+      expect(outing(lunchId).status, OutingStatus.billClosed);
+    });
+
+    test('a cancelled invite leaves the invites', () {
+      // Bowling night, as if Mariam (its organizer) had cancelled it.
+      outings = OutingsProvider([
+        FakeData.bowlingNight.copyWith(status: OutingStatus.cancelled),
+      ]);
+      expect(outings.invites, isEmpty);
+      expect(outings.todos, isEmpty);
     });
   });
 }

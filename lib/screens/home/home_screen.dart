@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../logic/dates.dart';
 import '../../models/models.dart';
+import '../../providers/notifications_provider.dart';
 import '../../providers/outings_provider.dart';
 import '../../providers/todos.dart';
 import '../../providers/user_provider.dart';
@@ -11,8 +12,10 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_stack.dart';
 import '../shell/app_shell.dart';
+import '../../widgets/state_message.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/ticket_card.dart';
+import '../../widgets/user_load_error.dart';
 import 'points_card.dart';
 
 /// Home: greeting, points, invites and upcoming outings.
@@ -21,9 +24,11 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<UserProvider>().user;
-    final invites = context.watch<OutingsProvider>().invites;
-    final upcoming = context.watch<OutingsProvider>().upcoming;
+    final user = context.watch<UserProvider>();
+    final outings = context.watch<OutingsProvider>();
+    final invites = outings.invites;
+    final upcoming = outings.upcoming;
+    final listError = outings.listError;
     final now = context.read<Clock>().now();
 
     return Scaffold(
@@ -37,10 +42,14 @@ class HomeScreen extends StatelessWidget {
             AppSpacing.xl,
           ),
           children: [
-            _Header(greeting: greetingFor(now), name: user.firstName),
+            _Header(greeting: greetingFor(now), name: user.user.firstName),
             const SizedBox(height: AppSpacing.lg),
+            const UserLoadError(),
             const _NextUpCard(),
-            PointsCard(points: user.points),
+            PointsCard(
+              points: user.points,
+              onTap: () => Navigator.pushNamed(context, Routes.rewards),
+            ),
             const SizedBox(height: AppSpacing.md + 2),
             FilledButton.tonalIcon(
               style: FilledButton.styleFrom(
@@ -60,7 +69,15 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.xl),
             Text('Upcoming', style: context.text.titleLarge),
             const SizedBox(height: AppSpacing.md),
-            if (upcoming.isEmpty)
+            if (upcoming.isEmpty && outings.listLoading)
+              const LoadingMessage('Loading your outings')
+            else if (upcoming.isEmpty && listError != null)
+              StateMessage(
+                icon: Icons.cloud_off_outlined,
+                title: listError,
+                onRetry: outings.retryList,
+              )
+            else if (upcoming.isEmpty)
               Text(
                 'No outings yet. Tap "New outing" to plan one.',
                 style: context.text.bodySmall,
@@ -82,7 +99,10 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final waiting = context.watch<OutingsProvider>().todos.length;
+    // The same count as the Inbox tab's badge.
+    final waiting =
+        context.watch<OutingsProvider>().todos.length +
+        context.watch<NotificationsProvider>().unreadCount;
     return Row(
       children: [
         Expanded(
@@ -226,13 +246,7 @@ class _UpcomingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final date = outing.date;
-    final chip = switch (outing.stage) {
-      OutingStage.vote => ChipStatus.voting,
-      OutingStage.order => ChipStatus.ordering,
-      OutingStage.deposits => ChipStatus.deposits,
-      OutingStage.booked => ChipStatus.booked,
-      OutingStage.bill => ChipStatus.billOpen,
-    };
+    final chip = ChipStatus.forOuting(outing.status);
     final place = outing.venue == null
         ? 'Voting on ${outing.candidates.length} places'
         : outing.venueName;

@@ -9,10 +9,13 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/confirm_sheet.dart';
+import '../../widgets/live_outing.dart';
 import '../../widgets/person_avatar.dart';
+import '../../widgets/status_chip.dart';
 import '../../logic/split.dart';
 
-/// One booking as the venue sees it: what to cook, deposits, and payments.
+/// One booking as the venue sees it: the request to accept or turn down,
+/// what to cook, deposits, and payments.
 class BookingDetailScreen extends StatelessWidget {
   const BookingDetailScreen({super.key});
 
@@ -20,6 +23,16 @@ class BookingDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // The outing id comes in as the route's arguments (see router.dart).
     final outingId = ModalRoute.of(context)!.settings.arguments! as String;
+    // Built only while the booking is loaded (a spinner, or "no longer
+    // available", otherwise).
+    return LiveOuting(
+      outingId: outingId,
+      title: 'Booking',
+      builder: (context) => _page(context, outingId),
+    );
+  }
+
+  Widget _page(BuildContext context, String outingId) {
     final outing = context.watch<OutingsProvider>().byId(outingId);
     final date = outing.date;
 
@@ -35,7 +48,7 @@ class BookingDetailScreen extends StatelessWidget {
                 date == null
                     ? 'Date to be decided'
                     : Dates.weekdayAndTime(date),
-                '${outing.members.length} people',
+                '${outing.goingIds.length} people',
                 ?outing.tableLabel,
               ].join(' · '),
               style: context.text.bodySmall,
@@ -51,6 +64,10 @@ class BookingDetailScreen extends StatelessWidget {
           AppSpacing.xl,
         ),
         children: [
+          if (_RequestCard.shows(outing)) ...[
+            _RequestCard(outing: outing),
+            const SizedBox(height: AppSpacing.cardGap),
+          ],
           _KitchenCard(outing: outing),
           const SizedBox(height: AppSpacing.cardGap),
           if (outing.depositAmount.isPositive) ...[
@@ -59,6 +76,305 @@ class BookingDetailScreen extends StatelessWidget {
           ],
           _PaymentsCard(outing: outing),
         ],
+      ),
+    );
+  }
+}
+
+/// The booking handshake: a request waiting for the venue (Accept with an
+/// optional table, or Reject with a reason), or what became of it.
+class _RequestCard extends StatefulWidget {
+  const _RequestCard({required this.outing});
+
+  final Outing outing;
+
+  static bool shows(Outing o) => switch (o.status) {
+    OutingStatus.pendingVenue ||
+    OutingStatus.rejected ||
+    OutingStatus.cancelled => true,
+    _ => false,
+  };
+
+  @override
+  State<_RequestCard> createState() => _RequestCardState();
+}
+
+class _RequestCardState extends State<_RequestCard> {
+  /// True while the answer is being saved.
+  var _busy = false;
+
+  Future<void> _accept() async {
+    final table = await _showTextSheet(
+      context,
+      title: 'Accept the booking?',
+      note: 'The group sees the table on their outing.',
+      label: 'Table (optional)',
+      hint: 'e.g. table 7',
+      maxLength: 20,
+      required: false,
+      confirmLabel: 'Accept booking',
+    );
+    if (table == null || !mounted) return;
+    await _answer(
+      (outings) => outings.acceptBooking(widget.outing.id, tableLabel: table),
+      'Booking accepted.',
+    );
+  }
+
+  Future<void> _reject() async {
+    final reason = await _showTextSheet(
+      context,
+      title: 'Turn the booking down?',
+      note: 'The group sees your reason, so they can change the plan.',
+      label: 'Reason',
+      hint: 'e.g. We are fully booked that night',
+      maxLength: 120,
+      required: true,
+      confirmLabel: 'Turn down',
+    );
+    if (reason == null || !mounted) return;
+    await _answer(
+      (outings) => outings.rejectBooking(widget.outing.id, reason),
+      'Booking turned down.',
+    );
+  }
+
+  /// Saves the answer with a busy state. A failure is shown by the app's
+  /// error SnackBar (the provider's lastError).
+  Future<void> _answer(
+    Future<bool> Function(OutingsProvider outings) send,
+    String done,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final outings = context.read<OutingsProvider>();
+    setState(() => _busy = true);
+    final saved = await send(outings);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!saved) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(done)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final outing = widget.outing;
+    final organizer = outing.nameOf(outing.organizerId);
+    final muted = context.text.bodyMedium?.copyWith(
+      color: context.colors.onSurfaceVariant,
+    );
+    const buttonSize = Size.fromHeight(AppSizes.buttonHeight);
+
+    final (
+      String title,
+      ChipStatus chip,
+      List<Widget> body,
+    ) = switch (outing.status) {
+      OutingStatus.rejected => (
+        'You turned this booking down',
+        ChipStatus.notAccepted,
+        [
+          if (outing.rejectReason case final reason?)
+            Text('Your reason: $reason', style: context.text.bodyMedium),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            '$organizer can change the plan and ask you again.',
+            style: muted,
+          ),
+        ],
+      ),
+      OutingStatus.cancelled => (
+        'This outing was cancelled',
+        ChipStatus.cancelled,
+        [Text('$organizer cancelled it. Nothing to do.', style: muted)],
+      ),
+      _ => (
+        'Booking request',
+        ChipStatus.waiting,
+        [
+          Text(
+            '$organizer asks for a table for ${outing.goingIds.length}. '
+            'Accept it, or turn it down with a reason the group will see.',
+            style: muted,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: buttonSize),
+                  onPressed: _busy ? null : _reject,
+                  child: const Text('Reject'),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: buttonSize),
+                  onPressed: _busy ? null : _accept,
+                  child: _busy
+                      ? SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: context.colors.onSurfaceVariant,
+                            semanticsLabel: 'Saving',
+                          ),
+                        )
+                      : const Text('Accept'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    };
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(title, style: context.text.titleMedium)),
+                const SizedBox(width: AppSpacing.sm),
+                StatusChip(chip),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ...body,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A sheet with one text field. Returns the trimmed text when confirmed
+/// (empty when the field is optional and left blank), or null.
+Future<String?> _showTextSheet(
+  BuildContext context, {
+  required String title,
+  required String note,
+  required String label,
+  required String hint,
+  required int maxLength,
+  required bool required,
+  required String confirmLabel,
+}) {
+  return showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) => _TextSheet(
+      title: title,
+      note: note,
+      label: label,
+      hint: hint,
+      maxLength: maxLength,
+      required: required,
+      confirmLabel: confirmLabel,
+    ),
+  );
+}
+
+class _TextSheet extends StatefulWidget {
+  const _TextSheet({
+    required this.title,
+    required this.note,
+    required this.label,
+    required this.hint,
+    required this.maxLength,
+    required this.required,
+    required this.confirmLabel,
+  });
+
+  final String title;
+  final String note;
+  final String label;
+  final String hint;
+  final int maxLength;
+  final bool required;
+  final String confirmLabel;
+
+  @override
+  State<_TextSheet> createState() => _TextSheetState();
+}
+
+class _TextSheetState extends State<_TextSheet> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = _text.text.trim();
+    final canConfirm = !widget.required || value.isNotEmpty;
+    const buttonSize = Size.fromHeight(AppSizes.buttonHeight);
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.screen,
+            0,
+            AppSpacing.screen,
+            AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(widget.title, style: context.text.titleLarge),
+              const SizedBox(height: AppSpacing.xs),
+              Text(widget.note, style: context.text.bodySmall),
+              const SizedBox(height: AppSpacing.lg),
+              TextField(
+                controller: _text,
+                autofocus: true,
+                maxLength: widget.maxLength,
+                minLines: widget.required ? 2 : 1,
+                maxLines: widget.required ? 4 : 1,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: widget.label,
+                  hintText: widget.hint,
+                  helperText: widget.required ? 'Required' : null,
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(minimumSize: buttonSize),
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(minimumSize: buttonSize),
+                      onPressed: canConfirm
+                          ? () => Navigator.pop(context, value)
+                          : null,
+                      child: Text(widget.confirmLabel),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -100,7 +416,8 @@ class _Section extends StatelessWidget {
   }
 }
 
-/// Every dish ordered, added up across the table.
+/// The live orders board: one row per order line, with a "Served" switch
+/// the kitchen flips as the food goes out, and the total at the bottom.
 class _KitchenCard extends StatelessWidget {
   const _KitchenCard({required this.outing});
 
@@ -109,17 +426,10 @@ class _KitchenCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final venue = outing.venue!;
-    final counts = <String, int>{};
-    for (final lines in [
-      ...outing.orders.values,
-      ...outing.sharedOrders.values,
-    ]) {
-      for (final e in lines.entries) {
-        counts[e.key] = (counts[e.key] ?? 0) + e.value;
-      }
-    }
-    final ordered = outing.ordersConfirmed.length;
-    final people = outing.members.length;
+    final lines = outing.orderLines;
+    final remaining = outing.remainingToServe;
+    final ordered = outing.ordersConfirmedCount;
+    final people = outing.goingIds.length;
     final muted = context.text.bodyMedium?.copyWith(
       color: context.colors.onSurfaceVariant,
     );
@@ -128,31 +438,25 @@ class _KitchenCard extends StatelessWidget {
       title: 'Kitchen order',
       trailing: '$ordered of $people ordered',
       children: [
-        if (counts.isEmpty)
+        if (lines.isEmpty)
           Text('Nothing ordered yet.', style: muted)
         else ...[
-          for (final item in venue.menu)
-            if ((counts[item.id] ?? 0) > 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: MergeSemantics(
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 36,
-                        child: Text(
-                          '${counts[item.id]} ×',
-                          style: context.amountStyle(15),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(item.name, style: context.text.bodyMedium),
-                      ),
-                      AmountText(item.price * counts[item.id]!),
-                    ],
-                  ),
-                ),
-              ),
+          Text(
+            remaining == 0
+                ? 'Everything is served.'
+                : '$remaining of ${lines.length} left to serve',
+            style: muted,
+          ),
+          for (final line in lines)
+            _ServedLine(
+              outingId: outing.id,
+              line: line,
+              dish: venue.menuItem(line.dishId).name,
+              who: line.shared
+                  ? 'Shared · added by ${outing.nameOf(line.ownerId)}'
+                  : outing.nameOf(line.ownerId),
+              served: outing.served.contains(line.key),
+            ),
           const Divider(height: AppSpacing.lg),
           MergeSemantics(
             child: Row(
@@ -160,8 +464,8 @@ class _KitchenCard extends StatelessWidget {
                 Expanded(child: Text('Food and drinks', style: muted)),
                 AmountText(
                   Money.sum([
-                    for (final item in venue.menu)
-                      item.price * (counts[item.id] ?? 0),
+                    for (final line in lines)
+                      venue.menuItem(line.dishId).price * line.quantity,
                   ]),
                 ),
               ],
@@ -170,6 +474,51 @@ class _KitchenCard extends StatelessWidget {
         ],
         const SizedBox(height: AppSpacing.sm),
       ],
+    );
+  }
+}
+
+/// One order line: "2 × Mixed grill", who it is for, and the switch.
+/// Tapping anywhere on the row flips it.
+class _ServedLine extends StatelessWidget {
+  const _ServedLine({
+    required this.outingId,
+    required this.line,
+    required this.dish,
+    required this.who,
+    required this.served,
+  });
+
+  final String outingId;
+  final OrderLine line;
+  final String dish;
+  final String who;
+  final bool served;
+
+  @override
+  Widget build(BuildContext context) {
+    void toggle(bool value) =>
+        context.read<OutingsProvider>().markServed(outingId, line.key, value);
+
+    return MergeSemantics(
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: SizedBox(
+          width: 36,
+          child: Text('${line.quantity} ×', style: context.amountStyle(15)),
+        ),
+        minLeadingWidth: 36,
+        title: Text(dish),
+        subtitle: Text(who),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Served', style: context.text.bodyMedium),
+            Switch(value: served, onChanged: toggle),
+          ],
+        ),
+        onTap: () => toggle(!served),
+      ),
     );
   }
 }
@@ -188,7 +537,7 @@ class _DepositsCard extends StatelessWidget {
           '${outing.depositsCollected.format()} of '
           '${outing.depositsTotal.format()}',
       children: [
-        for (final m in outing.members)
+        for (final m in outing.goingMembers)
           _PersonLine(
             member: m,
             name: outing.nameOf(m.id),
@@ -221,14 +570,23 @@ class _PaymentsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final split = splitBill(
-      context.watch<OutingsProvider>().byId(outing.id).bill,
-    );
+    final outings = context.watch<OutingsProvider>();
+    // The closed bill's shares once there is one, else the split so far.
+    final shares = outing.shares;
+    final leftToPay =
+        outing.closedBill?.leftToPay ?? splitBill(outing.bill).leftToPay;
+    // Live, cash is confirmed only once the bill is closed.
+    final canConfirmCash = outings.paymentsOpen(outing);
     final app = context.appColors;
     final paidSoFar = Money.sum([
-      for (final s in split.shares)
+      for (final s in shares)
         if (outing.statusOf(s.personId).isSettled) s.toPay,
     ]);
+    // Normally settled with the last cash; this is the retry if that failed.
+    final canSettle =
+        outings.isLive &&
+        outing.status == OutingStatus.billClosed &&
+        outing.everyonePaid;
 
     TextStyle? colored(Color c) => context.text.bodyMedium?.copyWith(
       color: c,
@@ -237,9 +595,9 @@ class _PaymentsCard extends StatelessWidget {
 
     return _Section(
       title: 'Payments',
-      trailing: '${paidSoFar.format()} of ${split.leftToPay.format()} received',
+      trailing: '${paidSoFar.format()} of ${leftToPay.format()} received',
       children: [
-        for (final share in split.shares)
+        for (final share in shares)
           _PersonLine(
             member: outing.member(share.personId),
             name: outing.nameOf(share.personId),
@@ -262,6 +620,10 @@ class _PaymentsCard extends StatelessWidget {
                       'Paid in cash',
                       style: colored(app.success),
                     ),
+                    PaymentStatus.cashPending when !canConfirmCash => Text(
+                      'Cash pending',
+                      style: colored(app.warning),
+                    ),
                     PaymentStatus.cashPending => FilledButton.tonal(
                       onPressed: () =>
                           _confirmCash(context, share.personId, share.toPay),
@@ -272,6 +634,33 @@ class _PaymentsCard extends StatelessWidget {
                       ),
                     ),
                   },
+          ),
+        if (outing.status == OutingStatus.settled)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Row(
+              children: [
+                Icon(Icons.check_circle_outline, color: app.success),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Everyone has paid. Settled.',
+                    style: colored(app.success),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (canSettle)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+              ),
+              onPressed: () => outings.settle(outing.id),
+              child: const Text('Mark as settled'),
+            ),
           ),
       ],
     );
@@ -291,11 +680,24 @@ class _PaymentsCard extends StatelessWidget {
       confirmLabel: 'Yes, received',
     );
     if (!ok || !context.mounted) return;
-    context.read<OutingsProvider>().confirmCash(outing.id, memberId);
-    ScaffoldMessenger.of(context)
+    final outings = context.read<OutingsProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    await outings.confirmCash(outing.id, memberId);
+    final now = outings.tryById(outing.id);
+    if (now == null || now.statusOf(memberId) != PaymentStatus.paidCash) {
+      return; // Not saved: the error is shown instead.
+    }
+    final settled = now.status == OutingStatus.settled;
+    messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text('$name\'s cash payment is confirmed.')),
+        SnackBar(
+          content: Text(
+            settled
+                ? '$name\'s cash is confirmed. Everyone has paid.'
+                : '$name\'s cash payment is confirmed.',
+          ),
+        ),
       );
   }
 }

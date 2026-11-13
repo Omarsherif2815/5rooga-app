@@ -4,11 +4,14 @@ import 'package:provider/provider.dart';
 import '../../logic/dates.dart';
 import '../../models/models.dart';
 import '../../providers/outings_provider.dart';
+import '../../providers/payments_provider.dart';
 import '../../router.dart';
+import '../../services/backend_api.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/avatar_stack.dart';
 import '../../widgets/confirm_sheet.dart';
+import '../../widgets/live_outing.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/ticket_card.dart';
 import 'edit_outing_sheet.dart';
@@ -24,6 +27,15 @@ class OutingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // The outing id comes in as the route's arguments (see router.dart).
     final outingId = ModalRoute.of(context)!.settings.arguments! as String;
+    // Built only while the outing is loaded (a spinner, or "no longer
+    // available", otherwise).
+    return LiveOuting(
+      outingId: outingId,
+      builder: (context) => _page(context, outingId),
+    );
+  }
+
+  Widget _page(BuildContext context, String outingId) {
     final outing = context.watch<OutingsProvider>().byId(outingId);
     final stages = outing.stages;
     final reached = stages.indexOf(outing.stage);
@@ -35,7 +47,7 @@ class OutingScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Outing'),
         actions: [
-          if (outing.isOrganizer)
+          if (outing.isOrganizer && outing.status != OutingStatus.cancelled)
             IconButton(
               tooltip: 'Edit outing',
               icon: const Icon(Icons.edit_outlined),
@@ -63,7 +75,8 @@ class OutingScreen extends StatelessWidget {
           ),
           for (final card in [
             if (outing.isVoting) VoteCard(outing: outing),
-            if (hasBill) MyShareCard(outing: outing),
+            // Only people going have a share (not an invite, not declined).
+            if (hasBill && outing.isGoing) MyShareCard(outing: outing),
             if (outing.stage == OutingStage.booked) BookedCard(outing: outing),
             if (outing.stage == OutingStage.order) OrderCard(outing: outing),
             if (hasReached(OutingStage.deposits)) DepositsCard(outing: outing),
@@ -90,7 +103,7 @@ class _HeaderTicket extends StatelessWidget {
       color: context.colors.onSurfaceVariant,
     );
     final date = outing.date;
-    final people = outing.members.length;
+    final people = outing.goingIds.length;
 
     return TicketCard(
       first: Padding(
@@ -218,6 +231,7 @@ class _BottomBar extends StatelessWidget {
     final actions = context.read<OutingsProvider>();
     final me = outing.currentUserId;
     final hasBill = outing.items.isNotEmpty;
+    final unanswered = outing.unansweredCount;
 
     // What to show: a main button (label + action), or a hint when the
     // user is waiting on someone else.
@@ -230,8 +244,12 @@ class _BottomBar extends StatelessWidget {
     IconData? secondIcon;
     VoidCallback? onSecond;
 
-    if (outing.declined) {
+    if (outing.status == OutingStatus.cancelled) {
+      hint = 'This outing was cancelled.';
+      showBillButton = false;
+    } else if (outing.declined) {
       hint = 'You turned this invite down.';
+      showBillButton = false;
     } else if (!outing.hasJoined) {
       label = 'Join outing';
       onPressed = () {
@@ -274,27 +292,98 @@ class _BottomBar extends StatelessWidget {
           onPressed = () =>
               Navigator.pushNamed(context, Routes.menu, arguments: outing.id);
           showBillButton = false;
+          // The step finishes by itself once everyone invited has ordered.
+          // When everyone going has, the organizer can also close it on
+          // purpose (friends who haven't answered can't block it forever).
+          final everyoneGoingOrdered = outing.goingIds.every(
+            outing.hasConfirmedOrder,
+          );
+          if (outing.isOrganizer && everyoneGoingOrdered) {
+            secondLabel = 'Close orders';
+            secondIcon = Icons.check;
+            onSecond = () => _closeOrders(context, actions);
+            if (unanswered > 0) hint = _unansweredHint(unanswered);
+          } else if (everyoneGoingOrdered) {
+            // Live, friends who haven't answered the invite hold the step
+            // up until the organizer closes the orders.
+            hint =
+                'Everyone going has ordered. Waiting for '
+                '${outing.member(outing.organizerId).name} to close the '
+                'orders.';
+          }
         case OutingStage.deposits:
-          final missing = outing.members.length - outing.depositsPaid.length;
-          if (!outing.hasPaidDeposit(me)) {
-            label = 'Pay my deposit';
-            onPressed = () => _payDeposit(context, actions);
+          final missing = outing.goingIds
+              .where((id) => !outing.hasPaidDeposit(id))
+              .length;
+          final organizer = outing.member(outing.organizerId).name;
+          if (!context.watch<PaymentsProvider>().onlineAvailable) {
+            // Live without online payments (no backend yet): deposits
+            // can't be paid in the app, so the organizer books without
+            // them and everyone pays their whole share at the venue.
+            hint =
+                "Online payments aren't set up yet, so there are no "
+                'deposits. Everyone pays their whole share at the venue.';
+            if (outing.isOrganizer) {
+              label = 'Confirm booking';
+              onPressed = () {
+                actions.confirmBooking(outing.id, withoutDeposits: true);
+                _snack(context, 'Booking ${outing.venueName}.');
+              };
+            } else {
+              hint = '$hint Waiting for $organizer to confirm the booking.';
+            }
+          } else if (!outing.hasPaidDeposit(me)) {
+            // Live, the deposit is on its way to the backend.
+            final paying = context.watch<PaymentsProvider>().isPaying(
+              outing.id,
+            );
+            label = paying ? 'Paying…' : 'Pay my deposit';
+            onPressed = paying ? null : () => _payDeposit(context);
           } else if (outing.isOrganizer && missing == 0) {
+            // Demo: there is no real venue, so the place is booked at once.
+            // Live: the last deposit normally sends the booking to the venue
+            // by itself; this sends it when friends haven't answered the
+            // invite yet, or when sending it failed.
             label = 'Confirm booking';
+            if (unanswered > 0) hint = _unansweredHint(unanswered);
             onPressed = () {
               actions.confirmBooking(outing.id);
-              _snack(context, '${outing.venueName} is booked.');
+              _snack(
+                context,
+                actions.isLive
+                    ? 'Deposits done. Booking ${outing.venueName}.'
+                    : '${outing.venueName} is booked.',
+              );
             };
           } else if (missing > 0) {
             hint =
                 'Your deposit is paid. Waiting for $missing more '
                 '${missing == 1 ? 'person' : 'people'}.';
+          } else if (unanswered > 0) {
+            hint =
+                'Everyone going has paid. Waiting for $organizer to confirm '
+                'the booking.';
           } else {
             hint = 'Everyone paid. Waiting for the booking.';
           }
         case OutingStage.booked:
         case OutingStage.bill:
-          if (hasBill) {
+          if (outing.status == OutingStatus.pendingVenue) {
+            hint = 'Waiting for ${outing.venueName} to accept the booking.';
+          } else if (outing.status == OutingStatus.rejected) {
+            hint = outing.isOrganizer
+                ? 'Ask ${outing.venueName} again, or cancel the outing.'
+                : '${outing.member(outing.organizerId).name} will sort out '
+                      'the booking.';
+          } else if (outing.status == OutingStatus.confirmed &&
+              outing.isGoing &&
+              (outing.venue?.hasMenu ?? false)) {
+            // Ordering at the table: more dishes join the bill until it is
+            // closed. "View bill" stays beside it once there is a bill.
+            label = 'Add to the bill';
+            onPressed = () =>
+                Navigator.pushNamed(context, Routes.menu, arguments: outing.id);
+          } else if (hasBill) {
             label = 'View bill';
             onPressed = () =>
                 Navigator.pushNamed(context, Routes.bill, arguments: outing.id);
@@ -401,19 +490,48 @@ class _BottomBar extends StatelessWidget {
     _snack(context, 'It\'s ${leader.name}!');
   }
 
-  Future<void> _payDeposit(
+  static String _unansweredHint(int unanswered) => unanswered == 1
+      ? '1 friend hasn\'t answered the invite yet.'
+      : '$unanswered friends haven\'t answered the invite yet.';
+
+  Future<void> _closeOrders(
     BuildContext context,
     OutingsProvider actions,
   ) async {
+    final unanswered = outing.unansweredCount;
+    final ok = await showConfirmSheet(
+      context,
+      title: 'Close orders?',
+      lines: const [],
+      note: unanswered > 0
+          ? 'Everyone going has ordered. Friends who haven\'t answered the '
+                'invite yet can\'t order ahead after this.'
+          : 'Everyone going has ordered. The outing moves to the next step.',
+      confirmLabel: 'Close orders',
+    );
+    if (!ok || !context.mounted) return;
+    actions.closeOrders(outing.id);
+    _snack(context, 'Orders are closed.');
+  }
+
+  Future<void> _payDeposit(BuildContext context) async {
     final ok = await showConfirmSheet(
       context,
       title: 'Pay your deposit?',
       lines: [('Deposit', outing.depositAmount.format())],
-      note: 'It comes off your share when the bill arrives.',
+      note:
+          'It comes off your share when the bill arrives. '
+          'Demo payment: no real money moves.',
       confirmLabel: 'Pay ${outing.depositAmount.format()}',
     );
     if (!ok || !context.mounted) return;
-    actions.payMyDeposit(outing.id);
+    try {
+      await context.read<PaymentsProvider>().payDeposit(outing.id);
+    } on BackendException catch (e) {
+      if (context.mounted) _snack(context, e.message);
+      return;
+    }
+    if (!context.mounted) return;
     _snack(context, 'Deposit paid: ${outing.depositAmount.format()}.');
   }
 }

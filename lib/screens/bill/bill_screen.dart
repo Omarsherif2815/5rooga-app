@@ -9,10 +9,13 @@ import '../../providers/outings_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/amount_text.dart';
+import '../../widgets/confirm_sheet.dart';
+import '../../widgets/live_outing.dart';
 import '../../widgets/person_avatar.dart';
 import '../../widgets/split_bar.dart';
 import '../../widgets/ticket_card.dart';
 import 'exceptions_sheet.dart';
+import 'organizer_cash_card.dart';
 import 'payment_panel.dart';
 import 'share_breakdown_sheet.dart';
 
@@ -24,10 +27,35 @@ class BillScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // The outing id comes in as the route's arguments (see router.dart).
     final outingId = ModalRoute.of(context)!.settings.arguments! as String;
-    final outing = context.watch<OutingsProvider>().byId(outingId);
-    final split = splitBill(
-      context.watch<OutingsProvider>().byId(outingId).bill,
+    // Built only while the outing is loaded (a spinner, or "no longer
+    // available", otherwise).
+    return LiveOuting(
+      outingId: outingId,
+      title: 'The bill',
+      builder: (context) => _page(context, outingId),
     );
+  }
+
+  Widget _page(BuildContext context, String outingId) {
+    final outings = context.watch<OutingsProvider>();
+    final outing = outings.byId(outingId);
+    // Once the bill is closed, everything here comes from its snapshot,
+    // like what everyone pays (the live orders could still change).
+    final closed = outing.closedBill;
+    final split = closed == null
+        ? splitBill(outing.bill)
+        : BillSplit(
+            subtotal: closed.subtotal,
+            service: closed.service,
+            vat: closed.vat,
+            depositsPaid: closed.depositsPaid,
+            shares: [for (final m in outing.members) ?closed.shares[m.id]],
+          );
+    // Live, the organizer closes the bill before anyone can pay (§2.3).
+    final showClose =
+        outing.isOrganizer &&
+        outing.status == OutingStatus.confirmed &&
+        !outings.paymentsOpen(outing);
 
     return Scaffold(
       appBar: AppBar(
@@ -59,16 +87,27 @@ class BillScreen extends StatelessWidget {
           AppSpacing.xl,
         ),
         children: [
+          if (showClose) ...[
+            _CloseBillCard(outing: outing, split: split),
+            const SizedBox(height: AppSpacing.cardGap),
+          ],
           _SummaryTicket(outing: outing, split: split),
-          if (outing.exceptionReasons.isNotEmpty || outing.isOrganizer) ...[
+          if (outing.exceptionReasons.isNotEmpty ||
+              outing.canEditExceptions) ...[
             const SizedBox(height: AppSpacing.cardGap),
             _ExceptionsCard(outing: outing),
           ],
           const SizedBox(height: AppSpacing.cardGap),
           _HowItSplitsCard(outing: outing, split: split),
+          // Live, when the venue has no manager, the organizer confirms
+          // cash and settles the bill here.
+          OrganizerCashCard(outing: outing),
         ],
       ),
-      bottomNavigationBar: PaymentPanel(outingId: outingId),
+      // Only people going have a share to pay.
+      bottomNavigationBar: outing.isGoing
+          ? PaymentPanel(outingId: outingId)
+          : null,
     );
   }
 
@@ -107,6 +146,71 @@ class BillScreen extends StatelessWidget {
   }
 }
 
+/// For the organizer, before anyone can pay: closing the bill saves the
+/// shares as they are now, and then everyone can pay their part.
+class _CloseBillCard extends StatelessWidget {
+  const _CloseBillCard({required this.outing, required this.split});
+
+  final Outing outing;
+  final BillSplit split;
+
+  @override
+  Widget build(BuildContext context) {
+    final nothingOrdered = outing.items.isEmpty;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Close the bill', style: context.text.titleMedium),
+            const SizedBox(height: 2),
+            Text(
+              nothingOrdered
+                  ? 'Nothing has been ordered yet.'
+                  : 'When everything is ordered, close the bill. The shares '
+                        "below are saved and can't change, and everyone can "
+                        'pay their part.',
+              style: context.text.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+              ),
+              onPressed: nothingOrdered ? null : () => _close(context),
+              child: const Text('Close the bill'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _close(BuildContext context) async {
+    final outings = context.read<OutingsProvider>();
+    final ok = await showConfirmSheet(
+      context,
+      title: 'Close the bill?',
+      lines: [
+        ('Total', split.total.format()),
+        ('Left to pay', split.leftToPay.format()),
+      ],
+      note: "The shares can't change after this.",
+      confirmLabel: 'Close the bill',
+    );
+    if (!ok) return;
+    await outings.closeBill(outing.id);
+    if (!context.mounted) return;
+    if (outings.tryById(outing.id)?.status != OutingStatus.billClosed) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Bill closed. Everyone can pay now.')),
+      );
+  }
+}
+
 /// The ticket at the top: "Left to pay" above the cut, totals below.
 class _SummaryTicket extends StatelessWidget {
   const _SummaryTicket({required this.outing, required this.split});
@@ -142,7 +246,7 @@ class _SummaryTicket extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             Text(
               [
-                '${outing.members.length} people',
+                '${split.shares.length} people',
                 if (outing.date != null) Dates.short(outing.date!),
                 ?outing.tableLabel,
               ].join(' · '),
@@ -265,7 +369,7 @@ class _ExceptionsCard extends StatelessWidget {
             style: TextButton.styleFrom(foregroundColor: onContainer),
             onPressed: () => showExceptionsSheet(context, outing),
             child: Text(
-              outing.isOrganizer ? 'Review' : 'See who',
+              outing.canEditExceptions ? 'Review' : 'See who',
               style: TextStyle(decoration: TextDecoration.underline),
             ),
           ),

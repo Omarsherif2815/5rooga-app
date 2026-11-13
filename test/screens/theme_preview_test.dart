@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rooga/app.dart';
+import 'package:rooga/screens/profile/profile_screen.dart';
 
 import '../helpers.dart';
 
@@ -17,6 +18,15 @@ void main() {
     expect(find.text('Upcoming'), findsOneWidget);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
+    // The friend code card pushes the link below the fold.
+    await tester.scrollUntilVisible(
+      find.text('Theme preview'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(ProfileScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.tap(find.text('Theme preview'));
     await tester.pumpAndSettle();
     expect(find.text('Theme preview'), findsOneWidget);

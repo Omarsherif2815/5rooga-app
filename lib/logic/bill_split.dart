@@ -48,8 +48,17 @@ class BillSplit {
   Money get total => subtotal + service + vat;
   Money get leftToPay => total - depositsPaid;
 
-  PersonShare shareOf(String personId) =>
-      shares.firstWhere((share) => share.personId == personId);
+  /// [personId]'s share. Someone not on the bill (e.g. an invitee who
+  /// hasn't joined, or who declined) pays nothing.
+  PersonShare shareOf(String personId) => shares.firstWhere(
+    (share) => share.personId == personId,
+    orElse: () => PersonShare(
+      personId: personId,
+      isException: false,
+      beforeDeposit: Money.zero,
+      deposit: Money.zero,
+    ),
+  );
 }
 
 /// Splits [bill] following the rules in CLAUDE.md:

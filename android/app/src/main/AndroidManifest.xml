@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Firebase, the backend and Cloudinary are reached over the internet. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- "Near me" on Explore: a rough position (about a city block) is enough. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
         android:label="rooga"
         android:name="${applicationName}"

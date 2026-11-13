@@ -1,0 +1,200 @@
+{
+  "venues": {
+    "cafe-nile": {
+      "name": "Café Nile",
+      "area": "Zamalek",
+      "kind": "restaurant",
+      "needsPreorder": true,
+      "deposit": 20000,
+      "lat": 30.0609,
+      "lng": 31.2234
+    },
+    "sakia-rooftop": {
+      "name": "Sakia Rooftop",
+      "area": "Garden City",
+      "kind": "cafe",
+      "needsPreorder": false,
+      "deposit": 0,
+      "lat": 30.0366,
+      "lng": 31.2317
+    },
+    "strike-alley": {
+      "name": "Strike Alley Maadi",
+      "area": "Maadi",
+      "kind": "bowling",
+      "needsPreorder": false,
+      "deposit": 15000,
+      "lat": 29.9602,
+      "lng": 31.2569
+    },
+    "smash-padel": {
+      "name": "Zamalek Smash Padel",
+      "area": "Zamalek",
+      "kind": "padel",
+      "needsPreorder": false,
+      "deposit": 10000,
+      "lat": 30.0665,
+      "lng": 31.216
+    },
+    "locked-room": {
+      "name": "The Locked Room",
+      "area": "Heliopolis",
+      "kind": "escapeRoom",
+      "needsPreorder": false,
+      "deposit": 25000,
+      "lat": 30.0911,
+      "lng": 31.3225
+    },
+    "puzzle-box": {
+      "name": "Puzzle Box",
+      "area": "New Cairo",
+      "kind": "escapeRoom",
+      "needsPreorder": false,
+      "deposit": 20000,
+      "lat": 30.0074,
+      "lng": 31.4913
+    }
+  },
+  "menus": {
+    "cafe-nile": {
+      "mezze": {
+        "name": "Mezze platter",
+        "price": 24000,
+        "section": "starters",
+        "description": "Hummus, baba ghanoush, falafel and warm bread.",
+        "tags": [
+          "vegetarian",
+          "goodToShare"
+        ],
+        "available": true,
+        "position": 0
+      },
+      "grill": {
+        "name": "Mixed grill",
+        "price": 28500,
+        "section": "mains",
+        "description": "Kofta, shish tawook and lamb chops with rice and salad.",
+        "tags": [
+          "spicy"
+        ],
+        "available": true,
+        "position": 1
+      },
+      "ribeye": {
+        "name": "Ribeye steak",
+        "price": 46500,
+        "section": "mains",
+        "description": "With pepper sauce and grilled vegetables.",
+        "available": true,
+        "position": 2
+      },
+      "pasta": {
+        "name": "Seafood pasta",
+        "price": 31200,
+        "section": "mains",
+        "description": "Shrimp and calamari in a light tomato sauce.",
+        "available": true,
+        "position": 3
+      },
+      "shawarma": {
+        "name": "Chicken shawarma plate",
+        "price": 23600,
+        "section": "mains",
+        "description": "With garlic sauce, pickles and fries.",
+        "available": true,
+        "position": 4
+      },
+      "fries": {
+        "name": "Fries",
+        "price": 6200,
+        "section": "starters",
+        "tags": [
+          "vegetarian",
+          "goodToShare"
+        ],
+        "available": true,
+        "position": 5
+      },
+      "cake": {
+        "name": "Molten cake",
+        "price": 12000,
+        "section": "desserts",
+        "description": "Warm chocolate cake with vanilla ice cream.",
+        "tags": [
+          "vegetarian"
+        ],
+        "available": true,
+        "position": 6
+      },
+      "kunafa": {
+        "name": "Kunafa",
+        "price": 14000,
+        "section": "desserts",
+        "description": "With cream and pistachio.",
+        "tags": [
+          "vegetarian",
+          "goodToShare"
+        ],
+        "available": true,
+        "position": 7
+      },
+      "lemon": {
+        "name": "Lemon mint",
+        "price": 9500,
+        "section": "drinks",
+        "available": true,
+        "position": 8
+      },
+      "latte": {
+        "name": "Iced latte",
+        "price": 7500,
+        "section": "drinks",
+        "available": true,
+        "position": 9
+      },
+      "mango": {
+        "name": "Mango juice",
+        "price": 11000,
+        "section": "drinks",
+        "available": false,
+        "position": 10
+      }
+    },
+    "sakia-rooftop": {
+      "tea": {
+        "name": "Mint tea",
+        "price": 4500,
+        "section": "drinks",
+        "available": true,
+        "position": 0
+      },
+      "coffee": {
+        "name": "Turkish coffee",
+        "price": 5500,
+        "section": "drinks",
+        "available": true,
+        "position": 1
+      },
+      "sahlab": {
+        "name": "Sahlab",
+        "price": 7000,
+        "section": "drinks",
+        "description": "Hot milk pudding drink with nuts and cinnamon.",
+        "available": true,
+        "position": 2
+      },
+      "feteer": {
+        "name": "Sweet feteer",
+        "price": 15000,
+        "section": "desserts",
+        "description": "Layered pastry with honey and cream.",
+        "tags": [
+          "vegetarian",
+          "goodToShare"
+        ],
+        "available": true,
+        "position": 3
+      }
+    }
+  }
+}

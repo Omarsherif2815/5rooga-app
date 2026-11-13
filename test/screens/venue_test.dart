@@ -75,6 +75,27 @@ void main() {
     expect(find.text('908 EGP of 2,333 EGP received'), findsOneWidget);
   });
 
+  testWidgets('the orders board: flipping "Served" updates what is left', (
+    tester,
+  ) async {
+    final outings = OutingsProvider();
+    await pumpRoute(
+      tester,
+      Routes.manageBooking,
+      arguments: 'friday-dinner',
+      outings: outings,
+    );
+
+    expect(find.text('11 of 11 left to serve'), findsOneWidget);
+    expect(find.text('Shared · added by Sara'), findsOneWidget);
+    expect(find.text('Served'), findsNWidgets(11));
+
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    expect(find.text('10 of 11 left to serve'), findsOneWidget);
+    expect(outings.byId('friday-dinner').served, {'youssef~grill'});
+  });
+
   testWidgets('confirming cash updates the venue and the member\'s bill', (
     tester,
   ) async {

@@ -1,0 +1,191 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:rooga/app.dart';
+import 'package:rooga/models/models.dart';
+import 'package:rooga/providers/notifications_provider.dart';
+import 'package:rooga/router.dart';
+import 'package:rooga/screens/shell/app_shell.dart';
+import 'package:rooga/services/db_api.dart';
+import 'package:rooga/theme/app_theme.dart';
+
+import '../helpers.dart';
+
+final now = DateTime.utc(2026, 12, 6, 12);
+
+Session sessionFor(String uid, {UserRole role = UserRole.member}) => Session(
+  uid: uid,
+  email: '$uid@5rooga.test',
+  idToken: 'tok',
+  refreshToken: 'refresh',
+  expiresAt: now.add(const Duration(hours: 1)),
+  role: role,
+);
+
+/// [uid]'s updates: two after they last opened the Inbox (10:00), one
+/// before.
+Map<String, Object?> database([String uid = 'uid-sara']) => {
+  'notifications/$uid': {
+    'bookingAccepted_o1': {
+      'event': 'bookingAccepted',
+      'title': 'Café Nile accepted your booking',
+      'body': 'Friday dinner is confirmed.',
+      'route': '/outing',
+      'outingId': 'o1',
+      'at': '2026-12-06T11:00:00.000Z',
+    },
+    'billClosed_o1': {
+      'event': 'billClosed',
+      'title': 'The bill for Friday dinner is ready',
+      'body': 'Your share is 780 EGP.',
+      'route': '/bill',
+      'outingId': 'o1',
+      'at': '2026-12-06T11:30:00.000Z',
+    },
+    'invited_o2': {
+      'event': 'invited',
+      'title': 'Omar invited you to Bowling night',
+      'body': '',
+      'route': '/outing',
+      'outingId': 'o2',
+      'at': '2026-12-05T18:00:00.000Z',
+    },
+  },
+  'users/$uid/inboxSeenAt': '2026-12-06T10:00:00.000Z',
+};
+
+/// A provider for Sara backed by [db] (a PATCH changes it); every request
+/// goes to [requests].
+NotificationsProvider provider(
+  Map<String, Object?> db,
+  List<http.Request> requests,
+) {
+  final client = MockClient((request) async {
+    requests.add(request);
+    final path = request.url.path.replaceAll(RegExp(r'^/|\.json$'), '');
+    if (request.method == 'PATCH') {
+      final values = jsonDecode(request.body) as Map<String, dynamic>;
+      for (final entry in values.entries) {
+        db['$path/${entry.key}'] = entry.value;
+      }
+    }
+    return http.Response(jsonEncode(db[path]), 200);
+  });
+  return NotificationsProvider(
+    DbApi(baseUrl: 'https://rooga-test.firebaseio.com', client: client),
+  );
+}
+
+void main() {
+  test('demo mode has no updates and nothing unread', () async {
+    final notifications = NotificationsProvider();
+    notifications.useSession(sessionFor('uid-sara'));
+    await notifications.markSeen();
+
+    expect(notifications.items, isEmpty);
+    expect(notifications.unreadCount, 0);
+  });
+
+  test('counts the updates after inboxSeenAt, newest first', () async {
+    final requests = <http.Request>[];
+    final notifications = provider(database(), requests)
+      ..useSession(sessionFor('uid-sara'));
+    await pumpEventQueue();
+
+    expect(notifications.items.map((n) => n.id), [
+      'billClosed_o1',
+      'bookingAccepted_o1',
+      'invited_o2',
+    ]);
+    expect(notifications.unreadCount, 2);
+  });
+
+  test('without inboxSeenAt every update is unread', () async {
+    final db = database()..remove('users/uid-sara/inboxSeenAt');
+    final notifications = provider(db, [])..useSession(sessionFor('uid-sara'));
+    await pumpEventQueue();
+
+    expect(notifications.unreadCount, 3);
+  });
+
+  test('a venue manager has no Inbox, so nothing is loaded', () async {
+    final requests = <http.Request>[];
+    final notifications = provider(database(), requests)
+      ..useSession(sessionFor('uid-sara', role: UserRole.venueManager));
+    await pumpEventQueue();
+
+    expect(requests, isEmpty);
+    expect(notifications.unreadCount, 0);
+  });
+
+  test('markSeen saves inboxSeenAt once and clears the count', () async {
+    final requests = <http.Request>[];
+    final notifications = provider(database(), requests)
+      ..useSession(sessionFor('uid-sara'));
+    await pumpEventQueue();
+
+    await notifications.markSeen();
+    expect(notifications.unreadCount, 0);
+    final patches = requests.where((r) => r.method == 'PATCH').toList();
+    expect(patches, hasLength(1));
+    expect(patches.single.url.path, '/users/uid-sara.json');
+    // The newest update's time (the server's clock), not the phone's.
+    expect(jsonDecode(patches.single.body), {
+      'inboxSeenAt': '2026-12-06T11:30:00.000Z',
+    });
+
+    // Nothing new: opening the Inbox again writes nothing.
+    await notifications.markSeen();
+    expect(requests.where((r) => r.method == 'PATCH'), hasLength(1));
+  });
+
+  test('signing out empties the updates', () async {
+    final notifications = provider(database(), [])
+      ..useSession(sessionFor('uid-sara'));
+    await pumpEventQueue();
+    notifications.useSession(null);
+    await pumpEventQueue();
+
+    expect(notifications.items, isEmpty);
+    expect(notifications.unreadCount, 0);
+  });
+
+  testWidgets('the Inbox lists the updates and opening it marks them seen', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    // The demo session is Youssef's; the provider follows it.
+    final requests = <http.Request>[];
+    final notifications = provider(database('youssef'), requests);
+
+    await tester.pumpWidget(
+      AppProviders(
+        notifications: notifications,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          onGenerateRoute: onGenerateRoute,
+          home: const MemberShell(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // The demo to-dos (3) plus the two new updates.
+    expect(find.byTooltip('Inbox, 5 waiting for you'), findsOneWidget);
+
+    await tester.tap(find.text('Inbox'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('UPDATES'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Omar invited you to Bowling night'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('The bill for Friday dinner is ready'), findsOneWidget);
+    expect(find.byTooltip('Inbox, 3 waiting for you'), findsOneWidget);
+    expect(requests.where((r) => r.method == 'PATCH'), hasLength(1));
+  });
+}

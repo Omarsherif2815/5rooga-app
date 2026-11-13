@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../logic/money.dart';
+import '../../models/app_user.dart';
+import '../../providers/auth_provider.dart';
 import '../../router.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
@@ -10,13 +13,24 @@ import '../../widgets/ticket_card.dart';
 
 /// The first screen: what 5rooga does, and how you want to use it.
 ///
-/// There is no real sign-in yet (Firebase Auth comes later), so the two
-/// buttons go straight in as the demo member or the demo venue.
+/// In demo mode (no Firebase set up) the two choices go straight in as the
+/// demo member or the demo venue. In live mode they open the sign-in form
+/// with the chosen role.
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final live = !(context.read<AuthProvider?>()?.isDemo ?? true);
+
+    void choose(UserRole role, String demoRoute) {
+      if (live) {
+        Navigator.pushNamed(context, Routes.authForm, arguments: role);
+      } else {
+        Navigator.pushReplacementNamed(context, demoRoute);
+      }
+    }
+
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -52,20 +66,20 @@ class WelcomeScreen extends StatelessWidget {
               title: 'I\'m going out with friends',
               subtitle: 'Plan outings, vote, order and split the bill',
               primary: true,
-              onTap: () => Navigator.pushReplacementNamed(context, Routes.home),
+              onTap: () => choose(UserRole.member, Routes.home),
             ),
             const SizedBox(height: AppSpacing.md),
             _Choice(
               icon: Icons.storefront_outlined,
               title: 'I manage a venue',
               subtitle: 'See bookings, confirm cash and edit your menu',
-              onTap: () =>
-                  Navigator.pushReplacementNamed(context, Routes.manage),
+              onTap: () => choose(UserRole.venueManager, Routes.manage),
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              'Demo version: you enter as Youssef or as Café Nile. Sign-in '
-              'with your phone number comes later.',
+              live
+                  ? 'You sign in with your email and password next.'
+                  : 'Demo version: you enter as Youssef or as Café Nile.',
               style: context.text.bodySmall,
               textAlign: TextAlign.center,
             ),

@@ -6,13 +6,15 @@ import '../theme/app_theme.dart';
 /// Asks "are you sure?" before something that moves money.
 ///
 /// Shows [title], a few label/value [lines] (values in Mono, since they are
-/// amounts), and Cancel / [confirmLabel]. Returns true when confirmed.
+/// amounts), and [cancelLabel] / [confirmLabel]. Returns true when
+/// confirmed.
 Future<bool> showConfirmSheet(
   BuildContext context, {
   required String title,
   required List<(String, String)> lines,
   required String confirmLabel,
   String? note,
+  String cancelLabel = 'Cancel',
 }) async {
   final result = await showModalBottomSheet<bool>(
     context: context,
@@ -63,7 +65,7 @@ Future<bool> showConfirmSheet(
                       minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
                     ),
                     onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Cancel'),
+                    child: Text(cancelLabel),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),

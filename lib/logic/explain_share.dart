@@ -51,11 +51,25 @@ class ShareBreakdown {
 }
 
 /// Explains [personId]'s share of [bill], using the same rules as
-/// [splitBill].
+/// [splitBill]. Someone not on the bill gets an all-zero breakdown.
 ShareBreakdown explainShare(Bill bill, String personId) {
+  final people = bill.personIds;
+  if (!people.contains(personId)) {
+    return ShareBreakdown(
+      personId: personId,
+      isException: false,
+      ownItems: const [],
+      ownItemsTotal: Money.zero,
+      sharedPart: Money.zero,
+      serviceAndVat: Money.zero,
+      exceptionsPart: Money.zero,
+      rounding: Money.zero,
+      beforeDeposit: Money.zero,
+      deposit: Money.zero,
+    );
+  }
   final split = splitBill(bill);
   final share = split.shareOf(personId);
-  final people = bill.personIds;
   final n = people.length;
   final subtotal = split.subtotal.piastres;
 

@@ -3,12 +3,17 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../models/models.dart';
+import '../services/cloudinary_api.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 
 /// A dish's photo, or a tidy placeholder in its section's colour when the
 /// venue hasn't added one yet. Decoration only: the dish name is always
 /// written next to it.
+///
+/// An `https://` photo (uploaded) is loaded from the network; any other
+/// path is a file on this phone. Either way the placeholder shows when the
+/// photo can't be loaded.
 class DishPhoto extends StatelessWidget {
   const DishPhoto({
     super.key,
@@ -26,15 +31,27 @@ class DishPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = item.photoPath;
+    final placeholder = _Placeholder(item: item);
     final Widget content;
-    if (path != null) {
+    if (path == null) {
+      content = placeholder;
+    } else if (path.startsWith('https://')) {
+      // Uploaded: the placeholder shows until the photo arrives, and stays
+      // if it can't be loaded (e.g. offline).
+      content = Image.network(
+        _sizedUrl(path, width, height, MediaQuery.devicePixelRatioOf(context)),
+        fit: BoxFit.cover,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+            frame == null && !wasSynchronouslyLoaded ? placeholder : child,
+        errorBuilder: (context, error, stack) => placeholder,
+      );
+    } else {
+      // Picked on this phone and not uploaded yet.
       content = Image.file(
         File(path),
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stack) => _Placeholder(item: item),
+        errorBuilder: (context, error, stack) => placeholder,
       );
-    } else {
-      content = _Placeholder(item: item);
     }
 
     return ExcludeSemantics(
@@ -44,6 +61,13 @@ class DishPhoto extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A small square copy of the photo when the box is square (Cloudinary
+/// crops it); otherwise the photo itself.
+String _sizedUrl(String url, double? width, double? height, double ratio) {
+  if (width == null || width != height) return url;
+  return CloudinaryApi.thumb(url, (width * ratio).ceil());
 }
 
 class _Placeholder extends StatelessWidget {

@@ -1,7 +1,16 @@
 import '../models/models.dart';
 
 /// What kind of thing the user needs to do.
-enum TodoKind { invite, vote, pickPlace, order, deposit, booking }
+enum TodoKind {
+  invite,
+  vote,
+  pickPlace,
+  order,
+  closeOrders,
+  deposit,
+  booking,
+  askAgain,
+}
 
 /// One thing waiting for the current user.
 class Todo {
@@ -24,8 +33,10 @@ class Todo {
     TodoKind.vote => 'Vote on a place',
     TodoKind.pickPlace => 'Pick the place',
     TodoKind.order => 'Order from the menu',
+    TodoKind.closeOrders => 'Close the orders',
     TodoKind.deposit => 'Pay your deposit',
     TodoKind.booking => 'Confirm the booking',
+    TodoKind.askAgain => 'Ask the venue again',
   };
 }
 
@@ -34,7 +45,7 @@ class Todo {
 List<Todo> todosFor(List<Outing> outings) {
   final todos = <Todo>[];
   for (final o in outings) {
-    if (o.declined) continue;
+    if (o.declined || o.status == OutingStatus.cancelled) continue;
     final me = o.currentUserId;
     final organizer = o.member(o.organizerId).name;
 
@@ -61,7 +72,7 @@ List<Todo> todosFor(List<Outing> outings) {
               subtitle: '${o.candidates.length} places to choose from.',
             ),
           );
-        } else if (o.isOrganizer && o.votes.length == o.members.length) {
+        } else if (o.isOrganizer && o.goingIds.every(o.votes.containsKey)) {
           todos.add(
             Todo(
               kind: TodoKind.pickPlace,
@@ -81,6 +92,21 @@ List<Todo> todosFor(List<Outing> outings) {
               subtitle: '${o.likelyVenue.name} asks everyone to order ahead.',
             ),
           );
+        } else if (o.isOrganizer && o.goingIds.every(o.hasConfirmedOrder)) {
+          // Live, the step waits for friends who haven't answered the
+          // invite; only the organizer can move on without them. (In the
+          // demo the step has already moved on by then.)
+          todos.add(
+            Todo(
+              kind: TodoKind.closeOrders,
+              outingId: o.id,
+              title: 'Close the orders for ${o.name}',
+              subtitle: o.unansweredCount > 0
+                  ? 'Everyone going has ordered. Some friends haven\'t '
+                        'answered yet.'
+                  : 'Everyone has ordered.',
+            ),
+          );
         }
       case OutingStage.deposits:
         if (!o.hasPaidDeposit(me)) {
@@ -92,18 +118,33 @@ List<Todo> todosFor(List<Outing> outings) {
               subtitle: '${o.depositAmount.format()} to ${o.venueName}.',
             ),
           );
-        } else if (o.isOrganizer &&
-            o.members.every((m) => o.hasPaidDeposit(m.id))) {
+        } else if (o.isOrganizer && o.goingIds.every(o.hasPaidDeposit)) {
           todos.add(
             Todo(
               kind: TodoKind.booking,
               outingId: o.id,
               title: 'Confirm the booking for ${o.name}',
-              subtitle: 'Everyone has paid their deposit.',
+              subtitle: o.unansweredCount > 0
+                  ? 'Everyone going has paid. Some friends haven\'t '
+                        'answered yet.'
+                  : 'Everyone has paid their deposit.',
             ),
           );
         }
       case OutingStage.booked:
+        final reason = o.rejectReason;
+        if (o.isOrganizer && o.status == OutingStatus.rejected) {
+          todos.add(
+            Todo(
+              kind: TodoKind.askAgain,
+              outingId: o.id,
+              title: "${o.venueName} can't take you: ask again",
+              subtitle: reason == null || reason.isEmpty
+                  ? 'Change the date if you need to, then ask again.'
+                  : 'They said: $reason',
+            ),
+          );
+        }
       case OutingStage.bill:
         break;
     }

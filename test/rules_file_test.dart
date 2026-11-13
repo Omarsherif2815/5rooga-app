@@ -1,0 +1,265 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:rooga/models/models.dart';
+import 'package:rooga/services/db_api.dart';
+import 'package:rooga/services/fake_data.dart';
+import 'package:rooga/services/outing_writes.dart';
+import 'package:rooga/services/users_api.dart';
+import 'package:rooga/services/venues_api.dart';
+
+/// Checks `database.rules.json` before it is pasted into the Firebase
+/// console (P1-T10): it must be valid JSON, every path the phase-1 code
+/// writes must have a `.write` rule, and the lists in the rules (venue kinds,
+/// roles, friend-code letters) must match the app's. From P3-T9 it also
+/// checks the outing write paths, and from P4-T11 that deposits, payments
+/// and points are backend-only.
+void main() {
+  final rules =
+      (jsonDecode(File('database.rules.json').readAsStringSync())
+              as Map<String, dynamic>)['rules']
+          as Map<String, dynamic>;
+
+  // A fake client that fails if anything tries the network.
+  final db = DbApi(
+    baseUrl: 'https://example.test',
+    client: MockClient((_) async => http.Response('no network in tests', 500)),
+  );
+
+  /// The rule node for [path] (wildcards like `$uid` match any key), plus
+  /// whether any node on the way grants `.write`.
+  ({Map<String, dynamic>? node, bool writable}) walk(String path) {
+    Map<String, dynamic>? node = rules;
+    var writable = false;
+    for (final key in path.split('/')) {
+      final next =
+          node![key] ??
+          node.entries
+              .where((e) => e.key.startsWith(r'$'))
+              .map((e) => e.value)
+              .firstOrNull;
+      if (next is! Map<String, dynamic>) return (node: null, writable: false);
+      node = next;
+      if (node.containsKey('.write')) writable = true;
+    }
+    return (node: node, writable: writable);
+  }
+
+  String validate(String path) => walk(path).node!['.validate'] as String;
+
+  test('is valid JSON with a top-level "rules" object', () {
+    expect(rules, isNotEmpty);
+  });
+
+  test('every phase-1 write path has a .write rule', () {
+    const user = AppUser(
+      id: 'u1',
+      name: 'Youssef',
+      email: 'youssef@5rooga.test',
+      role: UserRole.venueManager,
+      friendCode: 'K7P2QX',
+    );
+    const venue = Venue(
+      id: 'v1',
+      name: 'Café Nile',
+      area: 'Zamalek',
+      kind: VenueKind.cafe,
+    );
+    final venuesApi = VenuesApi(db);
+    final paths = [
+      ...UsersApi(db).profilePaths(user).keys,
+      ...venuesApi.createPaths('u1', venue).keys,
+      'users/u1/photoUrl',
+    ];
+    for (final path in paths) {
+      expect(walk(path).writable, isTrue, reason: path);
+    }
+  });
+
+  test('venue kinds match VenueKind', () {
+    final rule = validate(r'venues/v1/kind');
+    for (final kind in VenueKind.values) {
+      expect(rule, contains(kind.name), reason: kind.name);
+    }
+  });
+
+  test('roles match UserRole', () {
+    final rule = validate(r'users/u1/role');
+    for (final role in UserRole.values) {
+      expect(rule, contains("'${role.name}'"), reason: role.name);
+    }
+  });
+
+  test('every rule has balanced parentheses', () {
+    void check(Object? node, String at) {
+      if (node is Map<String, dynamic>) {
+        node.forEach((k, v) => check(v, '$at/$k'));
+      } else if (node is String) {
+        var depth = 0;
+        for (final c in node.split('')) {
+          if (c == '(') depth++;
+          if (c == ')') depth--;
+          expect(depth, greaterThanOrEqualTo(0), reason: at);
+        }
+        expect(depth, 0, reason: at);
+      }
+    }
+
+    check(rules, '');
+  });
+
+  /// True when a node below `outings/$oid` grants `.write` for [path]: after
+  /// create every child the app writes needs its own rule (§9), so the
+  /// create rule on `$oid` doesn't count.
+  bool outingChildWritable(String path) {
+    Map<String, dynamic>? node = rules;
+    final keys = path.split('/');
+    for (final (i, key) in keys.indexed) {
+      final next =
+          node![key] ??
+          node.entries
+              .where((e) => e.key.startsWith(r'$'))
+              .map((e) => e.value)
+              .firstOrNull;
+      if (next is! Map<String, dynamic>) return false;
+      node = next;
+      if (i >= 2 && node.containsKey('.write')) return true;
+    }
+    return false;
+  }
+
+  test('every phase-3 outing write path has its own .write rule', () {
+    const oid = '-Nx1';
+    final outing = Outing(
+      id: oid,
+      name: 'Friday dinner',
+      date: DateTime(2026, 12, 4, 20),
+      organizerId: 'youssef',
+      status: OutingStatus.deposits,
+      members: const [FakeData.youssef, FakeData.sara],
+      currentUserId: 'youssef',
+      candidates: const [FakeData.cafeNile],
+      venue: FakeData.cafeNile,
+    );
+    final writes = <Map<String, Object?>>[
+      OutingWrites.invite(outing, const [FakeData.omar]),
+      OutingWrites.join(oid, 'sara'),
+      OutingWrites.decline(oid, 'sara'),
+      OutingWrites.vote(oid, 'sara', 'cafe-nile'),
+      OutingWrites.closeVote(oid, FakeData.cafeNile, OutingStatus.order),
+      OutingWrites.confirmOrder(
+        oid,
+        'sara',
+        own: const {'mezze': 1},
+        shared: const {'grill': 1},
+      ),
+      OutingWrites.advance(oid, OutingStatus.pendingVenue),
+      OutingWrites.accept(oid, tableLabel: 'table 7'),
+      OutingWrites.reject(oid, 'Full that night'),
+      OutingWrites.askAgain(oid),
+      OutingWrites.cancel(oid),
+      OutingWrites.setDate(oid, DateTime(2026, 12, 4, 20)),
+      OutingWrites.setExceptions(oid, const {'omar': 'Birthday'}, note: 'x'),
+    ];
+    for (final path in writes.expand((w) => w.keys)) {
+      if (path.startsWith('userOutings/')) {
+        expect(walk(path).writable, isTrue, reason: path);
+      } else {
+        expect(outingChildWritable(path), isTrue, reason: path);
+      }
+    }
+  });
+
+  // P4-T11: deposits, payments and points are backend-only (the Admin SDK
+  // bypasses the rules), so no client may write them.
+  test('members cannot write deposits, payments or points', () {
+    for (final path in [
+      'outings/o1/depositsPaid/u1',
+      'outings/o1/payments/u1/share',
+      'outings/o1/paidOnline/u1',
+    ]) {
+      expect(outingChildWritable(path), isFalse, reason: path);
+    }
+    for (final path in ['loyalty/u1/points', 'pointsHistory/u1/h1']) {
+      expect(walk(path).writable, isFalse, reason: path);
+    }
+  });
+
+  test('an ordinary member can no longer move a deposits outing on', () {
+    final status = walk(r'outings/o1/status').node!['.write'] as String;
+    expect(
+      status,
+      isNot(
+        contains(
+          "'/members/' + auth.uid).exists() && data.val() === 'deposits'",
+        ),
+      ),
+    );
+  });
+
+  // P4-T11 keeps this clause, so "Confirm booking" still moves on when an
+  // invitee never answers (§9).
+  test('the organizer can move a deposits outing on (final rules)', () {
+    final status = walk(r'outings/o1/status').node!['.write'] as String;
+    expect(
+      status,
+      contains(
+        "(root.child('outings/' + \$oid + '/organizerId').val() === auth.uid "
+        "&& data.val() === 'deposits' && (newData.val() === 'pendingVenue' || "
+        "(newData.val() === 'confirmed' && (root.child('outings/' + \$oid + "
+        "'/venueId').exists() && !root.child('venueManagers/' + "
+        "root.child('outings/' + \$oid + '/venueId').val()).exists()))))",
+      ),
+    );
+  });
+
+  test('order quantities in the rules match Outing.maxQuantity', () {
+    for (final path in [
+      r'outings/o1/orders/u1/dish',
+      r'outings/o1/sharedOrders/u1/dish',
+    ]) {
+      expect(
+        validate(path),
+        contains('newData.val() <= ${Outing.maxQuantity}'),
+        reason: path,
+      );
+    }
+  });
+
+  test('the organizer can invite while the outing is rejected', () {
+    // The Edit sheet offers inviting in every status but cancelled, and a
+    // rejected outing is one the organizer is expected to change.
+    final rule = walk(r'outings/o1/members/u1').node!['.write'] as String;
+    for (final status in [
+      'vote',
+      'order',
+      'deposits',
+      'pendingVenue',
+      'rejected',
+      'confirmed',
+    ]) {
+      expect(rule, contains("'/status').val() === '$status'"), reason: status);
+    }
+  });
+
+  test('outing names are 1-60 characters, like the Name field', () {
+    expect(validate(r'outings/o1/name'), contains('length <= 60'));
+  });
+
+  test('the friend-code pattern accepts every code the app makes', () {
+    final rule = validate(r'friendCodes/K7P2QX');
+    final pattern = RegExp(r'matches\(/(.+?)/\)').firstMatch(rule)!.group(1)!;
+    final regex = RegExp(pattern);
+    final api = UsersApi(db);
+    for (var i = 0; i < 200; i++) {
+      final code = api.newFriendCode();
+      expect(regex.hasMatch(code), isTrue, reason: code);
+    }
+    for (final letter in UsersApi.codeAlphabet.split('')) {
+      expect(regex.hasMatch(letter * UsersApi.codeLength), isTrue);
+    }
+  });
+}

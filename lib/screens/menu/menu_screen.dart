@@ -10,40 +10,89 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/dish_photo.dart';
+import '../../widgets/live_outing.dart';
+
+/// What [lines] (dish id → quantity) cost at [venue].
+Money _linesTotal(Venue venue, Map<String, int> lines) => Money.sum([
+  for (final e in lines.entries) venue.menuItem(e.key).price * e.value,
+]);
 
 /// Ordering from the venue's menu, with photos: tap a dish to add it for
 /// yourself or to share with the table, then review and confirm.
-class MenuScreen extends StatefulWidget {
+///
+/// Before the outing it is ordering ahead; once the place is booked
+/// (`confirmed`) it is ordering at the table, and confirming adds the
+/// dishes to the bill. Every change is kept as a cart draft
+/// (`OutingsProvider.saveDraft`), so leaving the menu doesn't lose it.
+class MenuScreen extends StatelessWidget {
   const MenuScreen({super.key});
 
   @override
-  State<MenuScreen> createState() => _MenuScreenState();
+  Widget build(BuildContext context) {
+    // The outing id comes in as the route's arguments (see router.dart).
+    final outingId = ModalRoute.of(context)!.settings.arguments! as String;
+    // Built only while the outing is loaded (a spinner, or "no longer
+    // available", otherwise).
+    return LiveOuting(
+      outingId: outingId,
+      title: 'Menu',
+      builder: (_) => _MenuPage(outingId: outingId),
+    );
+  }
 }
 
-class _MenuScreenState extends State<MenuScreen> {
-  late final String _outingId;
+class _MenuPage extends StatefulWidget {
+  const _MenuPage({required this.outingId});
+
+  final String outingId;
+
+  @override
+  State<_MenuPage> createState() => _MenuPageState();
+}
+
+class _MenuPageState extends State<_MenuPage> {
   late final Map<String, int> _own;
   late final Map<String, int> _shared;
-  var _started = false;
   final _sectionKeys = {for (final s in MenuSection.values) s: GlobalKey()};
   MenuSection? _selectedSection;
 
+  String get _outingId => widget.outingId;
+
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Runs once the route is known: read the outing id from its arguments
-    // and start from the order already saved.
-    if (_started) return;
-    _started = true;
-    _outingId = ModalRoute.of(context)!.settings.arguments! as String;
-    final outing = context.read<OutingsProvider>().byId(_outingId);
+  void initState() {
+    super.initState();
+    // Start from the draft left last time, or else the order already saved.
+    final outings = context.read<OutingsProvider>();
+    final outing = outings.byId(_outingId);
     final me = outing.currentUserId;
-    _own = {...?outing.orders[me]};
-    _shared = {...?outing.sharedOrders[me]};
+    final draft = outings.loadDraft(_outingId);
+    _own = {...?(draft?.own ?? outing.orders[me])};
+    _shared = {...?(draft?.shared ?? outing.sharedOrders[me])};
+    if (draft != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text("Your order from last time isn't confirmed yet."),
+            ),
+          );
+      });
+    }
   }
 
-  Venue get _venue =>
-      context.read<OutingsProvider>().byId(_outingId).likelyVenue;
+  /// Keeps the order as it is now, in case the user leaves the menu.
+  void _saveDraft() => context.read<OutingsProvider>().saveDraft(
+    _outingId,
+    own: _own,
+    shared: _shared,
+  );
+
+  /// Ordering at the table: the place is booked, so the dishes go straight
+  /// onto the bill.
+  static bool _atTable(Outing outing) =>
+      outing.status == OutingStatus.confirmed;
 
   /// The outing keeps the prices from when it was planned, but shows the
   /// venue's current photos, descriptions, labels and sold-out state.
@@ -75,15 +124,15 @@ class _MenuScreenState extends State<MenuScreen> {
 
   int _count(Map<String, int> lines) => lines.values.fold(0, (a, b) => a + b);
 
-  Money _total(Map<String, int> lines) => Money.sum([
-    for (final e in lines.entries) _venue.menuItem(e.key).price * e.value,
-  ]);
-
-  void _add(String itemId, int qty, {required bool shared}) {
-    setState(() {
-      final lines = shared ? _shared : _own;
-      lines[itemId] = (lines[itemId] ?? 0) + qty;
-    });
+  /// Adds [qty] to a line, up to `Outing.maxQuantity` (the most the
+  /// database accepts). Returns false when not all of it fitted.
+  bool _add(String itemId, int qty, {required bool shared}) {
+    final lines = shared ? _shared : _own;
+    final wanted = (lines[itemId] ?? 0) + qty;
+    final kept = wanted > Outing.maxQuantity ? Outing.maxQuantity : wanted;
+    setState(() => lines[itemId] = kept);
+    _saveDraft();
+    return kept == wanted;
   }
 
   void _jumpTo(MenuSection section) {
@@ -98,6 +147,13 @@ class _MenuScreenState extends State<MenuScreen> {
     }
   }
 
+  /// How many people split the shared items: everyone going, as on the
+  /// bill (`Outing.bill`).
+  static int _sharers(Outing outing) {
+    final going = outing.goingIds.length;
+    return going < 1 ? 1 : going;
+  }
+
   Future<void> _openDish(Outing outing, MenuItem item) async {
     final choice = await showModalBottomSheet<(int, bool)>(
       context: context,
@@ -106,21 +162,24 @@ class _MenuScreenState extends State<MenuScreen> {
       useSafeArea: true,
       builder: (context) => _DishSheet(
         item: item,
-        people: outing.members.length,
+        people: _sharers(outing),
         mine: _own[item.id] ?? 0,
         shared: _shared[item.id] ?? 0,
       ),
     );
     if (choice == null || !mounted) return;
     final (qty, shared) = choice;
-    _add(item.id, qty, shared: shared);
+    final fitted = _add(item.id, qty, shared: shared);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           duration: const Duration(seconds: 2),
           content: Text(
-            shared
+            !fitted
+                ? 'You can order up to ${Outing.maxQuantity} of '
+                      '${item.name} ${shared ? 'to share' : 'for you'}.'
+                : shared
                 ? '${item.name} added to share.'
                 : '${item.name} added for you.',
           ),
@@ -129,6 +188,7 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   Future<void> _review(Outing outing) async {
+    final atTable = _atTable(outing);
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -137,21 +197,24 @@ class _MenuScreenState extends State<MenuScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setSheetState) => _ReviewSheet(
           venue: outing.likelyVenue,
-          people: outing.members.length,
+          people: _sharers(outing),
           own: _own,
           shared: _shared,
           onChange: (itemId, delta, {required bool shared}) {
             setState(() {
               final lines = shared ? _shared : _own;
               final next = (lines[itemId] ?? 0) + delta;
+              if (next > Outing.maxQuantity) return;
               if (next <= 0) {
                 lines.remove(itemId);
               } else {
                 lines[itemId] = next;
               }
             });
+            _saveDraft();
             setSheetState(() {});
           },
+          confirmLabel: atTable ? 'Add to the bill' : 'Confirm my order',
         ),
       ),
     );
@@ -164,7 +227,13 @@ class _MenuScreenState extends State<MenuScreen> {
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Your order is saved.')));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            atTable ? 'Added to the bill.' : 'Your order is saved.',
+          ),
+        ),
+      );
     Navigator.pop(context);
   }
 
@@ -176,7 +245,7 @@ class _MenuScreenState extends State<MenuScreen> {
 
     // What friends ordered, most popular first.
     final popularity = <String, List<String>>{};
-    for (final m in outing.members) {
+    for (final m in outing.goingMembers) {
       if (m.id == me) continue;
       final lines = {...?outing.orders[m.id], ...?outing.sharedOrders[m.id]};
       for (final e in lines.entries) {
@@ -198,7 +267,10 @@ class _MenuScreenState extends State<MenuScreen> {
     ];
     final itemCount = _count(_own) + _count(_shared);
     final myPart =
-        _total(_own) + Money(_total(_shared).piastres ~/ outing.members.length);
+        _linesTotal(outing.likelyVenue, _own) +
+        Money(
+          _linesTotal(outing.likelyVenue, _shared).piastres ~/ _sharers(outing),
+        );
 
     return Scaffold(
       appBar: AppBar(
@@ -207,7 +279,11 @@ class _MenuScreenState extends State<MenuScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(venue.name),
-            Text('${outing.name} · order ahead', style: context.text.bodySmall),
+            Text(
+              '${outing.name} · '
+              '${_atTable(outing) ? 'add to the bill' : 'order ahead'}',
+              style: context.text.bodySmall,
+            ),
           ],
         ),
       ),
@@ -618,8 +694,15 @@ class _DishSheetState extends State<_DishSheet> {
             ),
             IconButton(
               tooltip: 'One more',
-              onPressed: () => setState(() => _qty++),
-              icon: Icon(Icons.add_circle, color: context.colors.primary),
+              onPressed: _qty < Outing.maxQuantity
+                  ? () => setState(() => _qty++)
+                  : null,
+              icon: Icon(
+                Icons.add_circle,
+                color: _qty < Outing.maxQuantity
+                    ? context.colors.primary
+                    : null,
+              ),
             ),
           ],
         ),
@@ -664,8 +747,11 @@ class _ReviewSheet extends StatelessWidget {
     required this.own,
     required this.shared,
     required this.onChange,
+    required this.confirmLabel,
   });
 
+  /// "Confirm my order", or "Add to the bill" at the table.
+  final String confirmLabel;
   final Venue venue;
   final int people;
   final Map<String, int> own;
@@ -673,14 +759,10 @@ class _ReviewSheet extends StatelessWidget {
   final void Function(String itemId, int delta, {required bool shared})
   onChange;
 
-  Money _total(Map<String, int> lines) => Money.sum([
-    for (final e in lines.entries) venue.menuItem(e.key).price * e.value,
-  ]);
-
   @override
   Widget build(BuildContext context) {
-    final ownTotal = _total(own);
-    final sharedPart = Money(_total(shared).piastres ~/ people);
+    final ownTotal = _linesTotal(venue, own);
+    final sharedPart = Money(_linesTotal(venue, shared).piastres ~/ people);
     // Service 12% on the items, then VAT 14% on items + service.
     final withTax = (ownTotal + sharedPart).piastres * 112 * 114 ~/ 10000;
     final estimate = Money.egp((withTax + 50) ~/ 100);
@@ -694,7 +776,9 @@ class _ReviewSheet extends StatelessWidget {
               item: venue.menuItem(e.key),
               qty: e.value,
               onMinus: () => onChange(e.key, -1, shared: isShared),
-              onPlus: () => onChange(e.key, 1, shared: isShared),
+              onPlus: e.value < Outing.maxQuantity
+                  ? () => onChange(e.key, 1, shared: isShared)
+                  : null,
             ),
       ],
     );
@@ -748,7 +832,7 @@ class _ReviewSheet extends StatelessWidget {
             minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
           ),
           onPressed: empty ? null : () => Navigator.pop(context, true),
-          child: const Text('Confirm my order'),
+          child: Text(confirmLabel),
         ),
       ],
     );
@@ -766,7 +850,9 @@ class _ReviewLine extends StatelessWidget {
   final MenuItem item;
   final int qty;
   final VoidCallback onMinus;
-  final VoidCallback onPlus;
+
+  /// Null when the line is at `Outing.maxQuantity`.
+  final VoidCallback? onPlus;
 
   @override
   Widget build(BuildContext context) {
@@ -803,7 +889,10 @@ class _ReviewLine extends StatelessWidget {
         IconButton(
           tooltip: 'Add one ${item.name}',
           onPressed: onPlus,
-          icon: Icon(Icons.add_circle, color: context.colors.primary),
+          icon: Icon(
+            Icons.add_circle,
+            color: onPlus == null ? null : context.colors.primary,
+          ),
         ),
       ],
     );
