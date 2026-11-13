@@ -189,7 +189,7 @@ Node serverless functions. Each POST endpoint reads `Authorization: Bearer <Fire
 | `POST /api/ai/venue-suggestions` | `{prompt, groupSize}` → `{suggestions: [{venueId, reason}]}` (at most 3) |
 | `POST /api/notify` | `{event, outingId, to?}` → `{ok, recipients, pushed}` |
 
-**Online payment is simulated.** No gateway is called and no card details exist. The server checks that the caller is going, the outing is in the right status, it isn't paid yet, the points are a multiple of 100 and not more than allowed, and the amount equals the closed-bill share minus the points discount (or the venue's deposit). Then **one atomic multi-path update** marks it paid, adds the points history entries and changes the balance with `ServerValue.increment`. After that, a transaction moves the outing on if this was the last payment (`deposits → pendingVenue/confirmed`, or `billClosed → settled`). The app's sheet says "Demo payment: no real money moves."
+**Card payments go through Paymob in test mode** (no real money; `/api/payments/paymob/start` and the Paymob webhook; the old simulated `/api/payments/online` answers 410). The server checks that the caller is going, the outing is in the right status, it isn't paid yet, the points are a multiple of 100 and not more than allowed, and the amount equals the closed-bill share minus the points discount (or the venue's deposit). Then **one atomic multi-path update** marks it paid, adds the points history entries and changes the balance with `ServerValue.increment`. After that, a transaction moves the outing on if this was the last payment (`deposits → confirmed`, since deposits open only after the venue accepted, or `billClosed → settled`). InstaPay works like cash: the member writes `instapayPending` and the manager `paidInstapay`.
 
 **Cash** needs no backend: the member writes `cashPending`, and the manager writes `paidCash`; the last confirmation settles the outing.
 
@@ -243,7 +243,7 @@ Backend: `npm test` in `backend/`. Live steps (real devices and consoles) are in
 7. Online payment is one atomic multi-path update with `ServerValue.increment` for points, then a transaction only for the status move.
 8. Logout uses `pushNamedAndRemoveUntil` (plan: `pushReplacementNamed`) so no pages stay below.
 9. No separate Cart or Rewards providers: drafts go through `OutingsProvider`, rewards through `UserProvider`.
-10. Online payments are simulated; deposits paid online earn points too.
+10. Card payments use Paymob's test mode; deposits paid by card earn points too.
 11. The session is kept in plain shared_preferences; `flutter_secure_storage` would be the production choice.
 12. `firebase_options.dart` is still the placeholder that throws, and there is no `google-services.json` yet. After `flutterfire configure` both are meant to be committed, because they are public client config.
 13. Out of scope: double-points promotions.

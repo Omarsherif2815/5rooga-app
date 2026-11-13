@@ -136,7 +136,7 @@ void main() {
   ) async {
     await pumpRoute(tester, Routes.profile, clock: FixedClock(now));
 
-    await tester.tap(find.byTooltip('Edit profile'));
+    await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
     final field = find.widgetWithText(TextFormField, 'Your name');
     final sheet = find.byType(BottomSheet);

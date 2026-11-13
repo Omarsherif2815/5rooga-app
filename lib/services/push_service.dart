@@ -41,7 +41,15 @@ class PushService {
       final first = await _messaging.getInitialMessage();
       if (first != null) _open(first);
 
-      await _messaging.requestPermission();
+      // Android 13+ needs POST_NOTIFICATIONS in AndroidManifest.xml for
+      // this dialog to show at all. If asking fails, the token is still
+      // saved below (the user can allow notifications in Android settings).
+      try {
+        final settings = await _messaging.requestPermission();
+        debugPrint('Push permission: ${settings.authorizationStatus.name}');
+      } on Object catch (e) {
+        debugPrint('Asking for push permission failed: $e');
+      }
       _auth.addListener(_saveToken);
       // getToken/onTokenRefresh give the registration token the backend
       // sends to (sendEachForMulticast). firebase_messaging 17 marks them
@@ -68,6 +76,7 @@ class PushService {
       final current = token ?? await _messaging.getToken();
       if (current == null || current == _auth.pushToken) return;
       await _users.saveFcmToken(session.uid, current);
+      debugPrint('Push token saved at users/${session.uid}/fcmTokens');
       // Still the same person (not signed out while saving)?
       if (_auth.session?.uid == session.uid) _auth.pushToken = current;
     } on Object catch (e) {

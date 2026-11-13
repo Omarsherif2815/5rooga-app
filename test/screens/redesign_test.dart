@@ -130,7 +130,7 @@ void main() {
   ) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
 
-    expect(find.text('Paying online · using 200 points'), findsOneWidget);
+    expect(find.text('Paying by card · using 200 points'), findsOneWidget);
     expect(find.byType(SegmentedButton<Object>), findsNothing);
 
     await tapText(tester, 'Change');

@@ -613,15 +613,23 @@ class _PaymentsCard extends StatelessWidget {
                       style: colored(app.warning),
                     ),
                     PaymentStatus.paidOnline => Text(
-                      'Paid online',
+                      'Paid by card',
                       style: colored(app.success),
                     ),
                     PaymentStatus.paidCash => Text(
                       'Paid in cash',
                       style: colored(app.success),
                     ),
+                    PaymentStatus.paidInstapay => Text(
+                      'Paid by InstaPay',
+                      style: colored(app.success),
+                    ),
                     PaymentStatus.cashPending when !canConfirmCash => Text(
                       'Cash pending',
+                      style: colored(app.warning),
+                    ),
+                    PaymentStatus.instapayPending when !canConfirmCash => Text(
+                      'InstaPay pending',
                       style: colored(app.warning),
                     ),
                     PaymentStatus.cashPending => FilledButton.tonal(
@@ -631,6 +639,20 @@ class _PaymentsCard extends StatelessWidget {
                         'Confirm cash',
                         semanticsLabel:
                             'Confirm cash from ${outing.nameOf(share.personId)}',
+                      ),
+                    ),
+                    // InstaPay is confirmed like cash, with its own label.
+                    PaymentStatus.instapayPending => FilledButton.tonal(
+                      onPressed: () => _confirmCash(
+                        context,
+                        share.personId,
+                        share.toPay,
+                        instapay: true,
+                      ),
+                      child: Text(
+                        'Confirm InstaPay',
+                        semanticsLabel:
+                            'Confirm InstaPay from ${outing.nameOf(share.personId)}',
                       ),
                     ),
                   },
@@ -666,17 +688,26 @@ class _PaymentsCard extends StatelessWidget {
     );
   }
 
+  /// The cash (or, when [instapay], the InstaPay transfer) from [memberId]
+  /// has arrived.
   Future<void> _confirmCash(
     BuildContext context,
     String memberId,
-    Money amount,
-  ) async {
+    Money amount, {
+    bool instapay = false,
+  }) async {
     final name = outing.nameOf(memberId);
+    final what = instapay ? 'InstaPay transfer' : 'cash';
+    final payment = instapay ? 'InstaPay transfer' : 'cash payment';
     final ok = await showConfirmSheet(
       context,
-      title: 'Cash from $name received?',
+      title: instapay
+          ? 'InstaPay from $name received?'
+          : 'Cash from $name received?',
       lines: [('Amount', amount.format())],
-      note: '$name\'s status changes to "Paid in cash" for everyone.',
+      note:
+          '$name\'s status changes to '
+          '"${instapay ? 'Paid by InstaPay' : 'Paid in cash'}" for everyone.',
       confirmLabel: 'Yes, received',
     );
     if (!ok || !context.mounted) return;
@@ -684,7 +715,7 @@ class _PaymentsCard extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     await outings.confirmCash(outing.id, memberId);
     final now = outings.tryById(outing.id);
-    if (now == null || now.statusOf(memberId) != PaymentStatus.paidCash) {
+    if (now == null || !now.statusOf(memberId).isSettled) {
       return; // Not saved: the error is shown instead.
     }
     final settled = now.status == OutingStatus.settled;
@@ -694,8 +725,8 @@ class _PaymentsCard extends StatelessWidget {
         SnackBar(
           content: Text(
             settled
-                ? '$name\'s cash is confirmed. Everyone has paid.'
-                : '$name\'s cash payment is confirmed.',
+                ? '$name\'s $what is confirmed. Everyone has paid.'
+                : '$name\'s $payment is confirmed.',
           ),
         ),
       );

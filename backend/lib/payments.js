@@ -1,5 +1,7 @@
-// Online payments (simulated: no gateway, no card details). Pure functions
-// used by api/payments/online.js, so they can be tested without Firebase.
+// Card payments: the checks and the database update. Pure functions used by
+// api/payments/paymob/start.js (before Paymob's page opens) and, through
+// payOnline() in api/payments/online.js, by the Paymob webhook, so they can
+// be tested without Firebase.
 // Money is int piastres (1 EGP = 100 piastres).
 import { ServerValue } from 'firebase-admin/database';
 import { HttpError } from './http.js';
@@ -125,10 +127,11 @@ export function buildUpdate(outingId, outing, uid, kind, payment) {
 }
 
 // Where the outing moves after this payment, as { from, to }, or null.
-// The last deposit sends the booking request to the venue's manager.
+// Deposits are only open after the venue accepted the booking, so the last
+// deposit books the outing.
 export function nextStatus(outing, kind) {
   if (kind === 'deposit' && outing.status === 'deposits' && allDepositsPaid(outing)) {
-    return { from: 'deposits', to: 'pendingVenue' };
+    return { from: 'deposits', to: 'confirmed' };
   }
   if (kind === 'share' && outing.status === 'billClosed' && allSettled(outing)) {
     return { from: 'billClosed', to: 'settled' };

@@ -18,6 +18,7 @@ export function fakeDb(data) {
     root,
     ref: (path = '') => ({
       get: async () => snapshot(read(path)),
+      set: async (value) => write(path, value),
       remove: async () => write(path, null),
       update: async (map) => {
         for (const [k, v] of Object.entries(map)) write(path ? `${path}/${k}` : k, v);

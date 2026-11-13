@@ -87,11 +87,11 @@ test('only an outing waiting for the venue is rejected', async () => {
   assert.equal(db.root.outings.o1.status, 'confirmed');
 });
 
-test('last deposit outside the hours: rejected, and the organizer is told', async () => {
+test('the last deposit books an accepted outing: no new hours check', async () => {
+  // Deposits come after the venue accepted, so the hours were checked already.
   const db = database('10:00', 'deposits');
   const body = { outingId: 'o1', kind: 'deposit', amount: 20000, pointsUsed: 0 };
   await payOnline(db, 'you', body);
-  assert.equal(db.root.outings.o1.status, 'rejected');
-  assert.equal(db.root.notifications.you['bookingRejected_o1'].title, 'Booking not accepted');
-  assert.equal(db.root.notifications.manager1, undefined);
+  assert.equal(db.root.outings.o1.status, 'confirmed');
+  assert.equal(db.root.outings.o1.rejectReason, undefined);
 });

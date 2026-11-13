@@ -15,9 +15,26 @@ enum PaymentStatus {
   paidOnline,
 
   /// Cash the venue has confirmed.
-  paidCash;
+  paidCash,
 
-  bool get isSettled => this == paidOnline || this == paidCash;
+  /// Paid by InstaPay (a bank transfer); the venue has not confirmed it yet.
+  instapayPending,
+
+  /// An InstaPay transfer the venue has confirmed.
+  paidInstapay;
+
+  bool get isSettled =>
+      this == paidOnline || this == paidCash || this == paidInstapay;
+
+  /// Waiting for the venue to confirm (cash or InstaPay).
+  bool get isPending => this == cashPending || this == instapayPending;
+
+  /// What this becomes when the venue confirms it.
+  PaymentStatus get confirmed => this == instapayPending
+      ? paidInstapay
+      : this == cashPending
+      ? paidCash
+      : this;
 }
 
 /// One line on the venue's orders board: [quantity] of one dish, ordered
@@ -44,6 +61,9 @@ class OrderLine {
 enum OutingStage {
   vote('Vote'),
   order('Order'),
+
+  /// The booking request: waiting for the venue's answer (or turned down).
+  request('Request'),
   deposits('Deposits'),
   booked('Booked'),
   bill('Bill');
@@ -56,16 +76,22 @@ enum OutingStage {
 
 /// The one status stored for each outing (`outings/{id}/status`). The
 /// [OutingStage] the screens show is derived from it (see [stage]).
+///
+/// The order: vote → order → pendingVenue → (the venue accepts) deposits →
+/// confirmed. Nobody pays anything before the venue has accepted.
 enum OutingStatus {
   vote,
   order,
-  deposits,
 
   /// Planning is done; waiting for the venue to accept the booking.
   pendingVenue,
 
   /// The venue turned the booking down (see [Outing.rejectReason]).
   rejected,
+
+  /// The venue accepted; everyone pays their deposit (only at a venue that
+  /// takes one).
+  deposits,
   confirmed,
   billClosed,
   settled,
@@ -75,8 +101,9 @@ enum OutingStatus {
   OutingStage get stage => switch (this) {
     vote => OutingStage.vote,
     order => OutingStage.order,
+    pendingVenue || rejected => OutingStage.request,
     deposits => OutingStage.deposits,
-    pendingVenue || rejected || confirmed || cancelled => OutingStage.booked,
+    confirmed || cancelled => OutingStage.booked,
     billClosed || settled => OutingStage.bill,
   };
 
@@ -373,6 +400,7 @@ class Outing {
     return [
       if (candidates.length > 1) OutingStage.vote,
       if (place.needsPreorder) OutingStage.order,
+      OutingStage.request,
       if (place.needsDeposit) OutingStage.deposits,
       OutingStage.booked,
       OutingStage.bill,

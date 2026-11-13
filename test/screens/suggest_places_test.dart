@@ -130,6 +130,8 @@ void main() {
     expect(text('AI_TIMEOUT'), contains('too long'));
     expect(aiErrorText(TimeoutException('slow')), contains('too long'));
     expect(text('AI_FAILED'), 'Server error: Boom.');
+    expect(text('AI_NO_MODEL'), contains('model'));
+    expect(text('NOT_FOUND'), contains("isn't on the server"));
     expect(aiErrorText(http.ClientException('no net')), contains('connection'));
     expect(aiOffText(demo: false), contains('BACKEND_URL'));
   });

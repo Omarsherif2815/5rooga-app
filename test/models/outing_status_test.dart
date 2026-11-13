@@ -28,8 +28,8 @@ void main() {
       OutingStatus.vote: OutingStage.vote,
       OutingStatus.order: OutingStage.order,
       OutingStatus.deposits: OutingStage.deposits,
-      OutingStatus.pendingVenue: OutingStage.booked,
-      OutingStatus.rejected: OutingStage.booked,
+      OutingStatus.pendingVenue: OutingStage.request,
+      OutingStatus.rejected: OutingStage.request,
       OutingStatus.confirmed: OutingStage.booked,
       OutingStatus.billClosed: OutingStage.bill,
       OutingStatus.settled: OutingStage.bill,
@@ -272,7 +272,7 @@ void main() {
       clearRejectReason: true,
     );
     expect(again.rejectReason, isNull);
-    expect(again.stage, OutingStage.booked);
+    expect(again.stage, OutingStage.request);
   });
 
   group('demo provider', () {
@@ -315,5 +315,27 @@ void main() {
       final outings = OutingsProvider([outing]);
       expect(outings.todos.single.kind.name, 'booking');
     });
+  });
+
+  test('InstaPay is confirmed by the venue like cash (#19)', () {
+    expect(PaymentStatus.instapayPending.isPending, isTrue);
+    expect(PaymentStatus.instapayPending.isSettled, isFalse);
+    expect(PaymentStatus.instapayPending.confirmed, PaymentStatus.paidInstapay);
+    expect(PaymentStatus.cashPending.confirmed, PaymentStatus.paidCash);
+    expect(PaymentStatus.paidInstapay.isSettled, isTrue);
+
+    final outings = OutingsProvider([
+      FakeData.fridayDinner.copyWith(
+        paymentStatuses: {
+          ...FakeData.fridayDinner.paymentStatuses,
+          'youssef': PaymentStatus.instapayPending,
+        },
+      ),
+    ]);
+    outings.confirmCash('friday-dinner', 'youssef');
+    expect(
+      outings.byId('friday-dinner').statusOf('youssef'),
+      PaymentStatus.paidInstapay,
+    );
   });
 }

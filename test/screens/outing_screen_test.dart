@@ -37,14 +37,16 @@ void main() {
   ) async {
     await openFriday(tester);
 
-    // One place, so no vote. Café Nile needs ordering and a deposit.
-    expect(find.bySemanticsLabel('Step 1 of 4, Order, done'), findsOneWidget);
+    // One place, so no vote. Café Nile needs ordering and a deposit; the
+    // booking request comes before the deposits (#20).
+    expect(find.bySemanticsLabel('Step 1 of 5, Order, done'), findsOneWidget);
+    expect(find.bySemanticsLabel('Step 2 of 5, Request, done'), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Step 2 of 4, Deposits, current step'),
+      find.bySemanticsLabel('Step 3 of 5, Deposits, current step'),
       findsOneWidget,
     );
     expect(
-      find.bySemanticsLabel('Step 4 of 4, Bill, not started'),
+      find.bySemanticsLabel('Step 5 of 5, Bill, not started'),
       findsOneWidget,
     );
     expect(find.bySemanticsLabel(RegExp('Vote')), findsNothing);

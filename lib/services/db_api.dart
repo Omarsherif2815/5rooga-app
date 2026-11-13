@@ -129,20 +129,24 @@ class DbApi {
           final response = await _openEvents(path, query, closed.future);
           if (closed.isCompleted) return; // cancelled while connecting
           final lines = response.stream
+              // Closing aborts the request and the body ends with
+              // "Request aborted": expected, so it is dropped.
+              .handleError((Object _) {}, test: (_) => closed.isCompleted)
               .transform(utf8.decoder)
               .transform(const LineSplitter());
           parsed = parseEvents(lines).listen(
             controller.add,
-            onError: controller.addError,
+            onError: (Object error, StackTrace stack) =>
+                controller.addError(hideToken(error), stack),
             onDone: () {
               close();
               controller.close();
             },
           );
         } catch (error, stack) {
-          if (closed.isCompleted) return;
+          if (closed.isCompleted) return; // aborted by closing: expected
           close();
-          controller.addError(error, stack);
+          controller.addError(hideToken(error), stack);
           await controller.close();
         }
       },
@@ -150,8 +154,9 @@ class DbApi {
       onResume: () => parsed?.resume(),
       onCancel: () {
         close();
-        // The abort ends the parser; no need to wait for it.
-        unawaited(parsed?.cancel());
+        // The abort ends the parser; no need to wait for it. An error it
+        // ends with comes after closing, so it is ignored.
+        parsed?.cancel().ignore();
       },
     );
     return controller.stream;
@@ -257,7 +262,7 @@ class DbApi {
     return _decode(response);
   }
 
-  Future<http.Response> _send(String method, Uri uri, String? body) {
+  Future<http.Response> _send(String method, Uri uri, String? body) async {
     final Future<http.Response> response = switch (method) {
       'GET' => _client.get(uri),
       'PUT' => _client.put(uri, body: body),
@@ -266,7 +271,25 @@ class DbApi {
       'DELETE' => _client.delete(uri),
       _ => throw ArgumentError.value(method, 'method'),
     };
-    return response.timeout(timeout);
+    try {
+      return await response.timeout(timeout);
+    } on http.ClientException catch (error) {
+      throw hideToken(error);
+    }
+  }
+
+  /// [error] without the sign-in token: a network error carries the request
+  /// address, which has `?auth=<token>`, and errors end up in the debug log.
+  static Object hideToken(Object error) {
+    if (error is! http.ClientException) return error;
+    final uri = error.uri;
+    if (uri == null || !uri.queryParameters.containsKey('auth')) return error;
+    final safe = uri.replace(
+      queryParameters: {...uri.queryParameters, 'auth': 'hidden'},
+    );
+    return error is http.RequestAbortedException
+        ? http.RequestAbortedException(safe)
+        : http.ClientException(error.message, safe);
   }
 
   Object? _decode(http.Response response) {

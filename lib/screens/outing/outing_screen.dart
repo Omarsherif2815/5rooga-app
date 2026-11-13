@@ -77,7 +77,9 @@ class OutingScreen extends StatelessWidget {
             if (outing.isVoting) VoteCard(outing: outing),
             // Only people going have a share (not an invite, not declined).
             if (hasBill && outing.isGoing) MyShareCard(outing: outing),
-            if (outing.stage == OutingStage.booked) BookedCard(outing: outing),
+            if (outing.stage == OutingStage.request ||
+                outing.stage == OutingStage.booked)
+              BookedCard(outing: outing),
             if (outing.stage == OutingStage.order) OrderCard(outing: outing),
             if (hasReached(OutingStage.deposits)) DepositsCard(outing: outing),
           ]) ...[const SizedBox(height: AppSpacing.cardGap + 2), card],
@@ -317,43 +319,52 @@ class _BottomBar extends StatelessWidget {
               .length;
           final organizer = outing.member(outing.organizerId).name;
           if (!context.watch<PaymentsProvider>().onlineAvailable) {
-            // Live without online payments (no backend yet): deposits
+            // Live without card payments (no backend, or no Paymob keys
+            // on it): deposits
             // can't be paid in the app, so the organizer books without
             // them and everyone pays their whole share at the venue.
             hint =
-                "Online payments aren't set up yet, so there are no "
+                "Card payments aren't set up yet, so there are no "
                 'deposits. Everyone pays their whole share at the venue.';
             if (outing.isOrganizer) {
               label = 'Confirm booking';
               onPressed = () {
                 actions.confirmBooking(outing.id, withoutDeposits: true);
-                _snack(context, 'Booking ${outing.venueName}.');
+                _snack(context, '${outing.venueName} is booked.');
               };
             } else {
               hint = '$hint Waiting for $organizer to confirm the booking.';
             }
           } else if (!outing.hasPaidDeposit(me)) {
-            // Live, the deposit is on its way to the backend.
-            final paying = context.watch<PaymentsProvider>().isPaying(
-              outing.id,
-            );
-            label = paying ? 'Paying…' : 'Pay my deposit';
-            onPressed = paying ? null : () => _payDeposit(context);
+            // Live, the deposit is paid by card on Paymob's page; the
+            // outing shows it paid once Paymob has told the backend.
+            final payments = context.watch<PaymentsProvider>();
+            final waiting = payments.isWaiting(outing.id, deposit: true);
+            final paying = payments.isPaying(outing.id);
+            if (waiting) {
+              hint =
+                  'Finish paying on the card page. This shows "Paid" by '
+                  'itself.';
+              // Closed the card page without paying: choose again.
+              secondLabel = 'Cancel';
+              secondIcon = Icons.close;
+              onSecond = () => payments.stopWaiting(outing.id, deposit: true);
+            }
+            label = waiting
+                ? 'Waiting for the payment…'
+                : paying
+                ? 'Opening the card page…'
+                : 'Pay my deposit';
+            onPressed = waiting || paying ? null : () => _payDeposit(context);
           } else if (outing.isOrganizer && missing == 0) {
-            // Demo: there is no real venue, so the place is booked at once.
-            // Live: the last deposit normally sends the booking to the venue
-            // by itself; this sends it when friends haven't answered the
-            // invite yet, or when sending it failed.
+            // The venue has already accepted. Live, the last deposit
+            // normally books the place by itself; this books it when friends
+            // haven't answered the invite yet, or when moving on failed.
             label = 'Confirm booking';
             if (unanswered > 0) hint = _unansweredHint(unanswered);
             onPressed = () {
               actions.confirmBooking(outing.id);
-              _snack(
-                context,
-                actions.isLive
-                    ? 'Deposits done. Booking ${outing.venueName}.'
-                    : '${outing.venueName} is booked.',
-              );
+              _snack(context, '${outing.venueName} is booked.');
             };
           } else if (missing > 0) {
             hint =
@@ -364,8 +375,9 @@ class _BottomBar extends StatelessWidget {
                 'Everyone going has paid. Waiting for $organizer to confirm '
                 'the booking.';
           } else {
-            hint = 'Everyone paid. Waiting for the booking.';
+            hint = 'Everyone paid. Booking ${outing.venueName}.';
           }
+        case OutingStage.request:
         case OutingStage.booked:
         case OutingStage.bill:
           if (outing.status == OutingStatus.pendingVenue) {
@@ -515,23 +527,28 @@ class _BottomBar extends StatelessWidget {
   }
 
   Future<void> _payDeposit(BuildContext context) async {
+    final live = context.read<OutingsProvider>().isLive;
     final ok = await showConfirmSheet(
       context,
       title: 'Pay your deposit?',
       lines: [('Deposit', outing.depositAmount.format())],
-      note:
-          'It comes off your share when the bill arrives. '
-          'Demo payment: no real money moves.',
+      note: live
+          ? "It comes off your share when the bill arrives. Opens Paymob's "
+                'card page. Test mode: use a test card, no real money moves.'
+          : 'It comes off your share when the bill arrives. '
+                'Demo payment: no real money moves.',
       confirmLabel: 'Pay ${outing.depositAmount.format()}',
     );
     if (!ok || !context.mounted) return;
+    final payments = context.read<PaymentsProvider>();
     try {
-      await context.read<PaymentsProvider>().payDeposit(outing.id);
+      await payments.payDeposit(outing.id);
     } on BackendException catch (e) {
       if (context.mounted) _snack(context, e.message);
       return;
     }
     if (!context.mounted) return;
+    if (payments.isWaiting(outing.id, deposit: true)) return;
     _snack(context, 'Deposit paid: ${outing.depositAmount.format()}.');
   }
 }

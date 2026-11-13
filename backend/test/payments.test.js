@@ -160,7 +160,7 @@ test('next status: last deposit and last share', () => {
     status: 'deposits',
     depositsPaid: { you: true, sara: true, omar: true, ali: true },
   });
-  assert.deepEqual(nextStatus(deposits, 'deposit'), { from: 'deposits', to: 'pendingVenue' });
+  assert.deepEqual(nextStatus(deposits, 'deposit'), { from: 'deposits', to: 'confirmed' });
   assert.equal(nextStatus(billOuting(), 'share'), null); // You and Sara still owe
   const settled = billOuting({
     paymentStatuses: { you: 'paidOnline', sara: 'paidCash', ali: 'paidOnline' },
@@ -196,7 +196,15 @@ test('reference payment end to end: pay 760 EGP, earn 76, balance 116', async ()
   assert.equal(database.root.loyalty.you.points, 116);
 });
 
-test('last deposit moves the outing to pendingVenue and earns points', async () => {
+test('nothing can be paid while the booking waits or was turned down', () => {
+  for (const status of ['vote', 'order', 'pendingVenue', 'rejected']) {
+    const o = billOuting({ status, closedBill: undefined });
+    throwsCode(() => checkPayment(o, 'you', deposit(20000), 0), 409, 'WRONG_STATE');
+    throwsCode(() => checkPayment(o, 'you', share(78000), 0), 409, 'WRONG_STATE');
+  }
+});
+
+test('last deposit books the outing (confirmed) and earns points', async () => {
   const database = fakeDb({
     outings: {
       o1: billOuting({ status: 'deposits', depositsPaid: { sara: true, omar: true, ali: true } }),
@@ -205,13 +213,12 @@ test('last deposit moves the outing to pendingVenue and earns points', async () 
   });
   const body = { outingId: 'o1', kind: 'deposit', amount: 20000, pointsUsed: 0 };
   const result = await payOnline(database, 'you', body);
-  assert.equal(result.outingStatus, 'pendingVenue');
+  assert.equal(result.outingStatus, 'confirmed');
   assert.equal(result.balance, 20);
   assert.equal(database.root.outings.o1.depositsPaid.you, true);
 });
 
-test('without Firebase keys the endpoint answers 503, not a crash', async () => {
-  delete process.env.FIREBASE_SERVICE_ACCOUNT;
+test('the old simulated endpoint is switched off (410 GONE)', async () => {
   const req = { method: 'POST', headers: { authorization: 'Bearer token' }, body: {} };
   let status;
   let json;
@@ -227,6 +234,6 @@ test('without Firebase keys the endpoint answers 503, not a crash', async () => 
     },
   };
   await handler(req, res);
-  assert.equal(status, 503);
-  assert.equal(json.error, 'NOT_SET_UP');
+  assert.equal(status, 410);
+  assert.equal(json.error, 'GONE');
 });

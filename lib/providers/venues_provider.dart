@@ -604,6 +604,13 @@ class VenuesProvider extends ChangeNotifier with LastError {
     }
   }
 
+  /// Where members send InstaPay transfers; empty text removes it.
+  void setInstapay(String venueId, String address) {
+    if (_edit(venueId, (v) => v.copyWith(instapay: address))) {
+      _saveVenue(venueId);
+    }
+  }
+
   /// Working hours by day key ("mon" .. "sun"); a missing day is closed.
   void setHours(String venueId, Map<String, DayHours> hours) {
     if (_edit(venueId, (v) => v.copyWith(hours: hours))) {

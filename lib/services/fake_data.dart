@@ -25,6 +25,7 @@ abstract final class FakeData {
     kind: VenueKind.restaurant,
     needsPreorder: true,
     deposit: Money.egp(200),
+    instapay: 'cafenile@instapay',
     menu: [
       MenuItem(
         id: 'mezze',
@@ -312,6 +313,7 @@ abstract final class FakeData {
   );
 
   /// Bowling night: an invite from Mariam the user hasn't accepted yet.
+  /// Strike Alley has accepted the booking, so the deposits are open.
   static final bowlingNight = Outing(
     id: 'bowling-night',
     name: 'Bowling night',

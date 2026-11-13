@@ -465,12 +465,20 @@ class _PersonRow extends StatelessWidget {
           'Cash · venue to confirm',
           style: secondary,
         ),
+        PaymentStatus.instapayPending => Text(
+          'InstaPay · venue to confirm',
+          style: secondary,
+        ),
         PaymentStatus.paidOnline => Text(
-          'Paid online',
+          'Paid by card',
           style: strong?.copyWith(color: context.appColors.success),
         ),
         PaymentStatus.paidCash => Text(
           'Paid in cash',
+          style: strong?.copyWith(color: context.appColors.success),
+        ),
+        PaymentStatus.paidInstapay => Text(
+          'Paid by InstaPay',
           style: strong?.copyWith(color: context.appColors.success),
         ),
       };

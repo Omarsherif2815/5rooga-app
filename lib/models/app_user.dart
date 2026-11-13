@@ -22,6 +22,7 @@ class AppUser {
     this.bio,
     this.diet,
     this.favourites = const {},
+    this.createdAt,
   });
 
   final String id;
@@ -54,6 +55,11 @@ class AppUser {
   /// venue suggestions read them.
   final Set<String> favourites;
 
+  /// When the account was made (`users/{uid}/createdAt`), shown as
+  /// "Member since" on Profile. Null for older or demo accounts. It is
+  /// written once by `UsersApi.profilePaths`, so [toJson] leaves it out.
+  final DateTime? createdAt;
+
   bool get isManager => role == UserRole.venueManager;
 
   /// The first word of [name], used in greetings ("Good evening, Youssef").
@@ -77,6 +83,7 @@ class AppUser {
         bio: bio,
         diet: diet,
         favourites: favourites,
+        createdAt: createdAt,
       );
 
   /// The same user with the Edit profile fields replaced (null clears one).
@@ -98,6 +105,7 @@ class AppUser {
     bio: bio,
     diet: diet,
     favourites: favourites,
+    createdAt: createdAt,
   );
 
   factory AppUser.fromJson(String id, Map<String, dynamic> json) => AppUser(
@@ -112,6 +120,7 @@ class AppUser {
     bio: json['bio'] as String?,
     diet: json['diet'] as String?,
     favourites: idSetFromJson(json['favourites']),
+    createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
   );
 
   Map<String, dynamic> toJson() => {

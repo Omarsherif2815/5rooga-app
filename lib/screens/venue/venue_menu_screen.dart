@@ -7,6 +7,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/dish_photo.dart';
+import '../../widgets/notifications_bell.dart';
 import 'dish_editor_sheet.dart';
 import 'my_venue.dart';
 
@@ -52,7 +53,10 @@ class VenueMenuScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Menu')),
+      appBar: AppBar(
+        title: const Text('Menu'),
+        actions: const [NotificationsBell()],
+      ),
       floatingActionButton: canEdit
           ? FloatingActionButton.extended(
               onPressed: () => edit(null),

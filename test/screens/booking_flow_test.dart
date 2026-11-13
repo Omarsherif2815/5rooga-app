@@ -32,7 +32,7 @@ void main() {
         ),
       );
 
-  testWidgets('the venue accepts with a table: the group is booked', (
+  testWidgets('the venue accepts with a table: on to the deposits', (
     tester,
   ) async {
     final outings = OutingsProvider(demoOutingsWith(lunchRequest()));
@@ -53,14 +53,33 @@ void main() {
     expect(find.text('Booking accepted.'), findsOneWidget);
     expect(find.text('Booking request'), findsNothing);
     final lunch = outings.byId(lunchId);
-    expect(lunch.status, OutingStatus.confirmed);
+    // Café Nile takes a deposit: paying opens only now (#20).
+    expect(lunch.status, OutingStatus.deposits);
     expect(lunch.tableLabel, 'table 4');
     expect(find.textContaining('table 4'), findsOneWidget);
 
-    // What the members see.
+    // What the members see: the deposits, now that the venue said yes.
     await open(tester, Routes.outing, lunchId);
-    expect(find.text('You are booked at Café Nile'), findsOneWidget);
-    expect(find.text('Your table: table 4'), findsOneWidget);
+    expect(
+      find.textContaining('Café Nile accepted the booking'),
+      findsOneWidget,
+    );
+    expect(find.text('Pay my deposit'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('nothing to pay while the venue has not answered', (
+    tester,
+  ) async {
+    final outings = OutingsProvider(demoOutingsWith(lunchRequest()));
+    await pumpRoute(
+      tester,
+      Routes.outing,
+      arguments: lunchId,
+      outings: outings,
+    );
+    expect(find.text('Waiting for Café Nile'), findsOneWidget);
+    expect(find.text('Pay my deposit'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

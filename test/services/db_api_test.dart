@@ -329,4 +329,91 @@ void main() {
     expect(venues.venues, isEmpty);
     expect(venues.loaded, isTrue);
   });
+
+  group('closing a stream (change #15)', () {
+    test('after it connected logs no error', () async {
+      final uncaught = <Object>[];
+      await runZonedGuarded(() async {
+        final db = DbApi(
+          baseUrl: base,
+          token: 'secret-token',
+          client: _AbortingClient(),
+        );
+        final first = Completer<void>();
+        final sub = db.events('outings/-N1').listen((_) {
+          if (!first.isCompleted) first.complete();
+        });
+        await first.future;
+        await sub.cancel();
+        // Let the abort reach the response stream.
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }, (error, _) => uncaught.add(error));
+      expect(uncaught, isEmpty);
+    });
+
+    test('while it is still connecting logs no error', () async {
+      final uncaught = <Object>[];
+      await runZonedGuarded(() async {
+        final db = DbApi(
+          baseUrl: base,
+          token: 'secret-token',
+          client: _AbortingClient(answer: false),
+        );
+        final sub = db.events('outings/-N1').listen((_) {});
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        await sub.cancel();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }, (error, _) => uncaught.add(error));
+      expect(uncaught, isEmpty);
+    });
+
+    test('a network error never shows the auth token', () async {
+      final db = DbApi(
+        baseUrl: base,
+        token: 'secret-token',
+        client: MockClient(
+          (request) async =>
+              throw http.ClientException('Connection failed', request.url),
+        ),
+      );
+      await expectLater(
+        db.get('venues'),
+        throwsA(
+          isA<http.ClientException>().having(
+            (e) => '$e',
+            'text',
+            isNot(contains('secret-token')),
+          ),
+        ),
+      );
+    });
+  });
+}
+
+/// Acts like the real client when a request is aborted: before the answer
+/// the send fails, after it the body ends with a [http.RequestAbortedException].
+class _AbortingClient extends http.BaseClient {
+  _AbortingClient({this.answer = true});
+
+  /// False: the answer never comes (the request is still connecting).
+  final bool answer;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final abort = (request as http.Abortable).abortTrigger!;
+    if (!answer) {
+      await abort;
+      throw http.RequestAbortedException(request.url);
+    }
+    final body = StreamController<List<int>>();
+    body.add(utf8.encode('event: put\ndata: {"path":"/","data":1}\n\n'));
+    unawaited(
+      abort.whenComplete(() {
+        body
+          ..addError(http.RequestAbortedException(request.url))
+          ..close();
+      }),
+    );
+    return http.StreamedResponse(body.stream, 200);
+  }
 }

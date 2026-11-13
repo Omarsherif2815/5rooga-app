@@ -4,7 +4,7 @@ import '../../models/models.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 
-/// The outing's steps (e.g. Vote → Order → Deposits → Booked → Bill), with
+/// The outing's steps (e.g. Vote → Order → Request → Deposits → Booked → Bill), with
 /// the current one highlighted. Only the steps that apply are shown.
 ///
 /// Each step says its state in words for screen readers ("done",
@@ -160,16 +160,21 @@ class _Step extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text(
-            stage.label,
-            style: isCurrent
-                ? context.text.bodyMedium?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w600,
-                  )
-                : context.text.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+          // Up to six steps share a narrow phone's width, so a long label
+          // shrinks a little instead of breaking in the middle of the word.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              stage.label,
+              style: isCurrent
+                  ? context.text.bodyMedium?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w600,
+                    )
+                  : context.text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+            ),
           ),
         ],
       ),

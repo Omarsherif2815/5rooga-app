@@ -97,6 +97,47 @@ void main() {
     ]);
   });
 
+  // #24: the venue manager hears when a booking at their venue falls through.
+  test('cancelling once the venue had the request sends cancelled', () async {
+    final db = seeded('-N5', pendingJson());
+    final youssef = live(db, 'youssef');
+    await settle();
+
+    youssef.cancel('-N5');
+    await youssef.pendingWrites;
+    await settle();
+
+    expect(sent, [
+      {'event': 'cancelled', 'outingId': '-N5'},
+    ]);
+  });
+
+  test('cancelling while still voting tells nobody', () async {
+    final db = seeded('-N1', voteJson());
+    final youssef = live(db, 'youssef');
+    await settle();
+
+    youssef.cancel('-N1');
+    await youssef.pendingWrites;
+    await settle();
+
+    expect(sent, isEmpty);
+  });
+
+  test('saying no after the booking request sends memberDeclined', () async {
+    final db = seeded('-N6', pendingJson());
+    final omar = live(db, 'omar');
+    await settle();
+
+    omar.decline('-N6');
+    await omar.pendingWrites;
+    await settle();
+
+    expect(sent, [
+      {'event': 'memberDeclined', 'outingId': '-N6'},
+    ]);
+  });
+
   test('a failed write sends nothing', () async {
     final db = seeded('-N1', voteJson());
     final youssef = live(db, 'youssef');

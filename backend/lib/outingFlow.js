@@ -34,7 +34,7 @@ export function allDepositsPaid(outing) {
 }
 
 // True when everyone with something to pay in the closed bill has paid
-// (online or cash confirmed). A share of 0 (exception, or the deposit
+// (by card, or cash / InstaPay the venue confirmed). A share of 0 (exception, or the deposit
 // covered it) counts as settled.
 export function allSettled(outing) {
   const shares = outing.closedBill?.shares;
@@ -43,7 +43,6 @@ export function allSettled(outing) {
   return Object.entries(shares).every(
     ([id, share]) =>
       (share.toPay ?? 0) <= 0 ||
-      statuses[id] === 'paidOnline' ||
-      statuses[id] === 'paidCash',
+      ['paidOnline', 'paidCash', 'paidInstapay'].includes(statuses[id]),
   );
 }

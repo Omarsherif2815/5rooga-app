@@ -1,22 +1,25 @@
-// POST /api/payments/online: pay a share or a deposit online.
-// SIMULATED: no gateway is called and no money moves. The server checks the
-// amount and records the payment as if a gateway had approved it.
+// Recording a card payment: payOnline() marks a share or a deposit paid
+// (paidOnline, points earned and used, pointsHistory) and moves the outing
+// on. Since #19 only the Paymob webhook calls it (api/payments/paymob/
+// webhook.js), after Paymob says the card payment went through.
 //
-// Request: { outingId, kind: "share" | "deposit", amount, pointsUsed }
-// 200:     { ok, status: "paidOnline", amount, pointsUsed, pointsEarned, balance, outingStatus }
+// POST /api/payments/online itself is switched off (410 GONE): it used to
+// SIMULATE a payment without any money moving. Card payments now start at
+// /api/payments/paymob/start.
 //
 // Paying twice is refused (409 ALREADY_PAID): the share or deposit is
 // already marked paid.
 import { handle, HttpError } from '../../lib/http.js';
-import { db, messaging, requireUser } from '../../lib/firebaseAdmin.js';
 import { pointsEarned } from '../../lib/points.js';
 import { notifyEvent } from '../../lib/notify.js';
-import { rejectIfClosed } from '../../lib/hours.js';
 import { readRequest, checkPayment, buildUpdate, nextStatus } from '../../lib/payments.js';
 
-export default handle(async (req, body) => {
-  const uid = await requireUser(req);
-  return payOnline(db(), uid, body, new Date(), messaging());
+export default handle(async () => {
+  throw new HttpError(
+    410,
+    'GONE',
+    'Card payments now go through Paymob. Update the app and try again.',
+  );
 });
 
 // The whole payment. `database` is the admin database and `push` the admin
@@ -69,19 +72,14 @@ export async function payOnline(database, uid, body, now = new Date(), push = nu
   };
 }
 
-// 5. Tell people the outing moved on: the venue manager gets the booking
-// request, the organizer hears it's settled. The payment is already done,
-// so a failed notification is only logged, never returned as an error.
+// 5. Tell people the outing moved on: the organizer hears it's settled.
+// (The last deposit books the outing; the venue already accepted it, so
+// nobody else needs telling.) The payment is already done, so a failed
+// notification is only logged, never returned as an error.
 async function notifyMove(database, push, uid, outingId, newStatus, now) {
-  let event = { pendingVenue: 'bookingRequested', settled: 'settled' }[newStatus];
-  if (!event) return;
+  if (newStatus !== 'settled') return;
   try {
-    // A booking request outside the venue's working hours is turned down at once.
-    if (event === 'bookingRequested' && (await rejectIfClosed(database, outingId))) {
-      event = 'bookingRejected';
-      uid = null; // sent by the server, so the payer hears it too
-    }
-    await notifyEvent(database, push, uid, { event, outingId }, { internal: true, now });
+    await notifyEvent(database, push, uid, { event: 'settled', outingId }, { internal: true, now });
   } catch (e) {
     console.error('notify failed', e);
   }

@@ -3,9 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
-import '../providers/auth_provider.dart';
 import '../providers/user_provider.dart';
-import '../services/auth_api.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 
@@ -56,8 +54,9 @@ class EditProfileButton extends StatelessWidget {
 
 /// Shows the Edit profile sheet; on save it says "Profile saved.".
 ///
-/// Everyone edits their name, sees their email (read-only) and can ask for
-/// a password reset email. Members also have a username (read-only), phone,
+/// Everyone edits their name and sees their email (read-only); the
+/// password is changed on its own sheet (change_password_sheet.dart).
+/// Members also have a username (read-only), phone,
 /// bio, favourite kinds of places (used by the AI suggestions) and
 /// dietary notes. The photo is changed on Profile itself.
 Future<void> showEditProfileSheet(BuildContext context) async {
@@ -129,26 +128,6 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
       _busy = false;
       _error = error;
     });
-  }
-
-  /// Emails a password reset link (not in demo mode, which has no accounts).
-  Future<void> _changePassword() async {
-    final auth = context.read<AuthProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    String message;
-    if (auth.isDemo) {
-      message = 'Passwords need an account (not in the demo).';
-    } else {
-      try {
-        await auth.sendPasswordReset(_user.email);
-        message = 'We emailed you a link to change your password.';
-      } on Exception catch (e) {
-        message = e is AuthException ? e.message : "Couldn't send the email.";
-      }
-    }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -256,17 +235,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                   ),
                 ),
               ],
-              const SizedBox(height: AppSpacing.sm),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: _busy ? null : _changePassword,
-                  icon: const Icon(Icons.lock_reset_outlined),
-                  label: const Text('Change password'),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.xl),
               FilledButton(
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),

@@ -28,11 +28,13 @@ void main() {
   test('steps depend on the place', () {
     expect(outing('friday-dinner').stages, [
       OutingStage.order,
+      OutingStage.request,
       OutingStage.deposits,
       OutingStage.booked,
       OutingStage.bill,
     ]);
     expect(outing('padel-doubles').stages, [
+      OutingStage.request,
       OutingStage.deposits,
       OutingStage.booked,
       OutingStage.bill,
@@ -135,12 +137,23 @@ void main() {
     OutingsProvider withLunch(Outing lunch) =>
         outings = OutingsProvider(demoOutingsWith(lunch));
 
-    test('accept confirms the booking, with an optional table', () async {
+    test('no deposit can be paid while the venue waits or said no', () {
+      for (final status in [OutingStatus.pendingVenue, OutingStatus.rejected]) {
+        withLunch(lunchRequest(status: status));
+        actions().payMyDeposit(lunchId);
+        expect(outing(lunchId).depositsPaid, isEmpty, reason: status.name);
+      }
+    });
+
+    test('accept opens the deposits, with an optional table', () async {
       withLunch(lunchRequest());
       expect(await actions().acceptBooking(lunchId, tableLabel: ' t 4 '), true);
-      expect(outing(lunchId).status, OutingStatus.confirmed);
-      expect(outing(lunchId).stage, OutingStage.booked);
+      // Café Nile takes a deposit: the deposits open only now (#20).
+      expect(outing(lunchId).status, OutingStatus.deposits);
+      expect(outing(lunchId).stage, OutingStage.deposits);
       expect(outing(lunchId).tableLabel, 't 4');
+      actions().payMyDeposit(lunchId);
+      expect(outing(lunchId).depositsPaid, contains('youssef'));
       // Only a booking that is waiting can be answered.
       expect(await actions().acceptBooking(lunchId), isFalse);
       expect(await actions().rejectBooking(lunchId, 'Full'), isFalse);

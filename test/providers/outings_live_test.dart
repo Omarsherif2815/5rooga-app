@@ -333,34 +333,37 @@ void main() {
 
   group('the last order confirmation writes the next status', () {
     // Omar declined, so Youssef is the last one to order.
-    test('Café Nile takes a deposit: order → deposits', () async {
-      final db = seeded('-N2', {
-        ...orderJson(),
-        'declined': {'omar': true},
-        'orders': {
-          'sara': {'mezze': 1},
-        },
-        'ordersConfirmed': {'sara': true},
-      });
-      final outings = await phone(db, 'youssef');
+    test(
+      'the last order asks the venue first: order → pendingVenue (#20)',
+      () async {
+        final db = seeded('-N2', {
+          ...orderJson(),
+          'declined': {'omar': true},
+          'orders': {
+            'sara': {'mezze': 1},
+          },
+          'ordersConfirmed': {'sara': true},
+        });
+        final outings = await phone(db, 'youssef');
 
-      outings.confirmMyOrder(
-        '-N2',
-        own: {'mezze': 2, 'koshari': 0},
-        shared: {},
-      );
-      await outings.pendingWrites;
-      await settle();
-      expect(db.writes, [
-        {
-          'outings/-N2/orders/youssef': {'mezze': 2},
-          'outings/-N2/sharedOrders/youssef': null,
-          'outings/-N2/ordersConfirmed/youssef': true,
-        },
-        {'outings/-N2/status': 'deposits'},
-      ]);
-      expect(outings.byId('-N2').status, OutingStatus.deposits);
-    });
+        outings.confirmMyOrder(
+          '-N2',
+          own: {'mezze': 2, 'koshari': 0},
+          shared: {},
+        );
+        await outings.pendingWrites;
+        await settle();
+        expect(db.writes, [
+          {
+            'outings/-N2/orders/youssef': {'mezze': 2},
+            'outings/-N2/sharedOrders/youssef': null,
+            'outings/-N2/ordersConfirmed/youssef': true,
+          },
+          {'outings/-N2/status': 'pendingVenue'},
+        ]);
+        expect(outings.byId('-N2').status, OutingStatus.pendingVenue);
+      },
+    );
 
     test('no deposit and a venue manager: order → pendingVenue', () async {
       final venue = FakeData.cafeNile.copyWith(deposit: Money.zero);
@@ -419,8 +422,8 @@ void main() {
       expect(db.at('outings/-N2/status'), 'order');
       youssef.closeOrders('-N2');
       await youssef.pendingWrites;
-      expect(db.writes.last, {'outings/-N2/status': 'deposits'});
-      expect(youssef.byId('-N2').status, OutingStatus.deposits);
+      expect(db.writes.last, {'outings/-N2/status': 'pendingVenue'});
+      expect(youssef.byId('-N2').status, OutingStatus.pendingVenue);
     });
 
     test('the organizer gets a to-do to close the orders', () async {
@@ -532,7 +535,8 @@ void main() {
     await outings.pendingWrites;
     final write = db.writes.single;
     expect(write['outings/-N1/venueId'], 'puzzle-box');
-    expect(write['outings/-N1/status'], 'deposits');
+    // The booking request comes before any deposit (#20).
+    expect(write['outings/-N1/status'], 'pendingVenue');
     expect((write['outings/-N1/venue'] as Map)['id'], 'puzzle-box');
   });
 
@@ -812,7 +816,7 @@ class _FailingWrites extends FakeOutingsApi {
 }
 
 /// Planned at Café Nile and waiting for the venue: Youssef organises, Sara
-/// has joined; both ordered and paid their deposit.
+/// has joined; both ordered. Nobody has paid yet (#20).
 Map<String, Object?> pendingJson() => {
   ...orderJson(),
   'status': 'pendingVenue',
@@ -821,7 +825,6 @@ Map<String, Object?> pendingJson() => {
     'sara': {'shawarma': 1},
   },
   'ordersConfirmed': {'youssef': true, 'sara': true},
-  'depositsPaid': {'youssef': true, 'sara': true},
 };
 
 /// Café Nile's manager, streaming its bookings.
@@ -849,13 +852,14 @@ void bookingTests() {
       reason: 'shown only once it is saved',
     );
     expect(await saving, isTrue);
-    expect(venue.byId('-N4').status, OutingStatus.confirmed);
+    // Café Nile takes a deposit: accepting opens the deposits (#20).
+    expect(venue.byId('-N4').status, OutingStatus.deposits);
     expect(db.writes.single, {
-      'outings/-N4/status': 'confirmed',
+      'outings/-N4/status': 'deposits',
       'outings/-N4/tableLabel': 'table 4',
     });
     await settle();
-    expect(youssef.byId('-N4').status, OutingStatus.confirmed);
+    expect(youssef.byId('-N4').status, OutingStatus.deposits);
     expect(youssef.byId('-N4').tableLabel, 'table 4');
   });
 
@@ -864,7 +868,7 @@ void bookingTests() {
     final venue = await venuePhone(db);
 
     expect(await venue.acceptBooking('-N4', tableLabel: '  '), isTrue);
-    expect(db.writes.single, {'outings/-N4/status': 'confirmed'});
+    expect(db.writes.single, {'outings/-N4/status': 'deposits'});
     // Not waiting any more: a second answer does nothing.
     expect(await venue.acceptBooking('-N4'), isFalse);
     expect(await venue.rejectBooking('-N4', 'Full'), isFalse);
@@ -1035,8 +1039,8 @@ void bookingTests() {
 
         youssef.confirmBooking('-N5');
         await youssef.pendingWrites;
-        expect(db.writes.single, {'outings/-N5/status': 'pendingVenue'});
-        expect(youssef.byId('-N5').status, OutingStatus.pendingVenue);
+        expect(db.writes.single, {'outings/-N5/status': 'confirmed'});
+        expect(youssef.byId('-N5').status, OutingStatus.confirmed);
       },
     );
 
@@ -1065,7 +1069,7 @@ void bookingTests() {
 
       youssef.confirmBooking('-N5');
       await youssef.pendingWrites;
-      expect(db.writes.last, {'outings/-N5/status': 'pendingVenue'});
+      expect(db.writes.last, {'outings/-N5/status': 'confirmed'});
     });
 
     test('a slow re-read that advances applies only the status', () async {
@@ -1085,7 +1089,7 @@ void bookingTests() {
       api.hold!.complete();
       await youssef.pendingWrites;
       final shown = youssef.byId('-N5');
-      expect(shown.status, OutingStatus.pendingVenue);
+      expect(shown.status, OutingStatus.confirmed);
       expect(shown.name, 'Lunch at noon', reason: 'not the old read');
     });
 
@@ -1106,7 +1110,7 @@ void bookingTests() {
       db.offline = false;
       youssef.confirmBooking('-N5');
       await youssef.pendingWrites;
-      expect(db.writes.single, {'outings/-N5/status': 'pendingVenue'});
+      expect(db.writes.single, {'outings/-N5/status': 'confirmed'});
     });
   });
 }

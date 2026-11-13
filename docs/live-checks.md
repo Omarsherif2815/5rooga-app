@@ -412,6 +412,10 @@ the Playground highlights: the console may still have old rules (repeat step 2).
 
 ## P3-T9
 
+(Superseded by change #20: nobody pays before the venue accepts, so the order is now Order →
+Waiting for the venue → Deposits → Booked, and members can no longer move `deposits` →
+`pendingVenue`. Steps 5-8 below fail with the current rules; use "Change #14" for the flow.)
+
 Publish the phase-3 rules and run the two-device check: a deposit paid on one phone shows on the
 other without refreshing, the manager's Accept reaches the organizer at once, a stranger can't read
 the outing, and the manager's bookings query is allowed.
@@ -551,8 +555,9 @@ Playground result line, or the SnackBar text).
 
 ## P4-T7
 
-Online payments in the app (share and deposit) through the backend. Online payment is
-**simulated**: no money moves, the confirm sheet says "Demo payment: no real money moves".
+(Replaced by change #19: card payments now go through Paymob in test mode; see "Change #19" at
+the end. The simulated `/api/payments/online` answers 410.) Online payments in the app (share and
+deposit) through the backend. Online payment was **simulated**: no money moved.
 
 Before you start:
 - The backend (P4-T6) is deployed on Vercel with `FIREBASE_SERVICE_ACCOUNT` and `DATABASE_URL`
@@ -722,6 +727,29 @@ Before you start:
 
 P5-T5 is done when steps 6 to 9 and 11 pass.
 
+### Push not arriving (#21)
+
+Test push on the **real phone** only: the emulator's Google Play services can't receive pushes (they
+crash with "NetworkCapability 37 out of range").
+
+1. Run the app on the phone (`flutter run`, live mode, Firebase set up). Sign in.
+2. Android 13+: allow the "send you notifications" dialog. If you said no before: Android Settings →
+   Apps → 5rooga → Notifications → on. The debug console shows `Push permission: authorized`.
+3. The debug console shows `Push token saved at users/<uid>/fcmTokens`; the Firebase console →
+   Realtime Database has that token under `users/<uid>/fcmTokens`.
+4. Open the bell (Notifications) → the send icon "Send me a test notification" in the app bar.
+   A SnackBar says "Test notification sent to 1 of 1 phone." and, with the app open, a second
+   SnackBar "Test notification" appears (pushes show inside the app while it is open).
+5. Send it again and at once press Home: the phone's notification tray shows "Test notification";
+   tapping it opens the Notifications screen.
+6. If the SnackBar says the phone isn't saved yet: do steps 2 and 3 again (close and open the app).
+   If it says Firebase couldn't reach the phone: check Vercel's logs for `/api/notify/test` (the
+   FCM error code is logged), close and open the app so it saves a new token, and try again.
+7. Real events: remember the sender never gets their own notification, so trigger the event from
+   **another account** (a second phone, or a friend) that targets this phone's user.
+
+Done when steps 4 and 5 pass.
+
 Report back: the step that failed and what you saw (the debug console line, the console's
 `fcmTokens`, or Vercel's log).
 
@@ -880,8 +908,9 @@ step that failed and what you saw.
    then".
 5. Backend (after Vercel redeployed): plan an outing at Café Nile on a Friday at 8:00 PM, then as the
    manager change Friday to 9:00 PM – 1:00 AM before the booking request is sent. When the last
-   deposit is paid (or the organizer presses "Confirm booking"), the outing turns "Not accepted"
-   with the reason "Outside working hours" and the people going get "Booking not accepted".
+   order is in (the booking request goes to the venue, before anyone pays), the outing turns "Not
+   accepted" with the reason "Outside working hours" and the people going get "Booking not
+   accepted".
 
 ## Change #10: Notifications, Needs you and the Outings tab
 
@@ -893,6 +922,22 @@ Demo mode is enough for steps 1–3; step 4 needs live mode with push (P5-T5).
    Tap **Past**: settled outings show "You paid ... EGP", cancelled ones show "Cancelled".
 4. Live: have someone accept a booking. The bell gets a badge; the push still opens the outing;
    the Notifications screen lists it, and opening it clears the badge.
+
+Report back: the step that failed and a screenshot.
+
+## Change #24: notifications for venue managers
+
+Step 1 works in the demo; steps 2–4 need live mode with push and the backend redeployed.
+
+1. Demo as Café Nile: Bookings, Menu and Venue each have a bell top right. Tap it: the
+   Notifications screen opens ("No notifications"). Back.
+2. Live, signed in as the manager on one phone and a member on another: the member's group sends a
+   booking request. The manager gets a push "New booking request"; the bell gets a badge; tapping the
+   update opens the booking.
+3. An invitee declines the invite after the request: the manager gets "Someone can't come".
+   The organizer cancels another requested outing: the manager and the friends get "Outing cancelled".
+4. Close the bill, pay one share cash: the manager gets "The bill is ready" (text: the bill is
+   closed) and "Payment to confirm". Confirm every payment: "Bill settled" reaches the organizer.
 
 Report back: the step that failed and a screenshot.
 
@@ -968,22 +1013,27 @@ Before you start:
 6. Phone A: tap **Café Nile** to vote, then **Go with Café Nile → Close vote**. Both phones move to
    the order step.
 
-**Order, deposits, booking**
+**Order, booking, deposits** (change #20: nobody pays before the venue accepts)
 
 7. Both phones: **Order from the menu**, add a dish each (Sara also adds one dish as **shared**),
-   **Confirm my order**. When the second order is in, both move to **Deposits**.
-8. Both phones: **Pay my deposit** → the sheet says "Demo payment: no real money moves" → pay
-   200 EGP. After the last deposit both show "Waiting for Café Nile to accept the booking."
-9. Phone B: sign out, sign in as `nile@5rooga.test`. **Bookings** lists `E2E test`. Open it,
-   **Accept** → **Accept booking**. Phone A shows the booking as accepted within seconds.
+   **Confirm my order**. When the second order is in, both show "Waiting for Café Nile to accept
+   the booking." and the **Request** step. There is no pay button yet.
+8. Phone B: sign out, sign in as `nile@5rooga.test`. **Bookings** lists `E2E test`. Open it,
+   **Accept** → **Accept booking**. Phone A moves to **Deposits** within seconds ("Café Nile
+   accepted the booking..."). Sign Phone B back in as Sara.
+9. Both phones: **Pay my deposit** → the sheet says "Opens Paymob's card page … Test mode" → pay
+   200 EGP on the Paymob page with the test card (see change #19). Back in the app the button
+   leaves "Waiting for the payment…" by itself. After the last deposit both show "You are booked
+   at Café Nile".
 
 **Bill and payments**
 
 10. Phone A: **View bill → Close the bill → Close the bill**. Check by hand: each share = own dish
     + half the shared dish + its part of service (12%) and VAT (14%) − the 200 EGP deposit, and
     the shares add up exactly to "Left to pay".
-11. Phone A (online with points): the panel says "Paying online · using 200 points". Tap
-    **Pay … · earn … points** and confirm. SnackBar "Paid … EGP. You earned … points." The amount
+11. Phone A (card with points): the panel says "Paying by card · using 200 points". Tap
+    **Pay … · earn … points**, confirm and pay on the Paymob page with the test card. Back in the
+    app the button changes to "Paid … EGP by card" by itself. The amount
     is the share minus 20 EGP; the points earned are 1 per full 10 EGP paid. Console:
     `outings/<id>/paymentStatuses/<Youssef>` is `paidOnline`, and `loyalty/<Youssef>/points` is
     240 + the deposit's 20 − 200 + the points earned.
@@ -999,3 +1049,66 @@ Change #14 is done when steps 2, 9, 11, 13 and 14 pass.
 
 Report back: the step that failed and what you saw (the SnackBar text, the shares, the points, or
 the console value).
+
+## Change #22: Change password and the Profile tab
+
+1. Sara: **Profile** shows her photo, name, @username and "Member since", the points card, then
+   ACCOUNT, FRIENDS, REWARDS, ABOUT and Sign out.
+2. **Change password** with a wrong current password: "Your current password is wrong." stays in
+   the sheet.
+3. Again with the right one and a new password (twice): "Password changed." The app stays signed
+   in (close and reopen it: still signed in). Sign out and sign in with the new password.
+4. A manager: **Venue settings → Change password** works the same way.
+
+## Change #19: Card (Paymob test mode), InstaPay and Cash
+
+No real money moves: Paymob's **test** keys and test cards only.
+
+Before you start:
+- Paymob account in **Test mode**. In Vercel add `PAYMOB_SECRET_KEY` (`egy_sk_test_...`),
+  `PAYMOB_PUBLIC_KEY` (`egy_pk_test_...`), `PAYMOB_CARD_INTEGRATION_ID` (the test Online Card
+  integration) and `PAYMOB_HMAC_SECRET`, then redeploy. `<BACKEND_URL>/api/health` shows
+  `"paymob": true`.
+- Publish the current `database.rules.json` (it allows `instapayPending` and the venue's
+  `instapay` address).
+- Since #20, `deposits` means "the venue accepted": the last deposit books the outing. An outing
+  made under the old flow that is still at `deposits` (or `pendingVenue` with deposits paid) would
+  be booked without the manager's OK. Rebuild the data with `tool/fresh_database.dart` first
+  (README, "Fresh test data").
+- Vercel sets `VERCEL_PROJECT_PRODUCTION_URL` itself; Paymob's callback goes there. Without it,
+  or without a Paymob key, the app turns card off and the organizer books without deposits.
+- Live app with `BACKEND_URL`, Youssef and Sara on a booked outing at Café Nile, the Café Nile
+  manager signed in on another device.
+
+Steps:
+1. Manager → Venue → **InstaPay address** → `cafenile@instapay` → Save. Console:
+   `venues/cafe-nile/instapay` is `cafenile@instapay`.
+2. Youssef closes the bill. Sara opens the bill → **Change**: three choices **Card · InstaPay ·
+   Cash**. Pick **InstaPay**: the points switch is off ("Points work with card payments only") and
+   the panel says "Send … EGP to cafenile@instapay, then tap below." (copy button next to it).
+3. Sara taps **Paid … EGP by InstaPay** → **Yes, I sent it**. Her button says "InstaPay pending ·
+   venue to confirm"; console `outings/<id>/paymentStatuses/<Sara>` = `instapayPending`.
+4. Manager → the booking → Sara's line shows **Confirm InstaPay** → Yes, received. Console:
+   `paidInstapay`; Sara's bill says "Paid by InstaPay".
+5. Youssef picks **Card** (points on) → **Pay … EGP** → the sheet says "Opens Paymob's card page …
+   Test mode". The browser opens `accept.paymob.com/unifiedcheckout/...` and the app's button says
+   **Waiting for the payment…**.
+6. On the Paymob page pay with the test card: Mastercard `5123 4567 8901 2346`, name
+   `Test Account`, CVV `123`, expiry `12/25` (if refused as expired, any future date); enter the
+   test OTP if asked. The browser lands on "Payment received. Go back to 5rooga."
+7. Back in the app (no tap needed): within a few seconds the button says "Paid … EGP by card" and
+   the points changed. Console: `paymentStatuses/<Youssef>` = `paidOnline`,
+   `paymobTransactions/<transaction id>/result` = `paid`, `pointsHistory/<uid>/<id>_share` exists.
+   Vercel logs show `POST /api/payments/paymob/webhook` 200. If everyone has paid, the outing is
+   `settled`.
+8. Failed card: repeat on another outing with Paymob's declined test card (Paymob docs, test cards)
+   → the page says it didn't go through, the app keeps waiting; tap **Cancel** next to "Finish
+   paying on the card page" and the choices come back. Nothing changed in the console.
+9. Deposit by card: on a new outing at a venue with a deposit, after the venue accepts, **Pay my
+   deposit** → Paymob page → test card → `depositsPaid/<uid>` = `true`.
+10. Without the Paymob keys (remove one in Vercel, redeploy): paying by card says "Card payments
+    aren't set up yet. You can pay by InstaPay or cash." Put the key back.
+11. Security: `curl -X POST "<BACKEND_URL>/api/payments/paymob/webhook?hmac=wrong" -H
+    "Content-Type: application/json" -d '{"obj":{}}'` → 401 `BAD_HMAC`, nothing written.
+
+Report back: the step that failed and what you saw (button text, console value, Vercel log line).

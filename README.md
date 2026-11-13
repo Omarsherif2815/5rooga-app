@@ -23,7 +23,7 @@ Mariam, and invented venues such as Café Nile and Zamalek Smash Padel).
    **Try the demo as Youssef** (a member) or **Try the demo as Café Nile** (its venue manager).
 
 In demo mode you can plan an outing, vote, order, pay deposits, close the bill, see each share,
-pay (cash, or a simulated online payment with points), use "Near me" (GPS). The app is dark
+pay (card, InstaPay or cash; a demo card payment is fake and earns points), use "Near me" (GPS). The app is dark
 mode only. Nothing is saved to a server. The AI buttons say "AI suggestions are off in demo mode." and the
 manual choice is always there.
 
@@ -39,13 +39,14 @@ not read it again.
 |---|---|---|
 | `DATABASE_URL` **and** `FIREBASE_API_KEY` | Live mode: sign up / log in / log out (Firebase Auth REST), real data in the Realtime Database, live outing and booking updates, the Hive venue cache for offline Explore | Demo mode with fake data (both keys are needed; one alone is still demo) |
 | `CLOUDINARY_CLOUD_NAME` + `CLOUDINARY_UPLOAD_PRESET` | Profile, dish and venue photos uploaded from camera or gallery | "Profile photos aren't set up yet." / dishes are saved without a photo |
-| `BACKEND_URL` | The Vercel backend: online payments (simulated) with points, AI "who pays 0", AI "Suggest places", notifications and push sent to the others | Cash only ("Online payments aren't set up yet. You can pay in cash."), the AI sheets show the manual list, no one else is notified |
+| `BACKEND_URL` | The Vercel backend: card payments (Paymob test mode) and deposits with points, AI "who pays 0", AI "Suggest places", notifications and push sent to the others | InstaPay and cash only ("Card payments aren't set up yet."), no deposits, the AI sheets show the manual list, no one else is notified |
 
 Server keys go in **Vercel** (never in `.env` or the repo). Details in `backend/README.md`.
 
 | Key (in Vercel) | Turns on | Without it |
 |---|---|---|
 | `FIREBASE_SERVICE_ACCOUNT` + `DATABASE_URL` | Every backend endpoint except health (payments, AI, notify) | 503 `NOT_SET_UP` → the app shows its "not set up" message |
+| `PAYMOB_SECRET_KEY` + `PAYMOB_PUBLIC_KEY` + `PAYMOB_CARD_INTEGRATION_ID` + `PAYMOB_HMAC_SECRET` (test keys) | Card payments through Paymob's sandbox | 503 `PAYMOB_NOT_SET_UP` → "Card payments aren't set up yet. You can pay by InstaPay or cash." |
 | `GEMINI_API_KEY` (optional `GEMINI_MODEL`) | The two AI endpoints | 503 `AI_NOT_SET_UP` → "The server isn't set up for AI yet." |
 
 And one console step:

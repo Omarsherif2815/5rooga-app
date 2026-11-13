@@ -182,7 +182,7 @@ void main() {
         shared: const {'grill': 1},
       ),
       OutingWrites.advance(oid, OutingStatus.pendingVenue),
-      OutingWrites.accept(oid, tableLabel: 'table 7'),
+      OutingWrites.accept(oid, FakeData.cafeNile, tableLabel: 'table 7'),
       OutingWrites.reject(oid, 'Full that night'),
       OutingWrites.askAgain(oid),
       OutingWrites.cancel(oid),
@@ -213,6 +213,35 @@ void main() {
     }
   });
 
+  // #19: InstaPay works like cash. The member may only say "pending";
+  // only the venue's manager confirms it.
+  test('InstaPay: member writes pending, only the manager confirms', () {
+    final write =
+        walk(r'outings/o1/paymentStatuses/u1').node!['.write'] as String;
+    final [member, manager] = write.split('|| ((root.child');
+    expect(
+      member,
+      contains(
+        "(newData.val() === 'cashPending' || "
+        "newData.val() === 'instapayPending')",
+      ),
+    );
+    expect(member, isNot(contains('paidInstapay')));
+    expect(member, isNot(contains('paidCash')));
+    expect(manager, contains("venueManagers/"));
+    expect(
+      manager,
+      contains(
+        "(data.val() === 'instapayPending' && "
+        "newData.val() === 'paidInstapay')",
+      ),
+    );
+    expect(
+      validate('venues/v1/instapay'),
+      contains('newData.val().length <= 60'),
+    );
+  });
+
   test('an ordinary member can no longer move a deposits outing on', () {
     final status = walk(r'outings/o1/status').node!['.write'] as String;
     expect(
@@ -226,15 +255,54 @@ void main() {
   });
 
   // P4-T11 keeps this clause, so "Confirm booking" still moves on when an
-  // invitee never answers (§9).
+  // invitee never answers (§9). Deposits come after the venue accepted
+  // (#20), so they end in a booked (confirmed) outing.
   test('the organizer can move a deposits outing on (final rules)', () {
     final status = walk(r'outings/o1/status').node!['.write'] as String;
     expect(
       status,
       contains(
         "(root.child('outings/' + \$oid + '/organizerId').val() === auth.uid "
-        "&& data.val() === 'deposits' && newData.val() === 'pendingVenue')",
+        "&& data.val() === 'deposits' && newData.val() === 'confirmed')",
       ),
+    );
+  });
+
+  // #20: nobody pays before the venue accepts. Planning only reaches the
+  // booking request; the venue's manager opens the deposits.
+  test('deposits open only when the venue accepts the booking', () {
+    final status = walk(r'outings/o1/status').node!['.write'] as String;
+    expect(
+      status,
+      contains(
+        "data.val() === 'pendingVenue' && (newData.val() === 'deposits' || "
+        "newData.val() === 'confirmed' || newData.val() === 'rejected'))",
+      ),
+    );
+    expect(
+      status,
+      isNot(
+        contains(
+          "newData.val() === 'deposits' || newData.val() === 'pendingVenue'",
+        ),
+      ),
+    );
+    expect(
+      status,
+      isNot(
+        contains(
+          "data.val() === 'deposits' && newData.val() === 'pendingVenue'",
+        ),
+      ),
+    );
+    expect(
+      status,
+      contains("data.val() === 'order' && newData.val() === 'pendingVenue')"),
+    );
+    final create = walk(r'outings/o1').node!['.write'] as String;
+    expect(
+      create,
+      isNot(contains("newData.child('status').val() === 'deposits'")),
     );
   });
 

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rooga/logic/money.dart';
 import 'package:rooga/models/models.dart';
@@ -155,15 +157,21 @@ void main() {
     });
   });
 
-  test('accept confirms, with a table only when one is given', () {
-    expect(OutingWrites.accept('-Nx1'), {'$o/status': 'confirmed'});
-    expect(OutingWrites.accept('-Nx1', tableLabel: '  '), {
-      '$o/status': 'confirmed',
+  test('accept opens the deposits, with a table only when one is given', () {
+    const nile = FakeData.cafeNile; // takes a deposit
+    expect(OutingWrites.accept('-Nx1', nile), {'$o/status': 'deposits'});
+    expect(OutingWrites.accept('-Nx1', nile, tableLabel: '  '), {
+      '$o/status': 'deposits',
     });
-    expect(OutingWrites.accept('-Nx1', tableLabel: ' table 7 '), {
-      '$o/status': 'confirmed',
+    expect(OutingWrites.accept('-Nx1', nile, tableLabel: ' table 7 '), {
+      '$o/status': 'deposits',
       '$o/tableLabel': 'table 7',
     });
+  });
+
+  test('accept books at once at a venue without a deposit', () {
+    final free = FakeData.cafeNile.copyWith(deposit: Money.zero);
+    expect(OutingWrites.accept('-Nx1', free), {'$o/status': 'confirmed'});
   });
 
   test('reject gives the reason; askAgain clears it', () {
@@ -192,6 +200,26 @@ void main() {
       '$o/status': 'settled',
       '$o/isLive': false,
     });
+  });
+
+  test('InstaPay: pending, then the venue confirms it (#19)', () {
+    expect(OutingWrites.chooseCash('-Nx1', 'sara', instapay: true), {
+      '$o/paymentStatuses/sara': 'instapayPending',
+    });
+    expect(OutingWrites.confirmCash('-Nx1', 'sara', instapay: true), {
+      '$o/paymentStatuses/sara': 'paidInstapay',
+    });
+  });
+
+  test('the rules let members choose InstaPay and the venue confirm it', () {
+    final rules = File('database.rules.json').readAsStringSync();
+    expect(rules, contains("newData.val() === 'instapayPending'"));
+    expect(
+      rules,
+      contains(
+        "data.val() === 'instapayPending' && newData.val() === 'paidInstapay'",
+      ),
+    );
   });
 
   test('markServed sets one line, or deletes it to take it back', () {
@@ -250,9 +278,10 @@ void main() {
         OutingWrites.firstStatus(const [FakeData.cafeNile]),
         OutingStatus.order,
       );
+      // No paying first: the booking request goes to the venue.
       expect(
         OutingWrites.firstStatus(const [FakeData.smashPadel]),
-        OutingStatus.deposits,
+        OutingStatus.pendingVenue,
       );
       expect(
         OutingWrites.firstStatus(const [plain]),
@@ -260,27 +289,37 @@ void main() {
       );
     });
 
-    test('statusAfter walks order, deposits, then the booking', () {
+    test('statusAfter walks order, the booking request, then deposits', () {
       OutingStatus after(OutingStatus from, Venue v) =>
           OutingWrites.statusAfter(from, v);
 
       expect(after(OutingStatus.vote, FakeData.cafeNile), OutingStatus.order);
       expect(
         after(OutingStatus.order, FakeData.cafeNile),
+        OutingStatus.pendingVenue,
+      );
+      // The venue accepts: deposits (if it takes one), then booked.
+      expect(
+        after(OutingStatus.pendingVenue, FakeData.cafeNile),
         OutingStatus.deposits,
       );
       expect(
         after(OutingStatus.deposits, FakeData.cafeNile),
-        OutingStatus.pendingVenue,
+        OutingStatus.confirmed,
       );
       expect(
         after(OutingStatus.vote, FakeData.smashPadel),
-        OutingStatus.deposits,
-      );
-      // Not a planning step: unchanged.
-      expect(
-        after(OutingStatus.pendingVenue, FakeData.cafeNile),
         OutingStatus.pendingVenue,
+      );
+      expect(after(OutingStatus.pendingVenue, plain), OutingStatus.confirmed);
+      // Not a step that moves on by itself: unchanged.
+      expect(
+        after(OutingStatus.rejected, FakeData.cafeNile),
+        OutingStatus.rejected,
+      );
+      expect(
+        after(OutingStatus.confirmed, FakeData.cafeNile),
+        OutingStatus.confirmed,
       );
       expect(
         after(OutingStatus.billClosed, FakeData.cafeNile),

@@ -25,8 +25,8 @@ void main() {
 
     youssef.confirmBooking('-N5', withoutDeposits: true);
     await youssef.pendingWrites;
-    expect(db.writes.single, {'outings/-N5/status': 'pendingVenue'});
-    expect(youssef.byId('-N5').status, OutingStatus.pendingVenue);
+    expect(db.writes.single, {'outings/-N5/status': 'confirmed'});
+    expect(youssef.byId('-N5').status, OutingStatus.confirmed);
   });
 
   test('who pays 0 is locked once the bill is closed', () async {

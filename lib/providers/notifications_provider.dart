@@ -9,11 +9,10 @@ import '../services/db_api.dart';
 ///
 /// An update is unread when it came after `users/{uid}/inboxSeenAt`, the
 /// time of the newest update the user saw on the Notifications screen ([markSeen]).
-/// The unread count is the badge on Home's bell.
+/// The unread count is the badge on the bell (Home for members, the app
+/// bars of the manager's tabs for venue managers).
 /// Without a database (demo mode and widget tests) there are no updates,
-/// so the bell has no badge. Venue managers have no Notifications
-/// screen (their Bookings list shows requests and cash to confirm),
-/// so nothing is loaded for them.
+/// so the bell has no badge.
 class NotificationsProvider extends ChangeNotifier {
   NotificationsProvider([this._db]);
 
@@ -41,7 +40,7 @@ class NotificationsProvider extends ChangeNotifier {
   /// work waits for a microtask.
   void useSession(Session? session) {
     if (_db == null) return;
-    final uid = session == null || session.isManager ? null : session.uid;
+    final uid = session?.uid;
     if (uid == _uid) return;
     _uid = uid;
     Future.microtask(uid == null ? _clear : load);

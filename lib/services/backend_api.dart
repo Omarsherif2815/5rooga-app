@@ -27,8 +27,8 @@ String aiOffText({required bool demo}) => demo
           'the app and run it again.';
 
 /// Says which cause made an AI request fail: the server isn't set up, the
-/// user is signed out, the AI timed out, another server error, or no
-/// connection.
+/// user is signed out, the AI timed out, Google has no such model, the
+/// outing is gone, another server error, or no connection.
 String aiErrorText(Object error) => switch (error) {
   BackendException(code: 'AI_NOT_SET_UP' || 'NOT_SET_UP') =>
     "The server isn't set up for AI yet.",
@@ -36,24 +36,14 @@ String aiErrorText(Object error) => switch (error) {
     "You're signed out. Sign in again, then try again.",
   BackendException(code: 'AI_TIMEOUT') ||
   TimeoutException() => 'The AI took too long to answer. Try again.',
+  BackendException(code: 'AI_NO_MODEL') =>
+    "The server's AI model wasn't found (Google 404). The server needs a "
+        'current GEMINI_MODEL.',
+  BackendException(code: 'NOT_FOUND') =>
+    "This outing isn't on the server any more. Make a new outing.",
   BackendException(:final message) => 'Server error: $message',
   _ => 'No connection to the server. Check your internet.',
 };
-
-/// What the backend answers after an online payment.
-class OnlinePayment {
-  const OnlinePayment({
-    required this.pointsUsed,
-    required this.pointsEarned,
-    required this.balance,
-  });
-
-  final int pointsUsed;
-  final int pointsEarned;
-
-  /// The user's points balance after this payment.
-  final int balance;
-}
 
 /// What the AI suggests for "who pays 0" ([BackendApi.splitRules]).
 class SplitRules {
@@ -76,8 +66,7 @@ class SplitRules {
 /// Our Vercel backend (`BACKEND_URL` in `.env`). Each request carries the
 /// user's sign-in token, so the backend knows who is paying.
 ///
-/// Online payments are SIMULATED: the backend checks the amount and
-/// records the payment; no money moves.
+/// Card payments go through Paymob in TEST MODE (sandbox: no real money).
 class BackendApi {
   BackendApi({
     required String baseUrl,
@@ -100,40 +89,41 @@ class BackendApi {
   /// The signed-in user's ID token (set by `Services.setToken`).
   String? token;
 
-  /// Pays [amount] of the outing [outingId] online: the share (`kind`
-  /// "share", with [pointsUsed] points off) or the deposit ("deposit").
+  /// Starts a card payment with Paymob (TEST MODE) for the outing
+  /// [outingId]: the share (`kind` "share", with [pointsUsed] points off)
+  /// or the deposit ("deposit"). The backend checks [amount] like any
+  /// payment and answers the Paymob checkout page to open. Nothing is paid
+  /// yet: Paymob tells the backend (webhook) when the card payment went
+  /// through, and the live outing then shows "Paid".
   ///
-  /// Paying twice is refused by the backend (409 `ALREADY_PAID`).
-  /// Throws a [BackendException] when the backend refuses, a
-  /// `TimeoutException` when it doesn't answer in time and an
-  /// `http.ClientException` when there is no connection.
-  Future<OnlinePayment> payOnline({
+  /// Throws a [BackendException] when the backend refuses (e.g. 503
+  /// `PAYMOB_NOT_SET_UP`, 409 `ALREADY_PAID`), a `TimeoutException` when it
+  /// doesn't answer in time and an `http.ClientException` when there is no
+  /// connection.
+  Future<Uri> startCardPayment({
     required String outingId,
     required String kind,
     required Money amount,
     required int pointsUsed,
   }) async {
-    final (status, json) = await _post('/api/payments/online', {
+    final (status, json) = await _post('/api/payments/paymob/start', {
       'outingId': outingId,
       'kind': kind,
       'amount': amount.piastres,
       'pointsUsed': pointsUsed,
     }, paymentTimeout);
-    if (status == 200 && json['ok'] == true) {
-      return OnlinePayment(
-        pointsUsed: (json['pointsUsed'] as num?)?.toInt() ?? 0,
-        pointsEarned: (json['pointsEarned'] as num?)?.toInt() ?? 0,
-        balance: (json['balance'] as num?)?.toInt() ?? 0,
-      );
+    final url = json['checkoutUrl'];
+    if (status == 200 && url is String && url.startsWith('https://')) {
+      return Uri.parse(url);
     }
-    throw _error(status, json, "The payment didn't go through. Try again.");
+    throw _error(status, json, "Couldn't start the card payment. Try again.");
   }
 
   /// Organizer: asks the AI (Gemini, on the backend) who pays 0 from a
   /// sentence like "It's Omar's birthday, he doesn't pay". Writes nothing;
   /// the app shows the [SplitRules] and the organizer applies them.
   ///
-  /// Throws like [payOnline]; the code `AI_NOT_SET_UP` means the backend
+  /// Throws like [startCardPayment]; the code `AI_NOT_SET_UP` means the backend
   /// has no Gemini key yet.
   Future<SplitRules> splitRules({
     required String outingId,
@@ -195,7 +185,7 @@ class BackendApi {
   /// `invited` and `cashConfirmed`; for the other events the backend works out who to
   /// tell from the outing itself.
   ///
-  /// Throws like [payOnline]. The app calls it fire and forget.
+  /// Throws like [startCardPayment]. The app calls it fire and forget.
   Future<void> notify(String event, String outingId, {List<String>? to}) async {
     final (status, json) = await _post('/api/notify', {
       'event': event,
@@ -205,9 +195,25 @@ class BackendApi {
     if (status != 200) throw _error(status, json, "Couldn't send the update.");
   }
 
+  /// Asks the backend to push "Test notification" to the signed-in user's
+  /// own phones (`POST /api/notify/test`). Returns how many saved phones it
+  /// [tried] and how many [succeeded]. Throws like [startCardPayment].
+  Future<({int tried, int succeeded})> sendTestPush() async {
+    final (status, json) = await _post(
+      '/api/notify/test',
+      {},
+      const Duration(seconds: 10),
+    );
+    if (status != 200) throw _error(status, json, "Couldn't send the test.");
+    return (
+      tried: (json['tried'] as num?)?.toInt() ?? 0,
+      succeeded: (json['succeeded'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   /// Sends a friend request to [toUid] (`POST /api/friends/request`). The
   /// server writes `friendRequests/{toUid}/{me}` and tells them (inbox and
-  /// push). Throws like [payOnline].
+  /// push). Throws like [startCardPayment].
   Future<void> sendFriendRequest(String toUid) async {
     final (status, json) = await _post('/api/friends/request', {
       'toUid': toUid,
@@ -219,7 +225,7 @@ class BackendApi {
 
   /// Accepts [fromUid]'s friend request (`POST /api/friends/accept`). The
   /// server checks the request exists, makes both people friends of each
-  /// other and tells the sender. Throws like [payOnline].
+  /// other and tells the sender. Throws like [startCardPayment].
   Future<void> acceptFriendRequest(String fromUid) async {
     final (status, json) = await _post('/api/friends/accept', {
       'fromUid': fromUid,

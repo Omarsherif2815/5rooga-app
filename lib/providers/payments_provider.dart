@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../logic/money.dart';
 import '../logic/split.dart';
@@ -6,6 +7,13 @@ import '../models/models.dart';
 import '../services/backend_api.dart';
 import 'outings_provider.dart';
 import 'user_provider.dart';
+
+/// Opens a web page outside the app (the Paymob checkout page). Returns
+/// false when it couldn't. Tests pass a fake.
+typedef OpenUrl = Future<bool> Function(Uri url);
+
+Future<bool> openInBrowser(Uri url) =>
+    launchUrl(url, mode: LaunchMode.externalApplication);
 
 /// The current user's choices in one outing's payment panel. Whether they
 /// have paid is stored on the outing (so the venue sees it too).
@@ -38,31 +46,68 @@ class BillPaymentState {
 /// Paying your share of a bill (and, live, your deposit): the panel's
 /// choices for each outing, and the payment itself.
 ///
-/// **Demo**: the payment is fake and happens at once, as before.
-/// **Live**: an online payment goes to our backend ([BackendApi], a
-/// SIMULATED payment: no money moves), which saves it and answers with the
-/// new points balance. Without a backend (no `BACKEND_URL`) online
-/// payments are off and cash is the way to pay.
+/// Three ways to pay: **Card** ([PaymentMethod.online]), **InstaPay** and
+/// **Cash**. InstaPay and cash are confirmed by the venue; points work with
+/// card payments only.
+///
+/// **Demo**: a card payment is fake and happens at once.
+/// **Live**: a card payment goes through Paymob in TEST MODE. The backend
+/// starts it and answers Paymob's checkout page, which opens in the
+/// browser; the app then waits ("Waiting for the payment…") until Paymob
+/// has told the backend and the live outing shows "Paid". Without a
+/// backend (no `BACKEND_URL`) card payments are off.
 class PaymentsProvider extends ChangeNotifier {
-  PaymentsProvider({required this.outings, required this.user, this.backend});
+  PaymentsProvider({
+    required this.outings,
+    required this.user,
+    this.backend,
+    this.openUrl = openInBrowser,
+  }) {
+    outings.addListener(_checkWaiting);
+  }
 
   final OutingsProvider outings;
   final UserProvider user;
   final BackendApi? backend;
+  final OpenUrl openUrl;
   final _choices = <String, BillPaymentState>{};
 
-  /// Outings with a payment on its way to the backend (one at a time, so
+  /// Outings with a request on its way to the backend (one at a time, so
   /// a double tap sends one request).
   final _paying = <String>{};
 
-  /// True when online payments work: always in the demo (they are fake);
-  /// live only with the backend set up.
-  bool get onlineAvailable => !outings.isLive || backend != null;
+  /// Card payments opened in the browser that the outing doesn't show as
+  /// paid yet, by "outingId/kind" ("share" or "deposit"), with what was
+  /// quoted (for the points once it's paid).
+  final _waiting = <String, PaymentQuote>{};
 
-  /// True while a payment for [outingId] is on its way.
+  /// True once the backend said Paymob isn't set up (`PAYMOB_NOT_SET_UP`):
+  /// card payments are off until the app restarts.
+  bool _cardOff = false;
+
+  /// True when card payments work: always in the demo (they are fake);
+  /// live only with the backend set up and Paymob's keys on it. Without
+  /// them the organizer books without deposits.
+  bool get onlineAvailable => !outings.isLive || (backend != null && !_cardOff);
+
+  /// True while a request for [outingId] is on its way.
   bool isPaying(String outingId) => _paying.contains(outingId);
 
-  /// The panel's state for [outingId]. Without online payments it starts
+  /// True while a card payment for [outingId] (the deposit when [deposit])
+  /// is open in the browser and not paid yet.
+  bool isWaiting(String outingId, {bool deposit = false}) =>
+      _waiting.containsKey(_key(outingId, deposit));
+
+  /// Stops waiting (the member closed the card page without paying), so
+  /// they can choose again.
+  void stopWaiting(String outingId, {bool deposit = false}) {
+    if (_waiting.remove(_key(outingId, deposit)) != null) notifyListeners();
+  }
+
+  static String _key(String outingId, bool deposit) =>
+      '$outingId/${deposit ? 'deposit' : 'share'}';
+
+  /// The panel's state for [outingId]. Without card payments it starts
   /// on cash.
   BillPaymentState choiceFor(String outingId) =>
       _choices[outingId] ??
@@ -109,78 +154,67 @@ class PaymentsProvider extends ChangeNotifier {
   }
 
   void selectMethod(String outingId, PaymentMethod method) {
-    if (hasPaid(outingId)) return;
+    if (hasPaid(outingId) || isWaiting(outingId)) return;
     if (method == PaymentMethod.online && !onlineAvailable) return;
     final choice = choiceFor(outingId);
     _choices[outingId] = choice.copyWith(
       method: method,
-      // Points only work online, so Cash turns them off.
-      usePoints: method == PaymentMethod.cash ? false : choice.usePoints,
+      // Points only work with a card, so InstaPay and cash turn them off.
+      usePoints: method == PaymentMethod.online ? choice.usePoints : false,
     );
     notifyListeners();
   }
 
   void setUsePoints(String outingId, bool value) {
     final choice = choiceFor(outingId);
-    if (hasPaid(outingId) || choice.method == PaymentMethod.cash) return;
+    if (hasPaid(outingId) || choice.method != PaymentMethod.online) return;
     _choices[outingId] = choice.copyWith(usePoints: value);
     notifyListeners();
   }
 
-  /// Pays the current user's share and returns the quote that was paid.
-  /// Nothing happens while payments aren't open ([canPay]), after paying,
-  /// or while a payment is on its way.
+  /// Pays the current user's share and returns the quote. Nothing happens
+  /// while payments aren't open ([canPay]), after paying, or while a
+  /// payment is on its way or waiting.
   ///
-  /// Cash, and everything in the demo, happens at once. Live, an online
-  /// payment waits for the backend; it throws a [BackendException] with
-  /// the text to show when it didn't go through (e.g. "Your share changed.
-  /// Check the new amount.").
+  /// Cash and InstaPay are saved at once ("pending" until the venue
+  /// confirms). A demo card payment is paid at once. Live, a card payment
+  /// opens Paymob's page and [isWaiting] is true until the outing shows
+  /// "Paid". Throws a [BackendException] with the text to show when the
+  /// card payment couldn't start.
   Future<PaymentQuote> pay(String outingId) async {
     final paid = quote(outingId);
     if (!canPay(outingId) ||
         hasPaid(outingId) ||
         !paid.share.isPositive ||
-        isPaying(outingId)) {
+        isPaying(outingId) ||
+        isWaiting(outingId)) {
       return paid;
     }
-    final online = paid.method == PaymentMethod.online;
-    if (online && outings.isLive) {
-      final result = await _payOnline(
-        outingId,
-        'share',
-        paid.amountToPay,
-        paid.pointsUsed,
-      );
-      final done = PaymentQuote(
-        share: paid.share,
-        method: PaymentMethod.online,
-        pointsUsed: result.pointsUsed,
-        pointsEarned: result.pointsEarned,
-      );
-      outings.showPaidOnline(outingId, deposit: false);
-      _choices[outingId] = choiceFor(outingId).copyWith(payment: done);
-      notifyListeners();
-      return done;
+    switch (paid.method) {
+      case PaymentMethod.cash:
+        outings.setMyPayment(outingId, PaymentStatus.cashPending);
+      case PaymentMethod.instapay:
+        outings.setMyPayment(outingId, PaymentStatus.instapayPending);
+      case PaymentMethod.online when outings.isLive:
+        await _startCard(outingId, 'share', paid.amountToPay, paid);
+        return paid;
+      case PaymentMethod.online:
+        outings.setMyPayment(outingId, PaymentStatus.paidOnline);
+        user.applyPoints(used: paid.pointsUsed, earned: paid.pointsEarned);
     }
-    outings.setMyPayment(
-      outingId,
-      online ? PaymentStatus.paidOnline : PaymentStatus.cashPending,
-    );
     _choices[outingId] = choiceFor(outingId).copyWith(payment: paid);
-    if (online) {
-      user.applyPoints(used: paid.pointsUsed, earned: paid.pointsEarned);
-    }
     notifyListeners();
     return paid;
   }
 
   /// Pays the current user's deposit for [outingId].
   ///
-  /// Demo: in memory ([OutingsProvider.payMyDeposit]). Live: paid online
-  /// through the backend, which also moves the outing on after the last
-  /// deposit; deposits earn points too. Throws a [BackendException] with
-  /// the text to show when it didn't go through (or when there is no
-  /// backend yet: the rules only let the backend mark deposits as paid).
+  /// Demo: in memory ([OutingsProvider.payMyDeposit]). Live: by card
+  /// through Paymob, like a share ([isWaiting] with `deposit: true`); the
+  /// backend moves the outing on after the last deposit, and deposits earn
+  /// points too. Throws a [BackendException] with the text to show when it
+  /// couldn't start (or when there is no backend: the rules only let the
+  /// backend mark deposits as paid).
   Future<void> payDeposit(String outingId) async {
     if (!outings.isLive) {
       outings.payMyDeposit(outingId);
@@ -189,66 +223,128 @@ class PaymentsProvider extends ChangeNotifier {
     if (backend == null) {
       throw const BackendException(
         'NOT_SET_UP',
-        "Online payments aren't set up yet, so deposits can't be paid here.",
+        "Card payments aren't set up yet, so deposits can't be paid here.",
       );
     }
     final o = _outing(outingId);
     if (o.status != OutingStatus.deposits ||
         o.hasPaidDeposit(o.currentUserId) ||
-        isPaying(outingId)) {
+        isPaying(outingId) ||
+        isWaiting(outingId, deposit: true)) {
       return;
     }
-    await _payOnline(outingId, 'deposit', o.depositAmount, 0);
-    outings.showPaidOnline(outingId, deposit: true);
+    final quoted = quotePayment(
+      share: o.depositAmount,
+      method: PaymentMethod.online,
+      pointsBalance: 0,
+      usePoints: false,
+    );
+    await _startCard(outingId, 'deposit', o.depositAmount, quoted);
   }
 
-  /// Sends one online payment ([kind] "share" or "deposit") to the backend
-  /// and updates the points. Returns the backend's answer.
-  Future<OnlinePayment> _payOnline(
+  /// Asks the backend to start a card payment ([kind] "share" or
+  /// "deposit"), opens Paymob's page and starts waiting for it.
+  Future<void> _startCard(
     String outingId,
     String kind,
     Money amount,
-    int pointsUsed,
+    PaymentQuote quoted,
   ) async {
     final api = backend;
     if (api == null) {
       throw const BackendException(
         'NOT_SET_UP',
-        "Online payments aren't set up yet. You can pay in cash.",
+        "Card payments aren't set up yet. You can pay by InstaPay or cash.",
       );
     }
+    final key = '$outingId/$kind';
     _paying.add(outingId);
     notifyListeners();
     try {
-      final result = await api.payOnline(
+      final url = await api.startCardPayment(
         outingId: outingId,
         kind: kind,
         amount: amount,
-        pointsUsed: pointsUsed,
+        pointsUsed: quoted.pointsUsed,
       );
-      user.setPoints(result.balance);
-      return result;
-    } on BackendException catch (e) {
-      // Show the outing as the database has it (e.g. the new share).
-      await outings.refresh(outingId);
-      if (e.code == 'AMOUNT_MISMATCH') {
+      // Wait before the page opens: the outing may show "Paid" before
+      // openUrl returns (the app resumes after paying).
+      _waiting[key] = quoted;
+      if (!await openUrl(url)) {
         throw const BackendException(
-          'AMOUNT_MISMATCH',
-          'Your share changed. Check the new amount.',
+          'NO_BROWSER',
+          "Couldn't open the card payment page.",
         );
       }
-      rethrow;
+      _checkWaiting();
+    } on BackendException catch (e) {
+      _waiting.remove(key);
+      // Show the outing as the database has it (e.g. the new share).
+      await outings.refresh(outingId);
+      throw switch (e.code) {
+        'AMOUNT_MISMATCH' => const BackendException(
+          'AMOUNT_MISMATCH',
+          'Your share changed. Check the new amount.',
+        ),
+        'PAYMOB_NOT_SET_UP' => _cardNotSetUp(kind),
+        _ => e,
+      };
     } on Exception {
-      // No answer in time, or no connection. If it did go through, the
-      // live outing shows "Paid" in a moment and paying again is refused.
+      _waiting.remove(key);
+      // No answer in time, or no connection. Nothing was paid.
       throw const BackendException(
         'NO_ANSWER',
-        "The payment didn't go through. Check your connection and try "
+        "The card payment didn't start. Check your connection and try "
             'again.',
       );
     } finally {
       _paying.remove(outingId);
       notifyListeners();
     }
+  }
+
+  /// Card payments are off from now on ([onlineAvailable]); the text to
+  /// show for a share or a deposit.
+  BackendException _cardNotSetUp(String kind) {
+    _cardOff = true;
+    return BackendException(
+      'PAYMOB_NOT_SET_UP',
+      kind == 'deposit'
+          ? "Card payments aren't set up yet, so there are no deposits. "
+                'The organizer books without them.'
+          : "Card payments aren't set up yet. You can pay by InstaPay or "
+                'cash.',
+    );
+  }
+
+  /// Called whenever the outings change: a card payment we are waiting
+  /// for is done once the live outing shows it paid. Then the points shown
+  /// change the way the backend changed them.
+  void _checkWaiting() {
+    if (_waiting.isEmpty) return;
+    var changed = false;
+    for (final key in [..._waiting.keys]) {
+      final [outingId, kind] = key.split('/');
+      final o = outings.tryById(outingId);
+      if (o == null) continue;
+      final me = o.currentUserId;
+      final paid = kind == 'deposit'
+          ? o.hasPaidDeposit(me)
+          : o.statusOf(me) == PaymentStatus.paidOnline;
+      if (!paid) continue;
+      final quoted = _waiting.remove(key)!;
+      user.applyPoints(used: quoted.pointsUsed, earned: quoted.pointsEarned);
+      if (kind == 'share') {
+        _choices[outingId] = choiceFor(outingId).copyWith(payment: quoted);
+      }
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    outings.removeListener(_checkWaiting);
+    super.dispose();
   }
 }

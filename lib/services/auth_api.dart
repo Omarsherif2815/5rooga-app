@@ -20,6 +20,9 @@ class AuthException implements Exception {
   /// Our own code (not Firebase's): someone already has the username.
   static const usernameTaken = 'USERNAME_TAKEN';
 
+  /// Our own code: Change password was given the wrong current password.
+  static const wrongPassword = 'WRONG_CURRENT_PASSWORD';
+
   final String code;
 
   /// The code from a Firebase error message: everything before the first
@@ -49,7 +52,10 @@ class AuthException implements Exception {
     'INVALID_EMAIL' => 'Enter a valid email address.',
     'TOO_MANY_ATTEMPTS_TRY_LATER' => 'Too many tries. Wait a minute.',
     'USER_DISABLED' => 'This account has been turned off.',
+    'CREDENTIAL_TOO_OLD_LOGIN_AGAIN' =>
+      'Please sign out and sign in again, then try once more.',
     usernameTaken => 'That username is taken. Pick another one.',
+    wrongPassword => 'Your current password is wrong.',
     network =>
       'No internet connection. Check your Wi-Fi or mobile data and '
           'try again.',
@@ -113,6 +119,28 @@ class AuthApi {
     } on AuthException catch (e) {
       if (e.code != 'EMAIL_NOT_FOUND') rethrow;
     }
+  }
+
+  /// Sets a new password for the account behind [idToken]
+  /// (`accounts:update`). Firebase signs the old tokens out, so the answer
+  /// carries new ones; keep them. Throws [AuthException], e.g.
+  /// `WEAK_PASSWORD` or `CREDENTIAL_TOO_OLD_LOGIN_AGAIN`.
+  Future<AuthTokens> changePassword(String idToken, String newPassword) async {
+    final body = await _post(
+      Uri.parse('$_accounts:update?key=$apiKey'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'idToken': idToken,
+        'password': newPassword,
+        'returnSecureToken': true,
+      }),
+    );
+    return AuthTokens(
+      uid: body['localId'] as String,
+      idToken: body['idToken'] as String,
+      refreshToken: body['refreshToken'] as String,
+      expiresAt: _expiresAt(body['expiresIn']),
+    );
   }
 
   /// Swaps [refreshToken] for a new ID token. The answer uses snake_case

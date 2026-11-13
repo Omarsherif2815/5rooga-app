@@ -23,12 +23,13 @@ class UserProvider extends ChangeNotifier {
       _history = _api == null ? FakeData.pointsHistory : const [];
 
   /// The demo user (also the fake data's "You").
-  static const demoUser = AppUser(
+  static final demoUser = AppUser(
     id: 'youssef',
     name: 'Youssef',
     email: 'youssef@5rooga.test',
     role: UserRole.member,
     username: 'youssef',
+    createdAt: DateTime(2026, 9),
   );
 
   /// The demo points balance, from the reference example.
@@ -105,7 +106,8 @@ class UserProvider extends ChangeNotifier {
   ///
   /// A new user loads, and sign-out empties everything. The same user again
   /// changes nothing, unless their profile hasn't loaded yet (e.g. it was
-  /// missing and has just been written). This runs while widgets build, so
+  /// missing and has just been written) or has no username yet (the
+  /// profile step may have just added it). This runs while widgets build, so
   /// the load or clear runs in a microtask, after the build.
   ///
   /// A new user is shown at once as the session describes them (email,
@@ -122,10 +124,16 @@ class UserProvider extends ChangeNotifier {
     } else {
       _followVenue();
     }
-    if (sameUser && (uid == null || _loaded || _loading)) return;
+    if (sameUser && (uid == null || _loading)) return;
+    if (sameUser && _loaded && !_missingUsername) return;
     _loaded = false;
     Future.microtask(uid == null ? _clear : load);
   }
+
+  /// True for a member whose profile has no username yet (an account made
+  /// before usernames). The sign-in page's profile step adds one, so the
+  /// next session change reads the profile again to show it (change #23).
+  bool get _missingUsername => !_user.isManager && _user.username == null;
 
   /// A manager whose session already has their venue (read at sign-in)
   /// before `users/{uid}` is read here, so take it from there.

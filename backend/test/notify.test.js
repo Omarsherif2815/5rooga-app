@@ -9,6 +9,7 @@ import {
   inboxId,
   deadTokens,
   notifyEvent,
+  sendTestPush,
 } from '../lib/notify.js';
 import handler from '../api/notify.js';
 import { payOnline } from '../api/payments/online.js';
@@ -46,7 +47,7 @@ const closedBill = {
   },
 };
 
-// The 9 events: the outing, a caller who may send it, one who may not,
+// The 11 events: the outing, a caller who may send it, one who may not,
 // who gets it (from the allowed caller), and an outing in the wrong state.
 const table = [
   { event: 'invited', o: {}, to: ['mariam'], ok: 'you', no: 'sara', gets: ['mariam'], wrong: { to: ['stranger'] } },
@@ -54,10 +55,12 @@ const table = [
   { event: 'bookingRequested', o: { status: 'pendingVenue' }, ok: 'sara', no: 'stranger', gets: ['m1'], wrong: { o: { status: 'deposits' } } },
   { event: 'bookingAccepted', o: { status: 'confirmed' }, ok: 'm1', no: 'you', gets: going, wrong: { o: { status: 'pendingVenue' } } },
   { event: 'bookingRejected', o: { status: 'rejected', rejectReason: 'Full that night' }, ok: 'm1', no: 'you', gets: going, wrong: { o: { status: 'confirmed' } } },
-  { event: 'billClosed', o: { status: 'billClosed', closedBill }, ok: 'you', no: 'm1', gets: ['sara', 'ali'], wrong: { o: { status: 'confirmed' } } },
+  { event: 'billClosed', o: { status: 'billClosed', closedBill }, ok: 'you', no: 'm1', gets: ['sara', 'ali', 'm1'], wrong: { o: { status: 'confirmed' } } },
   { event: 'cashPending', o: { status: 'billClosed', paymentStatuses: { sara: 'cashPending' } }, ok: 'sara', no: 'mariam', gets: ['m1'], wrong: { o: { paymentStatuses: {} } } },
   { event: 'cashConfirmed', o: { status: 'billClosed', paymentStatuses: { sara: 'paidCash' } }, to: ['sara'], ok: 'm1', no: 'you', gets: ['sara'], wrong: { o: { paymentStatuses: { sara: 'cashPending' } } } },
   { event: 'settled', o: { status: 'settled' }, ok: 'm1', no: 'sara', gets: ['you'], wrong: { o: { status: 'billClosed' } } },
+  { event: 'memberDeclined', o: { status: 'pendingVenue', declined: { mariam: true } }, ok: 'mariam', no: 'stranger', gets: ['m1'], wrong: { o: { status: 'order' } } },
+  { event: 'cancelled', o: { status: 'cancelled' }, ok: 'you', no: 'sara', gets: ['sara', 'omar', 'ali', 'm1'], wrong: { o: { status: 'confirmed' } } },
 ];
 
 const ctx = (uid, to = [], manager = 'm1') => ({ uid, manager, to, internal: false });
@@ -67,7 +70,7 @@ function throwsCode(fn, status, code) {
   assert.throws(fn, (e) => e.status === status && e.code === code);
 }
 
-test('the table covers all 9 events', () => {
+test('the table covers all 11 events', () => {
   assert.deepEqual(table.map((row) => row.event), Object.keys(EVENTS));
 });
 
@@ -89,6 +92,32 @@ test('only the manager acts as the venue, never the organizer', () => {
   // Cash to confirm goes to the manager.
   const cash = outing({ status: 'billClosed', paymentStatuses: { sara: 'cashPending' } });
   assert.deepEqual(recipients('cashPending', cash, ctx('sara')), ['m1']);
+});
+
+test('the venue manager hears about the bookings at their venue (#24)', () => {
+  // InstaPay is confirmed by the venue like cash.
+  const insta = outing({ status: 'billClosed', paymentStatuses: { ali: 'instapayPending' } });
+  canTrigger('cashPending', insta, ctx('ali'));
+  assert.deepEqual(recipients('cashPending', insta, ctx('ali')), ['m1']);
+  assert.equal(message('cashPending', insta, 'o1', ctx('ali')).body, 'Ali will pay by InstaPay for Friday dinner.');
+  // The last online share settles the bill: the organizer and the manager hear it.
+  const settled = outing({ status: 'settled' });
+  assert.deepEqual(recipients('settled', settled, { uid: 'sara', manager: 'm1', to: [], internal: true }), ['you', 'm1']);
+  // Only the person who said no can say so.
+  throwsCode(() => canTrigger('memberDeclined', outing({ status: 'confirmed' }), ctx('mariam')), 409, 'WRONG_STATE');
+});
+
+test("the manager's copy opens the booking, with its own text", async () => {
+  const database = fakeDb({
+    outings: { o1: outing({ status: 'billClosed', closedBill }) },
+    venueManagers: { 'cafe-nile': 'm1' },
+  });
+  const result = await notifyEvent(database, null, 'you', { event: 'billClosed', outingId: 'o1' });
+  assert.equal(result.recipients, 3);
+  const inbox = database.root.notifications;
+  assert.equal(inbox.sara.billClosed_o1.route, '/bill');
+  assert.equal(inbox.m1.billClosed_o1.route, '/manage/booking');
+  assert.equal(inbox.m1.billClosed_o1.body, 'The bill for Friday dinner is closed.');
 });
 
 test('an invitee whose "no" moved the outing on may ask the venue', () => {
@@ -148,8 +177,9 @@ test('dead tokens are the unregistered and invalid ones only', () => {
     { success: false, error: { code: 'messaging/registration-token-not-registered' } },
     { success: false, error: { code: 'messaging/internal-error' } },
     { success: false, error: { code: 'messaging/invalid-argument' } },
+    { success: false, error: { code: 'messaging/invalid-registration-token' } },
   ];
-  assert.deepEqual(deadTokens(['a', 'b', 'c', 'd'], responses), ['b', 'd']);
+  assert.deepEqual(deadTokens(['a', 'b', 'c', 'd', 'e'], responses), ['b', 'd', 'e']);
 });
 
 
@@ -198,6 +228,26 @@ test('booking accepted end to end: inbox, push and dead-token cleanup', async ()
   assert.equal(Object.keys(database.root.notifications.you).length, 1);
 });
 
+test('cashConfirmed covers InstaPay too, with InstaPay wording', () => {
+  const instapay = outing({ status: 'billClosed', paymentStatuses: { sara: 'paidInstapay' } });
+  const c = { ...ctx('m1'), to: ['sara'] };
+  canTrigger('cashConfirmed', instapay, c);
+  assert.equal(
+    message('cashConfirmed', instapay, 'o1', c).body,
+    'Café Nile confirmed your InstaPay payment for Friday dinner.',
+  );
+  const cash = outing({ status: 'billClosed', paymentStatuses: { sara: 'paidCash' } });
+  assert.equal(
+    message('cashConfirmed', cash, 'o1', c).body,
+    'Café Nile confirmed your cash payment for Friday dinner.',
+  );
+  throwsCode(
+    () => canTrigger('cashConfirmed', outing({ paymentStatuses: { sara: 'instapayPending' } }), c),
+    409,
+    'WRONG_STATE',
+  );
+});
+
 test('a stranger or a missing outing is refused', async () => {
   const database = fakeDb({ outings: { o1: outing({ status: 'confirmed' }) } });
   await assert.rejects(notifyEvent(database, null, 'sara', { event: 'bookingAccepted', outingId: 'o1' }), {
@@ -208,7 +258,7 @@ test('a stranger or a missing outing is refused', async () => {
   });
 });
 
-test('the last online deposit tells the venue manager (internal bookingRequested)', async () => {
+test('the last online deposit books the outing and sends nothing', async () => {
   const database = fakeDb({
     outings: {
       o1: outing({ status: 'deposits', joined: { sara: true, omar: true, ali: true, mariam: true }, depositsPaid: { sara: true, omar: true, ali: true, mariam: true } }),
@@ -219,9 +269,14 @@ test('the last online deposit tells the venue manager (internal bookingRequested
   const push = fakePush();
   const body = { outingId: 'o1', kind: 'deposit', amount: 20000, pointsUsed: 0 };
   const result = await payOnline(database, 'you', body, new Date(), push);
-  assert.equal(result.outingStatus, 'pendingVenue');
-  assert.equal(database.root.notifications.m1.bookingRequested_o1.route, '/manage/booking');
-  assert.equal(push.sent.length, 1);
+  // The venue accepted before the deposits, so there is nobody new to tell.
+  assert.equal(result.outingStatus, 'confirmed');
+  assert.equal(database.root.notifications, undefined);
+  assert.equal(push.sent.length, 0);
+});
+
+test('bookingAccepted also fits an outing that moved on to the deposits', () => {
+  canTrigger('bookingAccepted', outing({ status: 'deposits' }), ctx('m1'));
 });
 
 test('the last online share tells the organizer it is settled', async () => {
@@ -235,6 +290,7 @@ test('the last online share tells the organizer it is settled', async () => {
   const result = await payOnline(database, 'sara', body);
   assert.equal(result.outingStatus, 'settled');
   assert.equal(database.root.notifications.you.settled_o1.title, 'Bill settled');
+  assert.equal(database.root.notifications.m1.settled_o1.route, '/manage/booking');
 });
 
 test('without Firebase keys the endpoint answers 503, not a crash', async () => {
@@ -260,4 +316,62 @@ test('without Firebase keys the endpoint answers 503, not a crash', async () => 
   await handler(req, res);
   assert.equal(status, 503);
   assert.equal(json.error, 'NOT_SET_UP');
+});
+
+test("test push goes to the caller's own phones and cleans dead tokens", async () => {
+  const database = fakeDb({
+    users: { sara: { fcmTokens: { phone: true, old: true } }, ali: { fcmTokens: { other: true } } },
+  });
+  const push = fakePush();
+  const result = await sendTestPush(database, push, 'sara');
+  assert.deepEqual(result, { ok: true, tried: 2, succeeded: 1 });
+  assert.equal(push.sent.length, 1);
+  assert.deepEqual(push.sent[0].tokens, ['phone', 'old']);
+  assert.equal(push.sent[0].notification.title, 'Test notification');
+  assert.equal(push.sent[0].data.route, '/notifications');
+  assert.deepEqual(database.root.users.sara.fcmTokens, { phone: true });
+  assert.equal(database.root.notifications, undefined); // no inbox entry
+});
+
+test('test push with no saved phone tries nothing', async () => {
+  const push = fakePush();
+  const result = await sendTestPush(fakeDb({}), push, 'sara');
+  assert.deepEqual(result, { ok: true, tried: 0, succeeded: 0 });
+  assert.equal(push.sent.length, 0);
+});
+
+test('a failing push still keeps the inbox entry', async () => {
+  const database = fakeDb({
+    outings: { o1: outing({ status: 'confirmed' }) },
+    venueManagers: { 'cafe-nile': 'm1' },
+    users: { you: { fcmTokens: { phone1: true } } },
+  });
+  const push = {
+    sendEachForMulticast: async () => {
+      throw new Error('FCM is down');
+    },
+  };
+  const result = await notifyEvent(database, push, 'm1', { event: 'bookingAccepted', outingId: 'o1' });
+  assert.equal(result.pushed, 0);
+  assert.equal(database.root.notifications.you.bookingAccepted_o1.title, 'Booking accepted');
+});
+
+test('POST /api/notify/test needs a signed-in caller', async () => {
+  const { default: testHandler } = await import('../api/notify/test.js');
+  let status;
+  let json;
+  const res = {
+    setHeader() {},
+    status(s) {
+      status = s;
+      return this;
+    },
+    json(j) {
+      json = j;
+      return this;
+    },
+  };
+  await testHandler({ method: 'POST', headers: {}, body: {} }, res);
+  assert.equal(status, 401);
+  assert.equal(json.error, 'NO_TOKEN');
 });

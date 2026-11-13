@@ -826,6 +826,15 @@ class OutingsProvider extends ChangeNotifier with LastError {
     );
   }
 
+  /// The steps where the venue already has the booking request, so its
+  /// manager hears when someone says no or the outing is cancelled.
+  static const _atVenue = {
+    OutingStatus.pendingVenue,
+    OutingStatus.rejected,
+    OutingStatus.deposits,
+    OutingStatus.confirmed,
+  };
+
   /// Tells the venue manager when this client moved the outing to the
   /// venue's answer.
   void _notifyIfRequested(String id, OutingStatus next) {
@@ -986,6 +995,10 @@ class OutingsProvider extends ChangeNotifier with LastError {
     if (changed) {
       _write(id, "Couldn't save your answer. $_offline", (api, uid) async {
         await api.update(OutingWrites.decline(id, uid));
+        // The venue already has the booking: its manager hears the "no".
+        if (_atVenue.contains(tryById(id)?.status)) {
+          _notify('memberDeclined', id);
+        }
         if (tryById(id)?.status == OutingStatus.order) {
           await _advanceOrReport(
             api,
@@ -1315,7 +1328,8 @@ class OutingsProvider extends ChangeNotifier with LastError {
     if (_api != null) return;
     _update(id, (o) {
       final me = o.currentUserId;
-      if (o.hasPaidDeposit(me)) return o;
+      // Only once the venue has accepted (#20): never while it is waiting.
+      if (o.status != OutingStatus.deposits || o.hasPaidDeposit(me)) return o;
       return o.copyWith(depositsPaid: {...o.depositsPaid, me});
     });
   }
@@ -1323,7 +1337,8 @@ class OutingsProvider extends ChangeNotifier with LastError {
   // ---- The booking handshake ----
 
   /// The venue accepts a booking that is waiting for it, optionally with a
-  /// table (e.g. "table 7").
+  /// table (e.g. "table 7"). The outing moves on to the deposits, or
+  /// straight to booked when the venue takes none: nobody pays before this.
   ///
   /// Completes with true when it is saved. Live, the change shows only
   /// once the database has it, so the venue knows it really went through;
@@ -1333,15 +1348,20 @@ class OutingsProvider extends ChangeNotifier with LastError {
     Outing accept(Outing o) => o.status != OutingStatus.pendingVenue
         ? o
         : o.copyWith(
-            status: OutingStatus.confirmed,
+            status: OutingWrites.statusAfter(
+              OutingStatus.pendingVenue,
+              o.likelyVenue,
+            ),
             tableLabel: table.isEmpty ? null : table,
           );
     if (_api == null) return _update(id, accept);
-    if (tryById(id)?.status != OutingStatus.pendingVenue) return false;
+    final waiting = tryById(id);
+    if (waiting?.status != OutingStatus.pendingVenue) return false;
+    final venue = waiting!.likelyVenue;
     final saved = await _write(
       id,
       "Couldn't accept the booking. $_offline",
-      (api, _) => api.update(OutingWrites.accept(id, tableLabel: table)),
+      (api, _) => api.update(OutingWrites.accept(id, venue, tableLabel: table)),
     );
     if (saved && !_disposed) {
       _update(id, accept);
@@ -1396,24 +1416,25 @@ class OutingsProvider extends ChangeNotifier with LastError {
   /// Organizer only: cancels the outing (any time before the bill is
   /// closed). It moves to Past on the Outings tab; there is no undo.
   void cancel(String id) {
+    final before = tryById(id)?.status;
     final changed = _update(id, (o) {
       if (!o.isOrganizer || !o.status.canCancel) return o;
       return o.copyWith(status: OutingStatus.cancelled);
     });
     if (changed) {
-      _write(
-        id,
-        "Couldn't cancel the outing. $_offline",
-        (api, _) => api.update(OutingWrites.cancel(id)),
-      );
+      _write(id, "Couldn't cancel the outing. $_offline", (api, _) async {
+        await api.update(OutingWrites.cancel(id));
+        // Once the venue had the request, the friends going and the venue
+        // manager hear it (#24).
+        if (_atVenue.contains(before)) _notify('cancelled', id);
+      });
     }
   }
 
-  /// Organizer only, once everyone going has paid their deposit.
+  /// Organizer only, once everyone going has paid their deposit (the venue
+  /// has already accepted): the outing is booked.
   ///
-  /// Demo: there is no real venue to accept, so the place is booked at
-  /// once. Live: moves the outing on like the last deposit does (to the
-  /// venue's answer), without
+  /// Live: moves the outing on like the last deposit does, without
   /// waiting for friends who haven't answered the invite. It is also the
   /// way to retry when moving on failed after the last deposit.
   ///
@@ -1493,35 +1514,18 @@ class OutingsProvider extends ChangeNotifier with LastError {
     if (!changed) return;
     if (_api == null) {
       settle(id);
-    } else if (status == PaymentStatus.cashPending) {
-      _write(id, "Couldn't save that you're paying cash. $_offline", (
-        api,
-        uid,
-      ) async {
-        await api.update(OutingWrites.chooseCash(id, uid));
+    } else if (status.isPending) {
+      final instapay = status == PaymentStatus.instapayPending;
+      final what = instapay ? 'you paid by InstaPay' : "you're paying cash";
+      _write(id, "Couldn't save that $what. $_offline", (api, uid) async {
+        await api.update(OutingWrites.chooseCash(id, uid, instapay: instapay));
         _notify('cashPending', id);
       });
     }
   }
 
-  // ---- Online payments (live; the backend writes them, PaymentsProvider) ----
-
-  /// Shows the current user's online payment that the backend has saved:
-  /// their deposit (`depositsPaid`) or their share (`paidOnline`). The live
-  /// stream brings the same a moment later.
-  void showPaidOnline(String id, {required bool deposit}) {
-    _update(id, (o) {
-      final me = o.currentUserId;
-      if (deposit) {
-        if (o.hasPaidDeposit(me)) return o;
-        return o.copyWith(depositsPaid: {...o.depositsPaid, me});
-      }
-      if (o.statusOf(me) == PaymentStatus.paidOnline) return o;
-      return o.copyWith(
-        paymentStatuses: {...o.paymentStatuses, me: PaymentStatus.paidOnline},
-      );
-    });
-  }
+  // ---- Card payments (live): the backend writes them after Paymob's
+  // webhook, and the live stream shows them (PaymentsProvider waits). ----
 
   /// Reads the outing [id] again (after the backend refused a payment, so
   /// the new share or status shows).
@@ -1533,21 +1537,21 @@ class OutingsProvider extends ChangeNotifier with LastError {
     if (!_disposed) notifyListeners();
   }
 
-  /// Venue only: the cash
+  /// Venue only: the cash (or the InstaPay transfer)
   /// from [memberId] has been received. Nothing happens while payments
   /// aren't open ([paymentsOpen]).
   ///
   /// When that was the last share, the outing is settled. Live: write,
   /// re-read (others may have paid online meanwhile), then settle.
   Future<void> confirmCash(String id, String memberId) async {
+    final before = tryById(id)?.statusOf(memberId);
+    final instapay = before == PaymentStatus.instapayPending;
     final changed = _update(id, (o) {
       if (!paymentsOpen(o)) return o;
-      if (o.statusOf(memberId) != PaymentStatus.cashPending) return o;
+      final status = o.statusOf(memberId);
+      if (!status.isPending) return o;
       return o.copyWith(
-        paymentStatuses: {
-          ...o.paymentStatuses,
-          memberId: PaymentStatus.paidCash,
-        },
+        paymentStatuses: {...o.paymentStatuses, memberId: status.confirmed},
       );
     });
     if (!changed) return;
@@ -1557,7 +1561,9 @@ class OutingsProvider extends ChangeNotifier with LastError {
       api,
       uid,
     ) async {
-      await api.update(OutingWrites.confirmCash(id, memberId));
+      await api.update(
+        OutingWrites.confirmCash(id, memberId, instapay: instapay),
+      );
       _notify('cashConfirmed', id, to: [memberId]);
       try {
         fresh = await api.fetch(id, currentUserId: uid);
@@ -1613,7 +1619,8 @@ class OutingsProvider extends ChangeNotifier with LastError {
   }
 
   /// Demo only: moves [o] into [stage] and fills in the friends' fake
-  /// replies for it. There is no venue to accept, so "booked" is confirmed.
+  /// replies for it. There is no venue to answer, so the booking request is
+  /// accepted at once.
   Outing _enterStage(Outing o, OutingStage stage) {
     final friends = [
       for (final m in o.members)
@@ -1640,6 +1647,11 @@ class OutingsProvider extends ChangeNotifier with LastError {
             for (final f in friends) f.id,
           },
         );
+      case OutingStage.request:
+        // No real venue to answer in the demo: it accepts at once.
+        return o.likelyVenue.needsDeposit
+            ? _enterStage(o, OutingStage.deposits)
+            : o.copyWith(status: OutingStatus.confirmed);
       case OutingStage.deposits:
         return o.copyWith(
           status: OutingStatus.deposits,

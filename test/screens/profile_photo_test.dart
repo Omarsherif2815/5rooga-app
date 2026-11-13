@@ -156,9 +156,18 @@ void main() {
       expect(find.text('Your account'), findsOneWidget);
       expect(find.text('Mariam Adel'), findsOneWidget);
 
-      // The account card is at the bottom of the page.
-      await tester.drag(find.byType(ListView), const Offset(0, -2000));
-      await tester.pumpAndSettle();
+      // The account card is at the top of the page (change #25), above the
+      // venue's name and its rules.
+      final accountTop = tester.getTopLeft(find.text('Your account')).dy;
+      expect(
+        accountTop,
+        lessThan(tester.getTopLeft(find.text('Café Nile')).dy),
+      );
+      expect(
+        accountTop,
+        lessThan(tester.getTopLeft(find.text('Rules for guests')).dy),
+      );
+
       await tester.tap(find.text('Add photo'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Choose from gallery'));
@@ -175,9 +184,7 @@ void main() {
     testWidgets('a manager edits their name (P4-T12)', (tester) async {
       final patches = await pumpSettings(tester);
 
-      // The account card is at the bottom of the page.
-      await tester.drag(find.byType(ListView), const Offset(0, -2000));
-      await tester.pumpAndSettle();
+      // The account card is at the top of the page (change #25).
       await tester.tap(find.text('Edit profile'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField), ' Mariam Fawzy ');

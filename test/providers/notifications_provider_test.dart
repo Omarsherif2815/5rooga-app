@@ -111,14 +111,14 @@ void main() {
     expect(notifications.unreadCount, 3);
   });
 
-  test('a venue manager has no Inbox, so nothing is loaded', () async {
-    final requests = <http.Request>[];
-    final notifications = provider(database(), requests)
+  // #24: managers get notifications too (booking requests, cash to confirm).
+  test('a venue manager loads their notifications too', () async {
+    final notifications = provider(database(), [])
       ..useSession(sessionFor('uid-sara', role: UserRole.venueManager));
     await pumpEventQueue();
 
-    expect(requests, isEmpty);
-    expect(notifications.unreadCount, 0);
+    expect(notifications.items, hasLength(3));
+    expect(notifications.unreadCount, 2);
   });
 
   test('markSeen saves inboxSeenAt once and clears the count', () async {

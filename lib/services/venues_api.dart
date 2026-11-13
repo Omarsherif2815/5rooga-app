@@ -37,8 +37,11 @@ class VenuesApi {
 
   /// Saves the venue's settings (name, deposit, pre-order, location...)
   /// with a PATCH of `venues/{id}`. The menu is saved apart ([saveMenu]).
-  Future<void> saveVenue(Venue venue) =>
-      _db.patch('venues/${venue.id}', venue.toJson());
+  /// (`instapay: null` removes an InstaPay address the manager cleared.)
+  Future<void> saveVenue(Venue venue) => _db.patch('venues/${venue.id}', {
+    ...venue.toJson(),
+    'instapay': venue.instapay,
+  });
 
   /// Replaces the whole menu at `menus/{id}` (one PUT), each dish with its
   /// `position`, so removed dishes go and the order is kept. An empty menu

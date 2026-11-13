@@ -91,10 +91,13 @@ void main() {
     expect(find.text('≈ 466 EGP'), findsOneWidget);
     await tapText(tester, 'Confirm my order');
 
-    // Everyone ordered, so it moves on to deposits (friends already paid).
+    // Everyone ordered, so the booking request goes to Café Nile. In the
+    // demo the venue accepts at once, and only then are the deposits open
+    // (friends already paid).
     expect(find.text('Your order is saved.'), findsOneWidget);
+    expect(find.bySemanticsLabel('Step 3 of 6, Request, done'), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Step 3 of 5, Deposits, current step'),
+      find.bySemanticsLabel('Step 4 of 6, Deposits, current step'),
       findsOneWidget,
     );
     await tapText(tester, 'Pay my deposit');
@@ -121,9 +124,10 @@ void main() {
 
     expect(find.text('Where should we go?'), findsNothing);
     expect(find.text('Strike Alley Maadi · Maadi'), findsOneWidget);
-    // Bowling needs a deposit but no ordering: Deposits → Booked → Bill.
+    // Bowling needs a deposit but no ordering: Request → Deposits →
+    // Booked → Bill. The demo venue accepts the request at once.
     expect(
-      find.bySemanticsLabel('Step 1 of 3, Deposits, current step'),
+      find.bySemanticsLabel('Step 2 of 4, Deposits, current step'),
       findsOneWidget,
     );
     expect(find.text('Pay my deposit'), findsOneWidget);

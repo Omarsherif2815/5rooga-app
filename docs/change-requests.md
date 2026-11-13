@@ -21,9 +21,17 @@ Status: 📝 to do · 🔨 in progress · ✅ done.
 | 12 | 12-hour times with AM / PM everywhere | ✅ |
 | 13 | Venue working hours; booking requests outside them are rejected automatically | ✅ |
 | 14 | Make the full workflow (including payments) testable | ✅ |
-| 15 | Bug: "Unhandled Exception: Request aborted" in the log when a live stream closes | 📝 |
+| 15 | Bug: "Unhandled Exception: Request aborted" in the log when a live stream closes | ✅ |
 | 16 | Friend search by part of a name or username, as you type | ✅ |
 | 17 | Fresh test data: a tool that builds a clean database (6 venues, a manager each) | ✅ |
+| 18 | AI suggestions fail with error 404 | ✅ |
+| 19 | Payment options: cash, InstaPay, card (Visa) through a payment gateway | ✅ |
+| 20 | Pay only after the venue accepts the booking | ✅ |
+| 21 | Push notifications don't arrive | ✅ |
+| 22 | Profile: change password inside the app, and a better Profile tab | ✅ |
+| 23 | Profile shows the wrong username | ✅ |
+| 24 | Venue managers get no notifications | ✅ |
+| 25 | Manager's Venue settings: "Your account" card at the top | ✅ |
 
 ---
 
@@ -217,6 +225,96 @@ by abortTrigger` with the full request address. That address includes the user's
 the debug log shows it.
 **Fix:** catch the cancellation where the read is started (it's expected, not an error), and never
 print request URLs that carry `?auth=`. Add a test that closing a stream logs no error.
+
+---
+
+## Findings from testing on Nov 13 (#18-#25)
+
+Found while testing on the phone and the emulator with the fresh database. Nothing here is
+built yet.
+
+## 18. AI suggestions fail with error 404
+
+**Seen:** "Suggest places" (and possibly "Describe it") shows an error with 404.
+**Likely causes, to check in the Vercel logs first:**
+1. Google answers 404 "model not found": the model name isn't available to this key. The default
+   is now `gemini-flash-latest`; if `GEMINI_MODEL` is set in Vercel to an old name, remove it or
+   set a current model.
+2. "Describe it" answers 404 `NOT_FOUND` when the outing isn't in the database (e.g. an outing
+   from before the fresh import).
+**Fix:** find which one in the logs, fix it, and make the app's message say which cause it was.
+
+## 19. Payment options: cash, InstaPay, card (Visa)
+
+**Today:** "online" payment is simulated (no money moves); cash is confirmed by the manager.
+**Asked:** real payment options: cash, InstaPay and card (Visa / Mastercard) through a payment
+gateway.
+**To decide (default in brackets):**
+- Gateway: [Paymob in **test mode**, an Egyptian gateway that supports cards and wallets]. Live
+  payments need a registered business, so a course project stays in test mode with test cards.
+- InstaPay has no public API for apps: [show the venue's InstaPay address and let the member
+  mark "Paid by InstaPay", which the manager confirms like cash].
+**Decided (Nov 13):** Paymob in **test mode** (sandbox; no real money). The user approved the
+`url_launcher` package to open Paymob's checkout page. InstaPay is confirmed by the venue like cash.
+
+**What changes:** a payment method choice on the bill (Cash · InstaPay · Card); card payments
+open the gateway's checkout page and the backend confirms them through the gateway's callback
+(webhook) before marking the share paid; points stay for card payments only. Gateway keys live in
+Vercel env vars only.
+
+## 20. Pay only after the venue accepts the booking
+
+**Asked:** the venue must accept the booking before anyone pays.
+**Today:** deposits are paid before the booking request goes to the venue (the deposits step
+comes first).
+**What changes:** the order becomes request → venue accepts → deposits (if the venue takes one)
+→ booked. Paying a deposit or a share is impossible while the booking is waiting or rejected.
+This changes the outing status flow (app, backend and rules) and its tests.
+
+## 21. Push notifications don't arrive
+
+**Seen:** no push on the phone. (The emulator can't receive pushes at all: its Google Play
+services crash with "NetworkCapability 37 out of range" — use the phone for push tests.)
+**To check:** that the phone saved its token (`users/{uid}/fcmTokens` in the database), that
+notification permission is allowed in Android settings, that the backend sends (Vercel logs for
+`/api/notify`), and that the event really targets that phone's user (the sender never gets their
+own notification).
+**Fix:** whatever the check finds, plus a "Send me a test notification" button on Profile for
+debugging.
+
+## 22. Change password in the app, and a better Profile tab
+
+**Asked:** the password can't be changed in Profile; the Profile tab needs enhancement.
+**What changes:**
+- **Change password** in Profile: current password, new password, confirm (Firebase Auth REST
+  `accounts:update` after re-checking the current password), with clear errors. "Forgot
+  password" stays on the sign-in screen.
+- **Profile tab redesign:** a header card (photo, name, @username, member since), the points
+  card, then grouped sections: Account (Edit profile, Change password), Friends (count, requests
+  badge), Rewards, About (app version), Sign out. Matches the Ledger design.
+
+## 23. Profile shows the wrong username
+
+**Seen:** the @username in the Profile tab is wrong.
+**To check:** whether Profile shows the database `users/{uid}/username`, a demo value, or a
+leftover from the previous account (the provider not reloading after signing in as someone
+else).
+**Fix:** show the signed-in user's real username, with a test that signs out and in as another
+person.
+
+## 24. Notifications for venue managers
+
+**Asked:** managers get no notifications.
+**Today:** managers have no Notifications screen (decision 16) and see booking requests and cash
+to confirm only in Bookings.
+**What changes:** a Notifications screen (bell) for managers too, and pushes for: new booking
+request, a member cancelled, cash to confirm, bill closed, outing settled.
+
+## 25. "Your account" on top of the manager's settings
+
+**Asked:** in the manager's Venue settings, the "Your account" card should be the first thing on
+the screen.
+**What changes:** move the card to the top, above the venue details and working hours.
 
 ---
 

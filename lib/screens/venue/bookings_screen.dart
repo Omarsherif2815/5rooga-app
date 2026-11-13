@@ -8,14 +8,15 @@ import '../../providers/venues_provider.dart';
 import '../../router.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/notifications_bell.dart';
 import '../../widgets/state_message.dart';
 import '../../widgets/status_chip.dart';
 import 'my_venue.dart';
 
-/// How many people in [o] are waiting for the venue to confirm their cash.
-int cashPendingIn(Outing o) => o.members
-    .where((m) => o.statusOf(m.id) == PaymentStatus.cashPending)
-    .length;
+/// How many people in [o] are waiting for the venue to confirm their cash
+/// or InstaPay transfer.
+int cashPendingIn(Outing o) =>
+    o.members.where((m) => o.statusOf(m.id).isPending).length;
 
 /// The bookings at [venueId], soonest first. Under the `VenueShell` they
 /// come from its `StreamProvider<List<Outing>>`; elsewhere (a page opened
@@ -57,6 +58,7 @@ class BookingsScreen extends StatelessWidget {
             ),
           ],
         ),
+        actions: const [NotificationsBell()],
       ),
       body: bookings.isEmpty && outings.listLoading
           ? const LoadingMessage('Loading your bookings')

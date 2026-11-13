@@ -349,6 +349,14 @@ class DepositsCard extends StatelessWidget {
       title: 'Deposits',
       trailing: '${outing.depositsPaidCount} of ${outing.goingIds.length} paid',
       children: [
+        if (outing.status == OutingStatus.deposits) ...[
+          Text(
+            '${outing.likelyVenue.name} accepted the booking. Once everyone '
+            'has paid their deposit, you are booked.',
+            style: context.text.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         _MemberBars(outing: outing, done: outing.hasPaidDeposit),
         const SizedBox(height: AppSpacing.sm),
         Text.rich(
@@ -410,7 +418,7 @@ class BookedCard extends StatelessWidget {
           title: 'Waiting for ${venue.name}',
           body:
               '${venue.name} will accept or turn down the booking. '
-              'You will see their answer here.',
+              'Nobody pays anything until they accept.',
         );
       case OutingStatus.rejected:
         return _NotAcceptedCard(outing: outing);
@@ -626,9 +634,12 @@ class MyShareCard extends StatelessWidget {
     final Money myShare = split.shareOf(outing.currentUserId).toPay;
     final status = outing.statusOf(outing.currentUserId);
     final note = switch (status) {
-      PaymentStatus.paidOnline => 'Paid online. Nothing more to do.',
+      PaymentStatus.paidOnline => 'Paid by card. Nothing more to do.',
       PaymentStatus.paidCash => 'Paid in cash. Nothing more to do.',
+      PaymentStatus.paidInstapay => 'Paid by InstaPay. Nothing more to do.',
       PaymentStatus.cashPending => 'Paying cash · waiting for the venue.',
+      PaymentStatus.instapayPending =>
+        'Paid by InstaPay · waiting for the venue to confirm.',
       PaymentStatus.notPaid =>
         'Includes service and VAT, minus your deposit. '
             '${outings.paymentsOpen(outing) ? 'Pay now or at the venue.' : 'You pay once the bill is closed.'}',

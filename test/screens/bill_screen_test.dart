@@ -33,7 +33,7 @@ void main() {
     expect(find.text('645 EGP'), findsOneWidget);
     expect(find.text('0 EGP'), findsOneWidget);
     expect(find.text('Not paid'), findsOneWidget);
-    expect(find.text('Paying online · using 200 points'), findsOneWidget);
+    expect(find.text('Paying by card · using 200 points'), findsOneWidget);
     await openOptions(tester);
     expect(find.text('Use 200 points (−20 EGP)'), findsOneWidget);
     expect(find.text('Balance 240 points'), findsOneWidget);
@@ -44,7 +44,7 @@ void main() {
   testWidgets('Ali is further down the list', (tester) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
     await tester.scrollUntilVisible(find.text('908 EGP'), 100);
-    expect(find.text('Paid online'), findsOneWidget);
+    expect(find.text('Paid by card'), findsOneWidget);
   });
 
   testWidgets('turning points off pays the full share', (tester) async {
@@ -71,30 +71,30 @@ void main() {
 
     expect(pointsSwitch(tester).value, isFalse);
     expect(pointsSwitch(tester).onChanged, isNull);
-    expect(find.text('Points work with online payments only'), findsOneWidget);
+    expect(find.text('Points work with card payments only'), findsOneWidget);
     expect(payLabel(tester), 'Pay 780 EGP in cash');
 
-    // Back to online: points stay off until switched on again.
-    await tester.tap(find.text('Online'));
+    // Back to card: points stay off until switched on again.
+    await tester.tap(find.text('Card'));
     await tester.pumpAndSettle();
     expect(pointsSwitch(tester).value, isFalse);
     expect(payLabel(tester), 'Pay 780 EGP · earn 78 points');
   });
 
-  testWidgets('paying online marks You as paid', (tester) async {
+  testWidgets('paying by card (demo) marks You as paid', (tester) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
 
     await tester.tap(payButton());
     await tester.pumpAndSettle();
 
     // A confirmation sheet shows the breakdown first.
-    expect(find.text('Pay your share?'), findsOneWidget);
+    expect(find.text('Pay your share by card?'), findsOneWidget);
     expect(find.text('200 points'), findsOneWidget);
     expect(find.text('+76'), findsOneWidget);
     await tester.tap(find.text('Pay 760 EGP'));
     await tester.pumpAndSettle();
 
-    expect(payLabel(tester), 'Paid 760 EGP online');
+    expect(payLabel(tester), 'Paid 760 EGP by card');
     expect(tester.widget<FilledButton>(payButton()).onPressed, isNull);
     expect(find.text('Paid 760 EGP. You earned 76 points.'), findsOneWidget);
     expect(find.text('Not paid'), findsNothing);

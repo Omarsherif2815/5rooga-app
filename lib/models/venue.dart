@@ -29,6 +29,7 @@ class Venue {
     this.lng,
     this.photoUrl,
     this.hours,
+    this.instapay,
   });
 
   final String id;
@@ -39,7 +40,8 @@ class Venue {
   /// True when everyone orders from the menu before going.
   final bool needsPreorder;
 
-  /// Deposit per person before booking. Zero means no deposit.
+  /// Deposit per person, paid once the venue accepts the booking. Zero
+  /// means no deposit.
   final Money deposit;
   final List<MenuItem> menu;
 
@@ -53,6 +55,10 @@ class Venue {
   /// Working hours by day key ("mon" .. "sun"); a missing day is closed.
   /// Null when the venue hasn't set them (then it counts as always open).
   final Map<String, DayHours>? hours;
+
+  /// Where members send an InstaPay transfer (e.g. "cafenile@instapay" or
+  /// a phone number). Null when the venue hasn't set one.
+  final String? instapay;
 
   /// True when the venue is open at [time] (see [isOpenAt]).
   bool isOpen(DateTime time) => isOpenAt(hours, time);
@@ -92,6 +98,9 @@ class Venue {
       lng: (json['lng'] as num?)?.toDouble(),
       photoUrl: json['photoUrl'] as String?,
       hours: _hoursFromJson(json['hours']),
+      instapay: (json['instapay'] as String?)?.trim().isEmpty ?? true
+          ? null
+          : (json['instapay'] as String).trim(),
     );
   }
 
@@ -119,6 +128,7 @@ class Venue {
     'lat': ?lat,
     'lng': ?lng,
     'photoUrl': ?photoUrl,
+    'instapay': ?instapay,
     if (hours != null)
       'hours': {for (final e in hours!.entries) e.key: e.value.toJson()},
   };
@@ -149,6 +159,7 @@ class Venue {
     double? lng,
     String? photoUrl,
     Map<String, DayHours>? hours,
+    String? instapay,
   }) {
     return Venue(
       id: id,
@@ -162,6 +173,10 @@ class Venue {
       lng: lng ?? this.lng,
       photoUrl: photoUrl ?? this.photoUrl,
       hours: hours ?? this.hours,
+      // An empty text clears it.
+      instapay: instapay == null
+          ? this.instapay
+          : (instapay.trim().isEmpty ? null : instapay.trim()),
     );
   }
 }

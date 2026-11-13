@@ -85,7 +85,8 @@ outings/{outingId}                            id = client-generated push id (lib
   orders/{uid}/{dishId}: qty      sharedOrders/{uid}/{dishId}: qty
   ordersConfirmed/{uid}: true
   depositsPaid/{uid}: true                    phase 3: the member; phase 4+: backend only
-  paymentStatuses/{uid}: "cashPending"|"paidOnline"|"paidCash"    absent = notPaid
+  paymentStatuses/{uid}: "cashPending"|"instapayPending"|"paidOnline"|"paidCash"|"paidInstapay"
+                                              absent = notPaid
   payments/{uid}/{kind}: {...}                kind = "share" | "deposit"; backend only (§7.1)
   exceptionReasons/{uid}: "Birthday"     exceptionsNote?
   rejectReason?, tableLabel?, isLive?          venue manager
@@ -193,21 +194,21 @@ members).
 
 | From → To | Who | Code |
 |---|---|---|
-| (new) → vote / order / deposits / pendingVenue / confirmed (no manager) | organizer | `create()`; more than one place → `vote`, otherwise the place's first step |
-| vote → order / deposits / pendingVenue / confirmed (no manager) | organizer | `closeVote()` writes `venue`, `venueId`, `status` in one PATCH |
-| order → deposits / pendingVenue / confirmed (no manager) | any member: whoever completes the last order | `confirmMyOrder()`: write own order, re-read, advance |
-| deposits → pendingVenue / confirmed (no manager) | **phase 3:** the member who pays the last deposit (write, re-read, advance), a member whose decline completes the step, or the organizer. **phase 4+:** the backend after the last awaited deposit (transaction in `/api/payments/online`, `allDepositsPaid` over `awaitedIds`), or the **organizer** once everyone going has paid ("Confirm booking", also the retry). Ordinary members no longer can. | `payMyDeposit()`, `confirmBooking()`, `decline()` |
-| pendingVenue → confirmed (+ optional `tableLabel`) | venue manager; organizer if the venue has no manager | `acceptBooking()` |
+| (new) → vote / order / pendingVenue | organizer | `create()`; more than one place → `vote`, otherwise the place's first step |
+| vote → order / pendingVenue | organizer | `closeVote()` writes `venue`, `venueId`, `status` in one PATCH |
+| order → pendingVenue | any member: whoever completes the last order | `confirmMyOrder()`: write own order, re-read, advance |
+| pendingVenue → deposits (venue takes a deposit) / confirmed (+ optional `tableLabel`) | venue manager | `acceptBooking()` |
+| deposits → confirmed | the backend after the last awaited deposit (transaction in `/api/payments/online`, `allDepositsPaid` over `awaitedIds`), or the **organizer** once everyone going has paid ("Confirm booking", also the retry). Ordinary members can't. | `payMyDeposit()`, `confirmBooking()` |
 | pendingVenue → rejected (+ `rejectReason`, required) | venue manager | `rejectBooking()` |
 | rejected → pendingVenue (clears `rejectReason`) | organizer ("Ask again", usually after changing the date) | `askAgain()` |
 | vote … confirmed, rejected → cancelled | organizer ("Cancel outing" in Edit outing) | `cancel()` |
 | confirmed → billClosed (+ `closedBill`, same PATCH) | organizer | `closeBill()` |
-| billClosed → settled | backend after the last online share; venue manager (or organizer, no manager) after the last cash confirmation. **Never an ordinary member.** | `payments/online.js`, `confirmCash()` |
+| billClosed → settled | backend after the last card share (Paymob webhook → `payOnline`); venue manager (or organizer, no manager) after the last cash or InstaPay confirmation. **Never an ordinary member.** | `payments/online.js`, `confirmCash()` |
 | any → same value | any member or the manager | idempotent re-advance |
 
-Payment status per member: absent/notPaid → `cashPending` (the member, only while `billClosed`);
-`cashPending` → `paidCash` (manager, or organizer with no manager); notPaid → `paidOnline` (backend
-only). A member with `toPay == 0` (exception, or deposit covers it) counts as settled.
+Payment status per member: absent/notPaid → `cashPending` or `instapayPending` (the member, only
+while `billClosed`); `cashPending` → `paidCash` and `instapayPending` → `paidInstapay` (the venue
+manager); notPaid → `paidOnline` (backend only). A member with `toPay == 0` (exception, or deposit covers it) counts as settled.
 
 Other locks: `closedBill` can only be written in the same PATCH that moves `confirmed → billClosed`,
 so the organizer can't rewrite shares after anyone paid (the backend trusts this snapshot).
@@ -216,13 +217,14 @@ organizer while the outing is `rejected`; the UI also ignores it unless `status 
 
 ### 2.2 Demo mode
 
-Demo follows the same transitions in memory, with one difference: there is no real venue, so the
-organizer's existing **"Confirm booking"** button moves `deposits → confirmed` at once, just as fake
-friends reply at once today. This keeps `outings_test.dart:115-120` and
+Demo follows the same transitions in memory, with one difference: there is no real venue to
+answer, so the booking request is accepted at once (on to `deposits`, or `confirmed` when the venue
+takes no deposit), just as fake friends reply at once today. Nobody pays before the venue accepts
+(change #20), in the demo and live. This keeps `outings_test.dart:115-120` and
 `new_outing_flow_test.dart:104` unchanged. **In live mode the button is shown too** (changed after the
 phase 3 review, see §1): once everyone going has paid, the organizer sees it (and a "Confirm the
-booking" to-do) and it runs live `confirmBooking()` → the advance to `pendingVenue` (or `confirmed`
-without a manager). Normally the last awaited deposit advances by itself; the button is the way on
+booking" to-do) and it runs live `confirmBooking()` → `deposits → confirmed` (the venue has
+already accepted). Normally the last awaited deposit advances by itself; the button is the way on
 when invitees never answer, and the retry when an advance failed. **Do not hide it in live mode**:
 an outing with an unanswered invitee could then never leave `deposits`. The order step works the
 same way with "Close orders" (`closeOrders()`), plus an organizer to-do "Close the orders" and a
@@ -395,6 +397,12 @@ they already have.
 - `refresh(refreshToken)`: `POST https://securetoken.googleapis.com/v1/token`, form body
   `grant_type=refresh_token&refresh_token=...`; response fields `id_token`, `refresh_token`,
   `expires_in`, `user_id` (snake_case, unlike sign-in's `idToken`, `localId`, `expiresIn`).
+- `changePassword(idToken, newPw)` (change #22): `POST .../v1/accounts:update`,
+  `{idToken, password, returnSecureToken: true}`. `AuthProvider.changePassword` first signs in
+  again with the current password (a wrong one → "Your current password is wrong."), uses that
+  fresh token for the update, and keeps the new tokens Firebase returns in the saved session.
+  Profile → Account → Change password (members) and Venue settings (managers) open the sheet
+  (`widgets/change_password_sheet.dart`); "Forgot password?" stays on the sign-in page.
 - Errors → `AuthException(code)`, code = `error.message` up to the first space or colon
   (`"WEAK_PASSWORD : Password should be..."` → `WEAK_PASSWORD`). Messages:
   `EMAIL_EXISTS` "That email already has an account. Sign in instead." · `WEAK_PASSWORD` "Use at least
@@ -555,9 +563,21 @@ wraps `MaterialApp`: `paused` → `outings.pauseLive()` (cancel every subscripti
 
 ## 7. Backend (Vercel) contracts
 
-**Online payment is SIMULATED.** No gateway is called and no card details exist. The endpoint checks
-the amount and records the payment as if a gateway had approved it. The confirm sheet says "Demo
-payment: no real money moves", and the report says so.
+**Card payments go through Paymob in TEST MODE (change #19).** The bill offers Card · InstaPay ·
+Cash (`PaymentMethod.online` is "Card"). Card: the app calls `POST /api/payments/paymob/start`
+(same checks as §7.1), opens the returned Unified Checkout URL with `url_launcher`, and
+`PaymentsProvider` shows "Waiting for the payment…" until the live outing shows `paidOnline` (or the
+deposit paid); then it applies the points it quoted. Paymob's "transaction processed" callback
+(`POST /api/payments/paymob/webhook`, HMAC-SHA512 with `PAYMOB_HMAC_SECRET`, once per transaction
+id in `paymobTransactions/{id}`) records the payment with §7.1's `payOnline()`. The webhook reads
+what was paid (outing, member, kind, points used) from `paymobOrders/{Paymob order id}`, saved by
+`/start`, because the signed `order.id` is trusted and `merchant_order_id` is not. If the backend
+answers `PAYMOB_NOT_SET_UP`, the app turns card off, so on a deposit outing the organizer books
+without deposits. The simulated
+`/api/payments/online` itself answers 410. InstaPay has no API: the member marks
+`instapayPending`, the venue confirms it like cash (`paidInstapay`), and the venue's optional
+`venues/{id}/instapay` address is shown on the bill. Points are for card payments only. Demo mode
+keeps a fake, instant card payment.
 
 Shared files in `backend/`:
 
@@ -567,7 +587,7 @@ Shared files in `backend/`:
 | `lib/http.js` | `handle(fn)`: POST only (405), JSON body, errors as `{ "error": "CODE", "message": "..." }` |
 | `lib/points.js` | port of `points.dart`: `pointsEarned(piastres) = floor(piastres / 1000)`; `discountFor(points) = points / 100 * 1000`; `redeemable(share, balance)` |
 | `lib/outingFlow.js` | `goingIds(outing)`, `awaitedIds(outing)` (members − declined, like `Outing.awaitedIds`), `allDepositsPaid(outing)` (**over `awaitedIds`**, so a pending invitee holds the automatic step up, as in the app), `allSettled(outing)` |
-| `lib/gemini.js` | `askJson(prompt, schema)` with `@google/genai`, model `GEMINI_MODEL` (default `gemini-flash-latest`), `responseMimeType: "application/json"`, `responseSchema`, `temperature: 0`, 15 s timeout |
+| `lib/gemini.js` | `askJson(prompt, schema)` with `@google/genai`, models `GEMINI_MODEL` (if set), then `gemini-2.5-flash`, then `gemini-2.0-flash` (next only on a 404; logs which answered; all 404 → 502 `AI_NO_MODEL`), `responseMimeType: "application/json"`, `responseSchema`, `temperature: 0`, 15 s timeout |
 | `lib/notify.js` | event table, recipients, inbox writes, FCM send, dead-token cleanup |
 | `test/*.test.js` | `node --test`, pure functions only |
 
@@ -605,12 +625,13 @@ Steps:
    = `{points: −pointsUsed, label: "<name> discount", ...}`; `loyalty/{uid}/points` =
    `ServerValue.increment(earned − pointsUsed)`. Paying again is refused by step 2 (`ALREADY_PAID`).
 4. **Advance after the write**: re-read the outing, then a transaction on `status`:
-   deposit and `allDepositsPaid` (every member in `awaitedIds` has paid) → `deposits → pendingVenue`
-   (or `confirmed` without a manager). When invitees never answer, the organizer moves on with
+   deposit and `allDepositsPaid` (every member in `awaitedIds` has paid) → `deposits → confirmed`
+   (the venue accepted before the deposits opened, change #20). When invitees never answer, the organizer moves on with
    "Confirm booking" (a client status write the final rules keep for the organizer only, §9);
    share and `allSettled` → `billClosed → settled` (and `isLive: false`). The transaction aborts if the
    status already moved, so two last payers can't get it stuck or double-advance.
-5. If the transaction committed: notify in-process (`bookingRequested` or `settled`, §7.4).
+5. If the transaction committed and the outing is `settled`: notify in-process (`settled`, §7.4).
+   The booking request is sent by the app when the outing reaches `pendingVenue` (before anyone pays).
 
 Reference test (`node --test`): share 780 EGP, balance 240, 200 points → pay 760 EGP, earn 76,
 balance 116. Deposits earn points too (online payments, CLAUDE.md rule).
@@ -674,7 +695,7 @@ It drops unknown ids and duplicates and keeps at most 3. New outing gets "Sugges
 
 The server always computes recipients and checks the caller against the live outing; it never
 trusts a recipient list beyond `to ⊆ members`. **Default event table, to be aligned with the
-proposal's 9 events (user step, phase 5):**
+proposal's 9 events (user step, phase 5), plus 2 for the venue manager (#24):**
 
 | # | event | caller must be | state check | recipients | route |
 |---|---|---|---|---|---|
@@ -683,17 +704,27 @@ proposal's 9 events (user step, phase 5):**
 | 3 | bookingRequested | member, or internal | `pendingVenue` | venue manager | /manage/booking |
 | 4 | bookingAccepted | venue manager (organizer if none) | `confirmed` | going members | /outing |
 | 5 | bookingRejected | venue manager | `rejected` | going members (with reason) | /outing |
-| 6 | billClosed | organizer | `billClosed` | members with `toPay > 0` − caller | /bill |
-| 7 | cashPending | member | own status `cashPending` | venue manager | /manage/booking |
+| 6 | billClosed | organizer | `billClosed` | members with `toPay > 0` − caller, venue manager | /bill |
+| 7 | cashPending | member | own status `cashPending` or `instapayPending` | venue manager | /manage/booking |
 | 8 | cashConfirmed | venue manager | `to`'s status `paidCash` | `to` | /bill |
-| 9 | settled | manager, or internal | `settled` | organizer | /bill |
+| 9 | settled | manager, or internal | `settled` | organizer, venue manager (if not the caller) | /bill |
+| 10 | memberDeclined | the member who declined | declined, venue has the request | venue manager | /manage/booking |
+| 11 | cancelled | organizer | `cancelled` (sent only if the venue had the request) | going members, venue manager | /outing |
+
+The venue manager's copy of any update always opens `/manage/booking` (billClosed has its own text).
 
 For each recipient: write `notifications/{uid}/{event}_{outingId}[_{subject}]` = `{event, title, body,
 route, outingId, at: ISO}` (deterministic id → a retry doesn't duplicate the inbox); read
 `users/{uid}/fcmTokens`; `messaging.sendEachForMulticast({tokens, notification: {title, body},
 data: {route, outingId, event}, android: {priority: "high"}})`; delete tokens that fail with
-`messaging/registration-token-not-registered` or `messaging/invalid-argument`. The app calls notify
-fire-and-forget after its own write succeeded; a failure never blocks the user.
+`messaging/registration-token-not-registered`, `messaging/invalid-registration-token` or
+`messaging/invalid-argument`. A push that throws is logged and never undoes the inbox write. The app
+calls notify fire-and-forget after its own write succeeded; a failure never blocks the user.
+
+`POST /api/notify/test` (#21): signed-in caller, empty body. Pushes "Test notification" (route
+`/notifications`) to the caller's own `fcmTokens` only, writes no inbox entry, and answers
+`{ ok, tried, succeeded }`. The Notifications screen's app bar has "Send me a test notification"
+(live mode with a backend) that calls it and shows the result in a SnackBar.
 
 **Vercel env vars** (never in `.env` or the repo): `FIREBASE_SERVICE_ACCOUNT` (whole JSON on one line),
 `DATABASE_URL`, `GEMINI_API_KEY`, optional `GEMINI_MODEL`.
@@ -806,7 +837,7 @@ How the file reads:
 - `outings`: readable by members and by the manager of the outing's `venueId`; the manager's list is
   the `orderBy="venueId"` query, allowed only for the caller's own venue (`query.equalTo != null`
   guards the null case). **Create** is restricted: organizer is the caller and a member; the initial
-  status is `vote` (no venue) or `order`/`deposits`/`pendingVenue` (venue set); and the new outing may not contain `votes`, `declined`, `orders`, `sharedOrders`,
+  status is `vote` (no venue) or `order`/`pendingVenue` (venue set); and the new outing may not contain `votes`, `declined`, `orders`, `sharedOrders`,
   `ordersConfirmed`, `depositsPaid`, `paymentStatuses`, `payments`, `closedBill`, `rejectReason`,
   `tableLabel`, `served` or `isLive: true` (a create grant cascades over the whole subtree, so child
   `.write` rules can't block these).
@@ -1239,7 +1270,7 @@ included); backend tasks also run `npm test` in `backend/`. The logic tests (`bi
   `backend/api/notify.js`, `backend/test/notify.test.js`; `backend/api/payments/online.js` (internal
   `bookingRequested` and `settled`).
 - Needs user: the proposal's 9 event names (before starting).
-- Tests: permission and recipient table for all 9 events; deterministic inbox ids.
+- Tests: permission and recipient table for all 11 events; deterministic inbox ids.
 
 **P5-T3 Inbox updates and badge**
 - Files: new `lib/models/app_notification.dart`, `lib/providers/notifications_provider.dart`;
@@ -1341,7 +1372,7 @@ included); backend tasks also run `npm test` in `backend/`. The logic tests (`bi
    for points (simpler than the transaction first planned in §7.1).
 8. Logout uses `pushNamedAndRemoveUntil` (plan: `pushReplacementNamed`).
 9. No CartProvider / RewardsProvider: drafts go through `OutingsProvider`, rewards through `UserProvider`.
-10. Online payments are simulated; deposits paid online earn points.
+10. Card payments go through Paymob in test mode (#19; earlier simulated); deposits paid by card earn points.
 11. Sessions are stored in plain SharedPreferences.
 12. `firebase_options.dart` and `google-services.json` are committed (public client config).
 13. Out of scope: double-points promotions (cut list #2).
@@ -1349,8 +1380,9 @@ included); backend tasks also run `npm test` in `backend/`. The logic tests (`bi
     need the `timezone` package (Q3).
 15. Venue suggestions use the organizer's description of the group (typed in the sheet) plus the
     group size; invitees' preferences are not stored separately.
-16. Venue managers have no Notifications screen: booking requests and cash to confirm show in their Bookings list
-    (and as pushes), so the app doesn't load `notifications/{uid}` for them.
+16. Venue managers have a Notifications screen too (#24): a bell with an unread badge in the app bar of
+    each manager tab opens it. They get new booking requests, a member saying no, cancellations, cash
+    and InstaPay to confirm, the closed bill and the settled bill (inbox and push); their copy opens the booking.
 17. (Removed: every venue has a manager now, so every booking gets "Booking accepted" or
     "Booking not accepted".)
 18. Known limitation: signing out offline can't delete the phone's push token, so the old user's

@@ -1,11 +1,13 @@
 # 5rooga backend (Vercel)
 
-Small serverless functions in `api/` for the parts the app must not do by itself: online payments
-and points, the AI (Gemini), and notifications (inbox + push). Shared code is in `lib/`, tests in
+Small serverless functions in `api/` for the parts the app must not do by itself: card payments
+(Paymob, test mode) and points, the AI (Gemini), and notifications (inbox + push). Shared code is in `lib/`, tests in
 `test/`. Dependencies: `firebase-admin` 13 and `@google/genai` (Node 22; `package.json` pins `22.x` so Vercel uses it).
 
-**Online payment is SIMULATED.** No payment gateway is called and no card details exist. The
-server checks the amount and records the payment as if a gateway had approved it.
+**Card payments go through Paymob in TEST MODE** (sandbox: test cards, no real money). The app
+never sees card details: it opens Paymob's checkout page, and Paymob's webhook tells the backend
+the payment went through. Cash and InstaPay are confirmed by the venue in the app (no backend).
+The old simulated `/api/payments/online` is switched off (410).
 
 ## Environment variables (Vercel only)
 
@@ -17,7 +19,8 @@ the app's `.env` or in this repo.
 | `FIREBASE_SERVICE_ACCOUNT` | The whole service account JSON on **one line** (Firebase console → Project settings → Service accounts → Generate new private key) | payments, AI, notify |
 | `DATABASE_URL` | The Realtime Database URL (the same value as in the app's `.env`) | payments, AI, notify |
 | `GEMINI_API_KEY` | A Gemini API key from Google AI Studio | the two AI endpoints |
-| `GEMINI_MODEL` | Optional. Default `gemini-flash-latest` (Google's newest Flash) | the two AI endpoints |
+| `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_CARD_INTEGRATION_ID`, `PAYMOB_HMAC_SECRET` | Paymob **test** keys (see "Paymob (test mode)" below) | card payments |
+| `GEMINI_MODEL` | Optional. Tried first; then `gemini-2.5-flash`, then `gemini-2.0-flash` (the next one only when Google answers 404, model not found). The Vercel log says which model answered | the two AI endpoints |
 
 A missing variable never crashes a function. `/api/health` still answers and shows `false` for the
 missing part; the other endpoints answer **503** with a clear code (`NOT_SET_UP` for Firebase,
@@ -71,9 +74,11 @@ Money is always int **piastres** (1 EGP = 100 piastres), as in the app.
   `firebase` and `gemini` only say whether the keys are set, never their values.
 - **Env vars:** none.
 
-### `POST /api/payments/online`
+### `POST /api/payments/online` (switched off)
 
-Pay your share of a closed bill, or your deposit, online (simulated).
+Answers **410 `GONE`** since #19: it used to SIMULATE a payment. Its `payOnline()` is what the Paymob
+webhook uses to record a card payment, so the checks and writes below are still what happens when
+a card payment succeeds.
 
 - **Who:** a member who is **going** on the outing (otherwise 403 `NOT_A_MEMBER`).
 - **Body:**
@@ -91,10 +96,12 @@ Pay your share of a closed bill, or your deposit, online (simulated).
   `outings/{id}/depositsPaid/{uid} = true` (deposit); the points history entries
   `pointsHistory/{uid}/{id}_{kind}` (and `..._discount` when points were used); and
   `loyalty/{uid}/points` (+ earned − used). Earned = 1 point per full 10 EGP paid.
-- **Then:** if this was the last payment, the outing moves on: deposits → `pendingVenue` (or
-  `confirmed` when the venue has no manager), or `billClosed` → `settled`. A transaction makes sure
-  only one payer moves it. The venue manager (booking request) or the organizer (settled) is
-  notified; a failed notification never fails the payment.
+- **Then:** if this was the last payment, the outing moves on: deposits → `confirmed` (deposits
+  only open after the venue accepted the booking, so the last one books it), or `billClosed` →
+  `settled`. A transaction makes sure only one payer moves it. The organizer is notified when it
+  is settled; a failed notification never fails the payment.
+- Nothing can be paid while the booking waits for the venue (`pendingVenue`) or was turned down
+  (`rejected`): deposits need `deposits`, shares need `billClosed` (409 `WRONG_STATE`).
 - **Answer 200:**
   ```json
   { "ok": true, "status": "paidOnline", "amount": 76000, "pointsUsed": 200,
@@ -143,9 +150,11 @@ preview and the organizer taps Apply.
     "ignored": [ "Sara covers Mariam" ] }
   ```
 - **Errors:** 403 `NOT_ORGANIZER`, 404 `NOT_FOUND`, 409 `TOO_FEW_PEOPLE` (fewer than two going),
-  502 `AI_FAILED` (Gemini failed or gave an unreadable answer), 504 `AI_TIMEOUT` (more than 15 s),
+  502 `AI_NO_MODEL` (Google answered 404 for every model), 502 `AI_FAILED` (Gemini failed or gave
+  an unreadable answer), 504 `AI_TIMEOUT` (more than 15 s),
   503 `AI_NOT_SET_UP` (no `GEMINI_API_KEY`). The app says which cause happened (not set up,
-  signed out, timeout, server error, no connection); the manual list is always there.
+  signed out, timeout, model not found, outing not found, server error, no connection); the
+  manual list is always there.
 - **Env vars:** `FIREBASE_SERVICE_ACCOUNT`, `DATABASE_URL`, `GEMINI_API_KEY` (optional
   `GEMINI_MODEL`).
 
@@ -169,7 +178,7 @@ Picks up to 3 of **our** venues for what the group wants. **Writes nothing.**
   ```json
   { "suggestions": [ { "venueId": "smash-padel", "reason": "Active, 100 EGP deposit, in Zamalek" } ] }
   ```
-- **Errors:** 502 `AI_FAILED`, 504 `AI_TIMEOUT`, 503 `AI_NOT_SET_UP`. The app says which cause
+- **Errors:** 502 `AI_NO_MODEL`, 502 `AI_FAILED`, 504 `AI_TIMEOUT`, 503 `AI_NOT_SET_UP`. The app says which cause
   happened, and "Pick places yourself" always works. The caller's `users/{uid}/favourites` (a
   list or `{kind: true}`, optional) is added to the prompt.
 - **Env vars:** `FIREBASE_SERVICE_ACCOUNT`, `DATABASE_URL`, `GEMINI_API_KEY` (optional
@@ -196,16 +205,21 @@ if it fails, the user's change is still saved.
   |---|---|---|---|---|
   | `invited` | organizer | everyone in `to` is a member | `to` | `/outing` |
   | `placeChosen` | organizer | venue chosen | going members | `/outing` |
-  | `bookingRequested` | a member (or the payments endpoint) | `pendingVenue` | venue manager | `/manage/booking` |
-  | `bookingAccepted` | venue manager (organizer if no manager) | `confirmed` | going members | `/outing` |
+  | `bookingRequested` | a member | `pendingVenue` | venue manager | `/manage/booking` |
+  | `bookingAccepted` | venue manager (organizer if no manager) | `deposits` or `confirmed` | going members | `/outing` |
   | `bookingRejected` | venue manager | `rejected` | going members (with the reason) | `/outing` |
-  | `billClosed` | organizer | `billClosed` | members with something to pay | `/bill` |
-  | `cashPending` | a going member | their status is `cashPending` | venue manager (organizer if no manager) | `/manage/booking` |
-  | `cashConfirmed` | venue manager (organizer if no manager) | everyone in `to` is `paidCash` | `to` | `/bill` |
-  | `settled` | venue manager, organizer if no manager (or the payments endpoint) | `settled` | organizer | `/bill` |
+  | `billClosed` | organizer | `billClosed` | members with something to pay, and the venue manager | `/bill` |
+  | `cashPending` | a going member | their status is `cashPending` (or `instapayPending`) | venue manager | `/manage/booking` |
+  | `cashConfirmed` | venue manager (organizer if no manager) | everyone in `to` is `paidCash` or `paidInstapay` (the text says cash or InstaPay) | `to` | `/bill` |
+  | `settled` | venue manager (or the payments endpoint) | `settled` | organizer, and the venue manager when the payments endpoint sends it | `/bill` |
+  | `memberDeclined` | the member who said no | they declined and the venue has the request (`pendingVenue`, `rejected`, `deposits`, `confirmed`) | venue manager | `/manage/booking` |
+  | `cancelled` | organizer | `cancelled` (the app sends it only when the venue had the request) | going members and the venue manager | `/outing` |
 
-- **Writes:** `notifications/{uid}/{event}_{outingId}` for each recipient (`cashPending` adds
-  `_{payer uid}`) = `{ event, title, body, route, outingId, at }`. The id is fixed, so a retry
+  The venue manager's copy of an update that members get too always opens `/manage/booking`
+  (and `billClosed` has its own text for them).
+
+- **Writes:** `notifications/{uid}/{event}_{outingId}` for each recipient (`cashPending` and
+  `memberDeclined` add `_{member uid}`) = `{ event, title, body, route, outingId, at }`. The id is fixed, so a retry
   overwrites instead of adding a copy. Then it pushes to every token in `users/{uid}/fcmTokens` and
   deletes tokens that FCM says are gone.
 - **Answer 200:**
@@ -216,6 +230,18 @@ if it fails, the user's change is still saved.
 - **Errors:** 400 `BAD_INPUT` (unknown event, bad id, or `to` missing), 403 `NOT_ALLOWED` (you
   can't send this event), 404 `NOT_FOUND`, 409 `WRONG_STATE` (the outing doesn't match the event).
 - **Env vars:** `FIREBASE_SERVICE_ACCOUNT`, `DATABASE_URL` (push uses the same service account).
+- **Logs:** each recipient with no saved phone, and each failed push (with FCM's error code), is
+  logged in Vercel's logs. A failing push never undoes the inbox entry.
+
+### `POST /api/notify/test`
+
+Pushes "Test notification" to the caller's own phones (every token in `users/{caller}/fcmTokens`),
+to check push end to end without an outing. Writes no inbox entry. Used by "Send me a test
+notification" in the Notifications screen's app bar.
+
+- **Who:** any signed-in user (401 `NO_TOKEN`/`BAD_TOKEN` otherwise). **Body:** `{}`.
+- **Answer 200:** `{ "ok": true, "tried": 1, "succeeded": 1 }`. `tried` 0 means this user has no
+  saved phone token yet; dead tokens are deleted as for `/api/notify`.
 
 ### `POST /api/friends/request` and `POST /api/friends/accept`
 
@@ -244,3 +270,70 @@ Ends a friendship, or blocks someone (`lib/friends.js`).
   `users/{caller}/blocked/{uid}` (your own data).
 - **Answer 200:** `{ "ok": true }`. 400 for yourself or a bad id.
 
+
+## Paymob (test mode)
+
+Card payments (Visa / Mastercard) go through Paymob's **sandbox**: no real money moves. Code in
+`lib/paymob.js` and `api/payments/paymob/`.
+
+### `POST /api/payments/paymob/start`
+
+Signed-in member (`Authorization: Bearer <idToken>`). Same checks as `/api/payments/online` above.
+Creates a Paymob intention (`POST https://accept.paymob.com/v1/intention/`, header
+`Authorization: Token <PAYMOB_SECRET_KEY>`) with `amount` (piastres = Paymob's cents), `currency`
+`EGP`, `payment_methods` `[PAYMOB_CARD_INTEGRATION_ID]`, `special_reference`
+`outingId:uid:kind:timestamp`, `notification_url` `<backend>/api/payments/paymob/webhook` and
+`redirection_url` `<backend>/api/payments/paymob/done`. `<backend>` is
+`https://$VERCEL_PROJECT_PRODUCTION_URL` (set by Vercel), never the request's Host header. What was
+started (`reference`, `outingId`, `uid`, `kind`, `amount`, `pointsUsed`) is saved in
+`paymobOrders/{intention_order_id}` for the webhook. The user is checked before the Paymob keys.
+
+- **Request** `{ "outingId": "...", "kind": "share" | "deposit", "amount": 76000, "pointsUsed": 200 }`
+  (amount in piastres, after the points discount).
+- **Answer 200:** `{ "checkoutUrl": "https://accept.paymob.com/unifiedcheckout/?publicKey=...&clientSecret=..." }`.
+  The app opens it in the browser. Nothing is paid yet. Errors as `/online` (400, 403, 409, 422
+  `AMOUNT_MISMATCH` with `expectedAmount`), 502 `PAYMOB_FAILED`, 503 `PAYMOB_NOT_SET_UP`.
+
+### `POST /api/payments/paymob/webhook`
+
+Paymob's "transaction processed" callback (sent automatically: it is the intention's
+`notification_url`, `<BACKEND_URL>/api/payments/paymob/webhook`). Checks the `?hmac=` (HMAC-SHA512
+of the documented fields with `PAYMOB_HMAC_SECRET`; 401 if wrong), ignores failed or pending
+transactions, reads what was paid from `paymobOrders/{obj.order.id}` (the order id is signed;
+`merchant_order_id` is not, so it is never trusted; an unknown order is ignored), handles each
+transaction id once (`paymobTransactions/{id}`), then records the payment with `payOnline`
+(`paidOnline` or deposit paid, points, outing moves on) using the `pointsUsed` saved at `/start`. Always answers 200 to Paymob once the HMAC is right; a
+charge that can't be recorded (e.g. already paid) is logged and noted in `paymobTransactions/{id}`
+so it can be refunded from the Paymob dashboard.
+
+The HMAC string is these `obj` fields, in this order, joined with nothing (booleans as `true` /
+`false`): `amount_cents`, `created_at`, `currency`, `error_occured`, `has_parent_transaction`, `id`,
+`integration_id`, `is_3d_secure`, `is_auth`, `is_capture`, `is_refunded`, `is_standalone_payment`,
+`is_voided`, `order.id`, `owner`, `pending`, `source_data.pan`, `source_data.sub_type`,
+`source_data.type`, `success` (Paymob docs, "HMAC transaction callback").
+
+### `GET /api/payments/paymob/done`
+
+Where Paymob sends the browser afterwards: "Payment received. Go back to 5rooga." or "Payment
+didn't go through." Only a message; the webhook marks the payment paid.
+
+### Env vars (Vercel)
+
+| Variable | Where in the Paymob dashboard (Test mode on) |
+|---|---|
+| `PAYMOB_SECRET_KEY` | Settings → Account info → Secret key (`egy_sk_test_...`) |
+| `PAYMOB_PUBLIC_KEY` | Settings → Account info → Public key (`egy_pk_test_...`) |
+| `PAYMOB_CARD_INTEGRATION_ID` | Developers → Payment integrations → the **test** Online Card integration ID |
+| `PAYMOB_HMAC_SECRET` | Settings → Account info → HMAC |
+
+Missing any of them (or `VERCEL_PROJECT_PRODUCTION_URL`, which Vercel sets itself): 503
+`{ "error": "PAYMOB_NOT_SET_UP" }`, and the app says "Card payments aren't set up yet. You can pay by
+InstaPay or cash." It then turns card off until it restarts, so on a deposit outing the organizer
+books without deposits. `/api/health` shows `paymob: true` once all four are
+set.
+
+### Test card (sandbox)
+
+Mastercard `5123 4567 8901 2346`, name `Test Account`, CVV `123`, expiry `12/25` as in Paymob's
+docs (if the sandbox rejects the past date, use any future date). Enter the OTP the test 3-D Secure
+page shows.

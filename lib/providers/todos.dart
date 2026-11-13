@@ -131,7 +131,7 @@ List<Todo> todosFor(List<Outing> outings) {
             ),
           );
         }
-      case OutingStage.booked:
+      case OutingStage.request:
         final reason = o.rejectReason;
         if (o.isOrganizer && o.status == OutingStatus.rejected) {
           todos.add(
@@ -145,6 +145,7 @@ List<Todo> todosFor(List<Outing> outings) {
             ),
           );
         }
+      case OutingStage.booked:
       case OutingStage.bill:
         break;
     }

@@ -219,6 +219,47 @@ class AuthProvider extends ChangeNotifier {
   Future<void> sendPasswordReset(String email) =>
       _auth.sendPasswordReset(email);
 
+  /// Change password (Profile): checks [current] by signing in with it
+  /// again, then sets [newPassword] (`accounts:update`). Firebase signs the
+  /// old tokens out, so the new ones are kept in the session (the uid is
+  /// the same, so nothing needs to rebuild).
+  ///
+  /// Throws [AuthException]: [AuthException.wrongPassword] when [current]
+  /// is wrong, `WEAK_PASSWORD`, [AuthException.network], ...
+  Future<void> changePassword({
+    required String current,
+    required String newPassword,
+  }) async {
+    final session = _session;
+    if (session == null) throw const AuthException('UNKNOWN');
+    final auth = _auth;
+    final Session checked;
+    try {
+      checked = await auth.signIn(session.email, current);
+    } on AuthException catch (e) {
+      const wrong = {
+        'INVALID_LOGIN_CREDENTIALS',
+        'INVALID_PASSWORD',
+        'EMAIL_NOT_FOUND',
+      };
+      if (wrong.contains(e.code)) {
+        throw const AuthException(AuthException.wrongPassword);
+      }
+      rethrow;
+    }
+    final tokens = await auth.changePassword(checked.idToken, newPassword);
+    // Signed out (or someone else signed in) while waiting: drop it.
+    if (_session?.uid != tokens.uid) return;
+    _session = _session!.copyWith(
+      idToken: tokens.idToken,
+      refreshToken: tokens.refreshToken,
+      expiresAt: tokens.expiresAt,
+    );
+    services.setToken(tokens.idToken);
+    _scheduleRefresh();
+    await _save();
+  }
+
   /// Writes what [needsProfile] says is missing. Throws when a read or
   /// the write fails, and [AuthException.usernameTaken] when someone else
   /// has [username].

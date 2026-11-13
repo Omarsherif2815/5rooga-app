@@ -1,7 +1,9 @@
 // Notifications (phase 5): who may send each event, who gets it, and the text.
 // The server always works out the recipients itself from the live outing;
 // the only list it takes from the app is `to` (invited, cashConfirmed), and
-// only when everyone in it belongs to the outing.
+// only when everyone in it belongs to the outing. The venue manager gets
+// booking requests, a member saying no, cancellations, payments to confirm,
+// the closed bill and the settled bill (#24).
 import { HttpError } from './http.js';
 import { goingIds } from './outingFlow.js';
 
@@ -20,8 +22,19 @@ const venueName = (o) => o.venue?.name ?? 'The venue';
 const personName = (o, id) => o.members?.[id]?.name ?? 'Someone';
 const status = (s) => (o) => o.status === s;
 
-// The 9 events (architecture §7.4). One entry per row of the table:
+// The manager opens every update from Bookings (the booking's page), so
+// their copy of an update that also goes to members gets this route.
+const MANAGER_ROUTE = '/manage/booking';
+// Payments the venue confirms by hand: cash, and InstaPay (#19).
+const TO_CONFIRM = ['cashPending', 'instapayPending'];
+const CONFIRMED = ['paidCash', 'paidInstapay'];
+// Steps where the venue already has the booking request.
+const AT_VENUE = ['pendingVenue', 'rejected', 'deposits', 'confirmed'];
+
+// The 11 events (architecture §7.4). One entry per row of the table:
 // who may send it, the state the outing must be in, who gets it, and the text.
+// `manager` (optional) is the text the venue manager gets instead of `body`
+// when they get an update that members get too.
 export const EVENTS = {
   invited: {
     who: isOrganizer,
@@ -49,7 +62,8 @@ export const EVENTS = {
   },
   bookingAccepted: {
     who: isManager,
-    ready: status('confirmed'),
+    // Accepted: on to the deposits, or booked when the venue takes none.
+    ready: (o) => o.status === 'deposits' || o.status === 'confirmed',
     to: (o) => goingIds(o),
     route: '/outing',
     title: 'Booking accepted',
@@ -66,40 +80,71 @@ export const EVENTS = {
   billClosed: {
     who: isOrganizer,
     ready: status('billClosed'),
-    to: (o) =>
-      Object.entries(o.closedBill?.shares ?? {})
+    // Everyone with something to pay, and the manager (cash to come).
+    to: (o, c) => [
+      ...Object.entries(o.closedBill?.shares ?? {})
         .filter(([, share]) => (share.toPay ?? 0) > 0)
         .map(([id]) => id),
+      c.manager,
+    ],
     route: '/bill',
     title: 'The bill is ready',
     body: (o) => `Open ${o.name} to see and pay your share.`,
+    manager: (o) => `The bill for ${o.name} is closed.`,
   },
   cashPending: {
     who: isGoing,
-    ready: (o, c) => o.paymentStatuses?.[c.uid] === 'cashPending',
-    // The manager confirms the cash.
+    ready: (o, c) => TO_CONFIRM.includes(o.paymentStatuses?.[c.uid]),
+    // The manager confirms the cash (or the InstaPay transfer).
     to: (o, c) => [c.manager],
-    route: '/manage/booking',
-    title: 'Cash payment to confirm',
-    body: (o, c) => `${personName(o, c.uid)} will pay cash for ${o.name}.`,
+    route: MANAGER_ROUTE,
+    title: 'Payment to confirm',
+    body: (o, c) => {
+      const how = o.paymentStatuses?.[c.uid] === 'instapayPending' ? 'by InstaPay' : 'cash';
+      return `${personName(o, c.uid)} will pay ${how} for ${o.name}.`;
+    },
     // Several people can pay cash, so each gets their own inbox entry.
     subject: (c) => c.uid,
   },
   cashConfirmed: {
     who: isManager,
-    ready: (o, c) => c.to.every((id) => o.paymentStatuses?.[id] === 'paidCash'),
+    // The venue confirmed the cash or the InstaPay transfer (#19).
+    ready: (o, c) => c.to.every((id) => CONFIRMED.includes(o.paymentStatuses?.[id])),
     to: (o, c) => c.to,
     route: '/bill',
-    title: 'Cash payment confirmed',
-    body: (o) => `${venueName(o)} confirmed your cash payment for ${o.name}.`,
+    title: 'Payment confirmed',
+    body: (o, c) => {
+      const how = o.paymentStatuses?.[c.to[0]] === 'paidInstapay' ? 'InstaPay' : 'cash';
+      return `${venueName(o)} confirmed your ${how} payment for ${o.name}.`;
+    },
   },
   settled: {
     who: isManager,
     ready: status('settled'),
-    to: (o) => [o.organizerId],
+    // The manager too when the last share was paid online (payments/online.js).
+    to: (o, c) => [o.organizerId, c.manager],
     route: '/bill',
     title: 'Bill settled',
     body: (o) => `Everyone has paid for ${o.name}.`,
+  },
+  // An invitee said no after the booking request went to the venue.
+  memberDeclined: {
+    who: isMember,
+    ready: (o, c) => Boolean(o.declined?.[c.uid]) && AT_VENUE.includes(o.status),
+    to: (o, c) => [c.manager],
+    route: MANAGER_ROUTE,
+    title: "Someone can't come",
+    body: (o, c) => `${personName(o, c.uid)} won't come to ${o.name}.`,
+    subject: (c) => c.uid,
+  },
+  // The organizer cancelled (the app sends it once the venue had the request).
+  cancelled: {
+    who: isOrganizer,
+    ready: status('cancelled'),
+    to: (o, c) => [...goingIds(o), c.manager],
+    route: '/outing',
+    title: 'Outing cancelled',
+    body: (o) => `${personName(o, o.organizerId)} cancelled ${o.name}.`,
   },
 };
 
@@ -134,9 +179,14 @@ export function recipients(event, outing, c) {
   return [...new Set(ids)];
 }
 
-// The inbox entry and push text (without `at`).
-export function message(event, outing, outingId, c) {
+// The inbox entry and push text (without `at`). The manager's copy opens
+// the booking (and has its own text when the event has one).
+export function message(event, outing, outingId, c, forManager = false) {
   const e = EVENTS[event];
+  if (forManager) {
+    const body = (e.manager ?? e.body)(outing, c);
+    return { event, title: e.title, body, route: MANAGER_ROUTE, outingId };
+  }
   return { event, title: e.title, body: e.body(outing, c), route: e.route, outingId };
 }
 
@@ -148,7 +198,11 @@ export function inboxId(event, outingId, c) {
 
 // Tokens FCM says are gone for good (the app was uninstalled, or the token is bad).
 export function deadTokens(tokens, responses) {
-  const gone = ['messaging/registration-token-not-registered', 'messaging/invalid-argument'];
+  const gone = [
+    'messaging/registration-token-not-registered',
+    'messaging/invalid-registration-token',
+    'messaging/invalid-argument',
+  ];
   return tokens.filter((t, i) => !responses[i].success && gone.includes(responses[i].error?.code));
 }
 
@@ -166,10 +220,16 @@ export async function notifyEvent(database, push, uid, request, { internal = fal
 
   canTrigger(event, outing, c);
   const people = recipients(event, outing, c);
-  const entry = { ...message(event, outing, outingId, c), at: now.toISOString() };
+  const at = now.toISOString();
   const id = inboxId(event, outingId, c);
 
-  const pushed = await deliver(database, push, people, id, entry);
+  // Members get one entry; the manager (if they are a recipient) their own.
+  const members = people.filter((p) => p !== manager);
+  let pushed = await deliver(database, push, members, id, { ...message(event, outing, outingId, c), at });
+  if (members.length < people.length) {
+    const entry = { ...message(event, outing, outingId, c, true), at };
+    pushed += await deliver(database, push, [manager], id, entry);
+  }
   return { ok: true, recipients: people.length, pushed };
 }
 
@@ -184,26 +244,52 @@ export async function deliver(database, push, people, id, entry) {
   }
   let pushed = 0;
   if (push) {
-    for (const person of people) pushed += await pushTo(database, push, person, entry);
+    for (const person of people) pushed += (await pushTo(database, push, person, entry)).succeeded;
   }
   return pushed;
 }
 
 // Pushes to every phone of one person and removes dead tokens.
-// Returns how many phones got it.
+// Returns { tried, succeeded }: how many phones it was sent to and how many
+// got it. A failing push is logged (Vercel logs) and never undoes the inbox
+// entry already written.
 async function pushTo(database, push, uid, entry) {
   const tokensRef = database.ref(`users/${uid}/fcmTokens`);
   const tokens = Object.keys((await tokensRef.get()).val() ?? {});
-  if (tokens.length === 0) return 0;
-  const result = await push.sendEachForMulticast({
-    tokens,
-    notification: { title: entry.title, body: entry.body },
-    data: { route: entry.route, outingId: entry.outingId ?? '', event: entry.event },
-    android: { priority: 'high' },
-  });
-  const dead = deadTokens(tokens, result.responses);
-  if (dead.length > 0) {
-    await tokensRef.update(Object.fromEntries(dead.map((t) => [t, null])));
+  if (tokens.length === 0) {
+    console.log(`push ${entry.event}: ${uid} has no saved phone`);
+    return { tried: 0, succeeded: 0 };
   }
-  return result.successCount;
+  try {
+    const result = await push.sendEachForMulticast({
+      tokens,
+      notification: { title: entry.title, body: entry.body },
+      data: { route: entry.route, outingId: entry.outingId ?? '', event: entry.event },
+      android: { priority: 'high' },
+    });
+    const dead = deadTokens(tokens, result.responses);
+    if (dead.length > 0) {
+      await tokensRef.update(Object.fromEntries(dead.map((t) => [t, null])));
+    }
+    const failed = result.responses.filter((r) => !r.success).map((r) => r.error?.code);
+    if (failed.length > 0) console.log(`push ${entry.event}: ${uid} failed`, failed);
+    return { tried: tokens.length, succeeded: result.successCount };
+  } catch (e) {
+    console.error(`push ${entry.event} to ${uid} failed`, e);
+    return { tried: tokens.length, succeeded: 0 };
+  }
+}
+
+// POST /api/notify/test (#21): pushes "Test notification" to the caller's
+// own phones only, so push can be checked end to end without an outing.
+// Writes nothing in the inbox. Returns { ok, tried, succeeded }.
+export async function sendTestPush(database, push, uid) {
+  const entry = {
+    event: 'test',
+    title: 'Test notification',
+    body: 'Push notifications work on this phone.',
+    route: '/notifications',
+  };
+  const { tried, succeeded } = await pushTo(database, push, uid, entry);
+  return { ok: true, tried, succeeded };
 }

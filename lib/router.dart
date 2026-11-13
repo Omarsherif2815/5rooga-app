@@ -77,7 +77,6 @@ const memberOnlyRoutes = {
   Routes.home,
   Routes.explore,
   Routes.outings,
-  Routes.notifications,
   Routes.profile,
   Routes.newOuting,
   Routes.venue,

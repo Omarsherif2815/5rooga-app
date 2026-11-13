@@ -1,6 +1,8 @@
 import 'money.dart';
 
-enum PaymentMethod { online, cash }
+/// How a member pays their share: [online] is by card (Paymob, shown as
+/// "Card"), [instapay] and [cash] are confirmed by the venue.
+enum PaymentMethod { online, instapay, cash }
 
 /// Points rules (online payments only):
 /// * Earn 1 point per full 10 EGP actually paid.
@@ -51,7 +53,8 @@ class PaymentQuote {
 
 /// Works out the payment for [share].
 ///
-/// With [PaymentMethod.cash] no points are used or earned. With
+/// With [PaymentMethod.cash] or [PaymentMethod.instapay] no points are used
+/// or earned (points are for card payments only). With
 /// [PaymentMethod.online] and [usePoints], as many 100-point blocks as the
 /// [pointsBalance] and the share allow are used.
 PaymentQuote quotePayment({
@@ -60,7 +63,7 @@ PaymentQuote quotePayment({
   required int pointsBalance,
   required bool usePoints,
 }) {
-  if (method == PaymentMethod.cash) {
+  if (method != PaymentMethod.online) {
     return PaymentQuote(
       share: share,
       method: method,

@@ -13,7 +13,9 @@ import '../../router.dart';
 import '../../services/cloudinary_api.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/change_password_sheet.dart';
 import '../../widgets/edit_profile_sheet.dart';
+import '../../widgets/notifications_bell.dart';
 import '../../widgets/person_avatar.dart';
 import '../../widgets/pick_time.dart';
 import '../../widgets/profile_photo_button.dart';
@@ -43,7 +45,10 @@ class VenueSettingsScreen extends StatelessWidget {
     final canEdit = venues.canEdit;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Venue')),
+      appBar: AppBar(
+        title: const Text('Venue'),
+        actions: const [NotificationsBell()],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.screen,
@@ -52,6 +57,13 @@ class VenueSettingsScreen extends StatelessWidget {
           AppSpacing.xl,
         ),
         children: [
+          // The manager's own account comes first (change #25).
+          if (live) ...[
+            Text('Your account', style: context.text.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            _AccountCard(pickPhoto: pickPhoto),
+            const SizedBox(height: AppSpacing.xl),
+          ],
           const VenueReadOnlyNote(),
           Row(
             children: [
@@ -120,6 +132,24 @@ class VenueSettingsScreen extends StatelessWidget {
                     if (value != null) {
                       actions.setDeposit(venueId, value);
                     }
+                  },
+                ),
+                const Divider(),
+                ListTile(
+                  title: const Text('InstaPay address'),
+                  subtitle: Text(
+                    venue.instapay ??
+                        'Not set. Guests who pay by InstaPay ask you for it.',
+                  ),
+                  trailing: const Icon(Icons.edit_outlined),
+                  enabled: canEdit,
+                  onTap: () async {
+                    final value = await showDialog<String>(
+                      context: context,
+                      builder: (context) =>
+                          _InstapayDialog(initial: venue.instapay ?? ''),
+                    );
+                    if (value != null) actions.setInstapay(venueId, value);
                   },
                 ),
               ],
@@ -195,12 +225,6 @@ class VenueSettingsScreen extends StatelessWidget {
             'automatically.',
             style: context.text.bodySmall,
           ),
-          if (live) ...[
-            const SizedBox(height: AppSpacing.xl),
-            Text('Your account', style: context.text.titleMedium),
-            const SizedBox(height: AppSpacing.sm),
-            _AccountCard(pickPhoto: pickPhoto),
-          ],
           const SizedBox(height: AppSpacing.xl),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
@@ -333,7 +357,7 @@ class _PlaceCard extends StatelessWidget {
   }
 }
 
-/// The manager's name, email and profile photo.
+/// The manager's name, email, profile photo and password.
 class _AccountCard extends StatelessWidget {
   const _AccountCard({required this.pickPhoto});
 
@@ -366,6 +390,17 @@ class _AccountCard extends StatelessWidget {
                     children: [
                       const EditProfileButton(),
                       ProfilePhotoButton(pickPhoto: pickPhoto),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
+                        ),
+                        onPressed: () => showChangePasswordSheet(context),
+                        icon: const Icon(Icons.lock_outline),
+                        label: const Text('Change password'),
+                      ),
                     ],
                   ),
                 ],
@@ -425,6 +460,53 @@ class _DepositDialogState extends State<_DepositDialog> {
           onPressed: pounds == null
               ? null
               : () => Navigator.pop(context, Money.egp(pounds)),
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+/// The venue's InstaPay address (optional). Pops the text; empty removes it.
+class _InstapayDialog extends StatefulWidget {
+  const _InstapayDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_InstapayDialog> createState() => _InstapayDialogState();
+}
+
+class _InstapayDialogState extends State<_InstapayDialog> {
+  late final _address = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _address.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('InstaPay address'),
+      content: TextField(
+        controller: _address,
+        autofocus: true,
+        maxLength: 60,
+        decoration: const InputDecoration(
+          labelText: 'Address or phone number',
+          hintText: 'cafenile@instapay',
+          helperText: 'Leave empty to remove it',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _address.text.trim()),
           child: const Text('Save'),
         ),
       ],

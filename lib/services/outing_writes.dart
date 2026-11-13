@@ -115,12 +115,20 @@ abstract final class OutingWrites {
     '${_o(outingId)}/status': status.name,
   };
 
-  /// The venue accepts the
-  /// booking, optionally with a table, e.g. "table 7".
-  static Map<String, Object?> accept(String outingId, {String? tableLabel}) {
+  /// The venue accepts the booking at [venue], optionally with a table,
+  /// e.g. "table 7". The outing moves on to the deposits, or straight to
+  /// booked when the venue takes none (see [statusAfter]).
+  static Map<String, Object?> accept(
+    String outingId,
+    Venue venue, {
+    String? tableLabel,
+  }) {
     final table = tableLabel?.trim() ?? '';
     return {
-      '${_o(outingId)}/status': OutingStatus.confirmed.name,
+      '${_o(outingId)}/status': statusAfter(
+        OutingStatus.pendingVenue,
+        venue,
+      ).name,
       if (table.isNotEmpty) '${_o(outingId)}/tableLabel': table,
     };
   }
@@ -146,14 +154,28 @@ abstract final class OutingWrites {
   };
 
   /// [uid] will pay their share in cash at the venue ("Cash pending" until
-  /// the venue confirms it).
-  static Map<String, Object?> chooseCash(String outingId, String uid) => {
-    '${_o(outingId)}/paymentStatuses/$uid': PaymentStatus.cashPending.name,
+  /// the venue confirms it), or has paid by InstaPay when [instapay]
+  /// ("InstaPay pending" until the venue confirms it).
+  static Map<String, Object?> chooseCash(
+    String outingId,
+    String uid, {
+    bool instapay = false,
+  }) => {
+    '${_o(outingId)}/paymentStatuses/$uid': instapay
+        ? PaymentStatus.instapayPending.name
+        : PaymentStatus.cashPending.name,
   };
 
-  /// The venue has received [memberId]'s cash.
-  static Map<String, Object?> confirmCash(String outingId, String memberId) => {
-    '${_o(outingId)}/paymentStatuses/$memberId': PaymentStatus.paidCash.name,
+  /// The venue has received [memberId]'s cash (or InstaPay transfer when
+  /// [instapay]).
+  static Map<String, Object?> confirmCash(
+    String outingId,
+    String memberId, {
+    bool instapay = false,
+  }) => {
+    '${_o(outingId)}/paymentStatuses/$memberId': instapay
+        ? PaymentStatus.paidInstapay.name
+        : PaymentStatus.paidCash.name,
   };
 
   /// The venue: everyone has paid, so the outing is settled and no longer live at the venue.
@@ -198,16 +220,18 @@ abstract final class OutingWrites {
     return statusAfter(OutingStatus.vote, places.single);
   }
 
-  /// The status after the planning step [from] at [venue]: order (if the
-  /// venue needs a pre-order), deposits (if it takes a deposit), then the
-  /// booking request to the venue's manager (`pendingVenue`; every venue
-  /// has one). Any other status stays as it is.
+  /// The status after [from] at [venue]: order (if the venue needs a
+  /// pre-order), then the booking request to the venue's manager
+  /// (`pendingVenue`; every venue has one). Once the venue accepts:
+  /// deposits (if it takes a deposit), then booked (`confirmed`). Nobody
+  /// pays before the venue has accepted. Any other status stays as it is.
   static OutingStatus statusAfter(OutingStatus from, Venue venue) {
     final steps = [
       OutingStatus.vote,
       if (venue.needsPreorder) OutingStatus.order,
-      if (venue.needsDeposit) OutingStatus.deposits,
       OutingStatus.pendingVenue,
+      if (venue.needsDeposit) OutingStatus.deposits,
+      OutingStatus.confirmed,
     ];
     final i = steps.indexOf(from);
     return i < 0 || i == steps.length - 1 ? from : steps[i + 1];

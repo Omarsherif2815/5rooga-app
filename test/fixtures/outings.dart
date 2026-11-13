@@ -9,7 +9,8 @@ import 'package:rooga/services/fake_data.dart';
 const lunchId = 'lunch-request';
 
 /// Lunch at Café Nile, planned and waiting for the venue to accept it:
-/// everyone going has ordered and paid their deposit.
+/// everyone going has ordered. Nobody pays before the venue accepts
+/// (change #20), so the deposits are paid only in the later states.
 ///
 /// By default Youssef (the current user) organises it; pass
 /// [organizerId] `'sara'` to see it as an ordinary member. Pass [status]
@@ -35,7 +36,10 @@ Outing lunchRequest({
     'omar': {'pasta': 1},
   },
   ordersConfirmed: const {'youssef', 'sara', 'omar'},
-  depositsPaid: const {'youssef', 'sara', 'omar'},
+  depositsPaid:
+      status == OutingStatus.pendingVenue || status == OutingStatus.rejected
+      ? const {}
+      : const {'youssef', 'sara', 'omar'},
 );
 
 /// The demo's outings plus [extra].
