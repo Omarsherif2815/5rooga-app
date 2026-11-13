@@ -4,7 +4,7 @@
   "type": "module",
   "description": "5rooga API on Vercel: health, AI, payments and notifications.",
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "scripts": {
     "test": "node --test"

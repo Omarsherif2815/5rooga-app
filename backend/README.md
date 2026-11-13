@@ -2,7 +2,7 @@
 
 Small serverless functions in `api/` for the parts the app must not do by itself: online payments
 and points, the AI (Gemini), and notifications (inbox + push). Shared code is in `lib/`, tests in
-`test/`. Dependencies: `firebase-admin` and `@google/genai` (Node 20+).
+`test/`. Dependencies: `firebase-admin` and `@google/genai` (Node 22; `package.json` pins `22.x` so Vercel uses it).
 
 **Online payment is SIMULATED.** No payment gateway is called and no card details exist. The
 server checks the amount and records the payment as if a gateway had approved it.
