@@ -107,6 +107,7 @@ void main() {
       ]) {
         expect(guardRoute(name, auth), Routes.auth, reason: name);
       }
+      expect(guardRoute(Routes.signUp, auth), Routes.signUp);
       auth.dispose();
     });
 
@@ -118,6 +119,7 @@ void main() {
       expect(guardRoute(Routes.manage, auth), Routes.home);
       expect(guardRoute(Routes.manageBooking, auth), Routes.home);
       expect(guardRoute(Routes.auth, auth), Routes.home);
+      expect(guardRoute(Routes.signUp, auth), Routes.home);
       auth.dispose();
     });
 

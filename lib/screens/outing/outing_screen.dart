@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../../logic/dates.dart';
 import '../../models/models.dart';
 import '../../providers/outings_provider.dart';
+import '../../logic/split.dart';
 import '../../providers/payments_provider.dart';
+import '../../providers/venues_provider.dart';
 import '../../router.dart';
 import '../../services/backend_api.dart';
 import '../../theme/app_spacing.dart';
@@ -12,6 +14,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/avatar_stack.dart';
 import '../../widgets/confirm_sheet.dart';
 import '../../widgets/live_outing.dart';
+import '../../widgets/pay_method_sheet.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/ticket_card.dart';
 import 'edit_outing_sheet.dart';
@@ -318,26 +321,15 @@ class _BottomBar extends StatelessWidget {
               .where((id) => !outing.hasPaidDeposit(id))
               .length;
           final organizer = outing.member(outing.organizerId).name;
-          if (!context.watch<PaymentsProvider>().onlineAvailable) {
-            // Live without card payments (no backend, or no Paymob keys
-            // on it): deposits
-            // can't be paid in the app, so the organizer books without
-            // them and everyone pays their whole share at the venue.
+          if (outing.hasPendingDeposit(me)) {
             hint =
-                "Card payments aren't set up yet, so there are no "
-                'deposits. Everyone pays their whole share at the venue.';
-            if (outing.isOrganizer) {
-              label = 'Confirm booking';
-              onPressed = () {
-                actions.confirmBooking(outing.id, withoutDeposits: true);
-                _snack(context, '${outing.venueName} is booked.');
-              };
-            } else {
-              hint = '$hint Waiting for $organizer to confirm the booking.';
-            }
+                'You sent it by InstaPay. Waiting for ${outing.venueName} '
+                'to confirm.';
           } else if (!outing.hasPaidDeposit(me)) {
-            // Live, the deposit is paid by card on Paymob's page; the
-            // outing shows it paid once Paymob has told the backend.
+            // First "Card or InstaPay?" (#29). Live, a card payment is made
+            // on Paymob's page; the outing shows it paid once Paymob has
+            // told the backend. Without card payments InstaPay still works
+            // (the venue confirms it), and the sheet greys out Card.
             final payments = context.watch<PaymentsProvider>();
             final waiting = payments.isWaiting(outing.id, deposit: true);
             final paying = payments.isPaying(outing.id);
@@ -354,6 +346,8 @@ class _BottomBar extends StatelessWidget {
                 ? 'Waiting for the payment…'
                 : paying
                 ? 'Opening the card page…'
+                : outing.paysInFull
+                ? 'Pay my share now'
                 : 'Pay my deposit';
             onPressed = waiting || paying ? null : () => _payDeposit(context);
           } else if (outing.isOrganizer && missing == 0) {
@@ -368,7 +362,8 @@ class _BottomBar extends StatelessWidget {
             };
           } else if (missing > 0) {
             hint =
-                'Your deposit is paid. Waiting for $missing more '
+                '${outing.paysInFull ? 'You have paid' : 'Your deposit is paid'}'
+                '. Waiting for $missing more '
                 '${missing == 1 ? 'person' : 'people'}.';
           } else if (unanswered > 0) {
             hint =
@@ -526,21 +521,68 @@ class _BottomBar extends StatelessWidget {
     _snack(context, 'Orders are closed.');
   }
 
+  /// Change #29: first "Card or InstaPay?" (no cash: the venue wants it
+  /// before the booking), then the matching step.
   Future<void> _payDeposit(BuildContext context) async {
     final live = context.read<OutingsProvider>().isLive;
+    final payments = context.read<PaymentsProvider>();
+    // The fixed deposit, or the whole pre-order share at a venue that
+    // takes full payment (#28).
+    final full = outing.paysInFull;
+    final amount = outing.prepaymentOf(outing.currentUserId);
+    final due = amount.format();
+    final method = await showPayMethodSheet(
+      context,
+      title: full
+          ? 'How do you want to pay your share?'
+          : 'How do you want '
+                'to pay your deposit?',
+      amount: amount,
+      allowCash: false,
+      cardAvailable: payments.onlineAvailable,
+    );
+    if (method == null || !context.mounted) return;
+    if (method == PaymentMethod.instapay) {
+      final venueId = outing.venueId;
+      final venue = venueId == null
+          ? null
+          : context.read<VenuesProvider?>()?.tryById(venueId);
+      final sent = await showInstapaySheet(
+        context,
+        title: full
+            ? 'Pay your share by InstaPay'
+            : 'Pay your deposit by '
+                  'InstaPay',
+        amount: amount,
+        address: venue?.instapay ?? outing.venue?.instapay,
+        note:
+            'It shows "InstaPay pending" until ${outing.venueName} confirms '
+            'the transfer.',
+      );
+      if (!sent || !context.mounted) return;
+      payments.sendDepositByInstapay(outing.id);
+      _snack(
+        context,
+        '${outing.venueName} will confirm your InstaPay transfer.',
+      );
+      return;
+    }
     final ok = await showConfirmSheet(
       context,
-      title: 'Pay your deposit?',
-      lines: [('Deposit', outing.depositAmount.format())],
-      note: live
-          ? "It comes off your share when the bill arrives. Opens Paymob's "
-                'card page. Test mode: use a test card, no real money moves.'
-          : 'It comes off your share when the bill arrives. '
-                'Demo payment: no real money moves.',
-      confirmLabel: 'Pay ${outing.depositAmount.format()}',
+      title: full ? 'Pay your share now?' : 'Pay your deposit?',
+      lines: [(full ? 'Your pre-order share' : 'Deposit', due)],
+      note:
+          (full
+              ? 'Your items, your part of shared items, service and VAT. '
+                    'At the end only extras are left to pay. '
+              : 'It comes off your share when the bill arrives. ') +
+          (live
+              ? "Opens Paymob's card page. Test mode: use a test card, no "
+                    'real money moves.'
+              : 'Demo payment: no real money moves.'),
+      confirmLabel: 'Pay $due',
     );
     if (!ok || !context.mounted) return;
-    final payments = context.read<PaymentsProvider>();
     try {
       await payments.payDeposit(outing.id);
     } on BackendException catch (e) {
@@ -549,7 +591,7 @@ class _BottomBar extends StatelessWidget {
     }
     if (!context.mounted) return;
     if (payments.isWaiting(outing.id, deposit: true)) return;
-    _snack(context, 'Deposit paid: ${outing.depositAmount.format()}.');
+    _snack(context, '${full ? 'Paid' : 'Deposit paid'}: $due.');
   }
 }
 

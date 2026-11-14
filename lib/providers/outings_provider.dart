@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../logic/money.dart';
 import '../logic/split.dart';
 import '../models/models.dart';
 import '../services/backend_api.dart';
@@ -1255,6 +1256,12 @@ class OutingsProvider extends ChangeNotifier with LastError {
     final live = _api != null;
     final changed = _update(id, (o) {
       final me = o.currentUserId;
+      // At a venue that takes full payment, the pre-order someone pays
+      // before the booking can't change until it is booked (the rules
+      // refuse it too); extras are added at the table (#28).
+      if (o.status == OutingStatus.deposits && o.prepay.containsKey(me)) {
+        return o;
+      }
       var updated = o.copyWith(
         orders: {...o.orders, me: _withoutZeros(own)},
         sharedOrders: {...o.sharedOrders, me: _withoutZeros(shared)},
@@ -1334,35 +1341,121 @@ class OutingsProvider extends ChangeNotifier with LastError {
     });
   }
 
+  /// The current user sent their deposit (or full share) by InstaPay
+  /// (change #29). It shows "InstaPay pending" until the venue confirms it
+  /// ([confirmDeposit]). Only while deposits are open.
+  void sendDepositByInstapay(String id) {
+    final changed = _update(id, (o) {
+      final me = o.currentUserId;
+      if (o.status != OutingStatus.deposits ||
+          o.hasPaidDeposit(me) ||
+          o.depositsPending.contains(me)) {
+        return o;
+      }
+      return o.copyWith(depositsPending: {...o.depositsPending, me});
+    });
+    if (!changed) return;
+    _write(id, "Couldn't save that you paid by InstaPay. $_offline", (
+      api,
+      uid,
+    ) async {
+      await api.update(OutingWrites.depositByInstapay(id, uid));
+      // The venue manager confirms it, so they hear about it.
+      _notify('cashPending', id);
+    });
+  }
+
+  /// Venue only: the InstaPay deposit from [memberId] never arrived (or was
+  /// sent by mistake). It is no longer pending, so they can pay again.
+  void rejectDeposit(String id, String memberId) {
+    final changed = _update(
+      id,
+      (o) => o.hasPendingDeposit(memberId)
+          ? o.copyWith(
+              depositsPending: {...o.depositsPending}..remove(memberId),
+            )
+          : o,
+    );
+    if (!changed) return;
+    _write(
+      id,
+      "Couldn't save that the InstaPay deposit didn't arrive. $_offline",
+      (api, _) => api.update(OutingWrites.rejectDeposit(id, memberId)),
+    );
+  }
+
+  /// Venue only: the InstaPay deposit from [memberId] has arrived, so it
+  /// counts as paid. After the last one the outing is booked (live: write,
+  /// re-read, then move on, like the last card deposit on the backend).
+  Future<void> confirmDeposit(String id, String memberId) async {
+    bool done(Outing o) => o.awaitedIds.every(o.hasPaidDeposit);
+    final changed = _update(id, (o) {
+      if (o.status != OutingStatus.deposits || !o.hasPendingDeposit(memberId)) {
+        return o;
+      }
+      final paid = o.copyWith(
+        depositsPaid: {...o.depositsPaid, memberId},
+        depositsPending: {...o.depositsPending}..remove(memberId),
+      );
+      // Demo: booked at once after the last deposit.
+      return _api == null && done(paid)
+          ? paid.copyWith(status: OutingStatus.confirmed)
+          : paid;
+    });
+    if (!changed) return;
+    await _write(id, "Couldn't confirm the InstaPay deposit. $_offline", (
+      api,
+      uid,
+    ) async {
+      await api.update(OutingWrites.confirmDeposit(id, memberId));
+      await _advanceOrReport(api, uid, id, OutingStatus.deposits, done);
+    });
+  }
+
   // ---- The booking handshake ----
 
   /// The venue accepts a booking that is waiting for it, optionally with a
-  /// table (e.g. "table 7"). The outing moves on to the deposits, or
-  /// straight to booked when the venue takes none: nobody pays before this.
+  /// table (e.g. "table 7"). The outing moves on to the deposits (a fixed
+  /// deposit, or everyone's whole pre-order share at a venue that takes
+  /// full payment), or straight to booked when the venue takes nothing
+  /// before: nobody pays before this.
   ///
   /// Completes with true when it is saved. Live, the change shows only
   /// once the database has it, so the venue knows it really went through;
   /// if it fails, [lastError] says so. In the demo it is at once.
   Future<bool> acceptBooking(String id, {String? tableLabel}) async {
     final table = tableLabel?.trim() ?? '';
+    // At a venue that takes full payment, everyone's pre-order share is
+    // frozen now: that is what each person pays before the booking (#28).
+    Map<String, Money> prepayOf(Outing o) =>
+        o.paysInFull ? o.fullPrepayments : const {};
     Outing accept(Outing o) => o.status != OutingStatus.pendingVenue
         ? o
         : o.copyWith(
-            status: OutingWrites.statusAfter(
-              OutingStatus.pendingVenue,
-              o.likelyVenue,
-            ),
+            status: OutingWrites.acceptedStatus(o.likelyVenue, prepayOf(o)),
+            prepay: prepayOf(o),
             tableLabel: table.isEmpty ? null : table,
           );
     if (_api == null) return _update(id, accept);
     final waiting = tryById(id);
     if (waiting?.status != OutingStatus.pendingVenue) return false;
-    final venue = waiting!.likelyVenue;
-    final saved = await _write(
-      id,
-      "Couldn't accept the booking. $_offline",
-      (api, _) => api.update(OutingWrites.accept(id, venue, tableLabel: table)),
-    );
+    final saved = await _write(id, "Couldn't accept the booking. $_offline", (
+      api,
+      uid,
+    ) async {
+      // The shares to pay before are frozen from the database's orders, not
+      // from this phone's copy, which may miss a last-second change. The
+      // backend checks that they add up to the orders.
+      final fresh = await api.fetch(id, currentUserId: uid) ?? waiting!;
+      await api.update(
+        OutingWrites.accept(
+          id,
+          fresh.likelyVenue,
+          tableLabel: table,
+          prepay: prepayOf(fresh),
+        ),
+      );
+    });
     if (saved && !_disposed) {
       _update(id, accept);
       _notify('bookingAccepted', id);
@@ -1436,14 +1529,10 @@ class OutingsProvider extends ChangeNotifier with LastError {
   ///
   /// Live: moves the outing on like the last deposit does, without
   /// waiting for friends who haven't answered the invite. It is also the
-  /// way to retry when moving on failed after the last deposit.
-  ///
-  /// [withoutDeposits]: live without online payments (no backend yet),
-  /// deposits can't be paid in the app, so the organizer books without
-  /// them (the rules let the organizer move `deposits` on).
-  void confirmBooking(String id, {bool withoutDeposits = false}) {
-    bool depositsDone(Outing o) =>
-        withoutDeposits || o.goingIds.every(o.hasPaidDeposit);
+  /// way to retry when moving on failed after the last deposit. Without
+  /// card payments the deposits can still be sent by InstaPay (#29).
+  void confirmBooking(String id) {
+    bool depositsDone(Outing o) => o.goingIds.every(o.hasPaidDeposit);
     bool ready(Outing o) =>
         o.isOrganizer && o.status == OutingStatus.deposits && depositsDone(o);
     if (_api == null) {
@@ -1649,9 +1738,11 @@ class OutingsProvider extends ChangeNotifier with LastError {
         );
       case OutingStage.request:
         // No real venue to answer in the demo: it accepts at once.
-        return o.likelyVenue.needsDeposit
-            ? _enterStage(o, OutingStage.deposits)
-            : o.copyWith(status: OutingStatus.confirmed);
+        final prepay = o.paysInFull ? o.fullPrepayments : <String, Money>{};
+        return OutingWrites.acceptedStatus(o.likelyVenue, prepay) ==
+                OutingStatus.deposits
+            ? _enterStage(o.copyWith(prepay: prepay), OutingStage.deposits)
+            : o.copyWith(status: OutingStatus.confirmed, prepay: prepay);
       case OutingStage.deposits:
         return o.copyWith(
           status: OutingStatus.deposits,

@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import {
+  billingFor,
   buildIntention,
+  paymobReason,
+  PLACEHOLDER_PHONE,
   checkoutUrl,
   hmacString,
   isPaidTransaction,
@@ -54,6 +57,9 @@ function data() {
       },
     },
     loyalty: { you: { points: 240 } },
+    users: {
+      you: { name: 'Youssef Hassan', role: 'member', email: 'youssef@example.com', phone: '01012345678' },
+    },
     // What /start saved for Paymob order 555 (the signed order.id).
     paymobOrders: {
       555: {
@@ -135,14 +141,18 @@ test('intention body shape and checkout url', () => {
     integrationId: 12345,
     notificationUrl: 'https://x/api/payments/paymob/webhook',
     redirectionUrl: 'https://x/api/payments/paymob/done',
-    billing: { first_name: 'Youssef' },
+    billing: billingFor({ name: 'Youssef', email: 'y@example.com', phone: '01012345678' }),
   });
   assert.equal(body.amount, 76000);
   assert.equal(body.currency, 'EGP');
   assert.deepEqual(body.payment_methods, [12345]);
   assert.deepEqual(body.items, [{ name: '5rooga share', amount: 76000, quantity: 1 }]);
-  assert.equal(body.billing_data.first_name, 'Youssef');
-  assert.equal(body.billing_data.phone_number, 'NA');
+  assert.deepEqual(body.billing_data, {
+    first_name: 'Youssef',
+    last_name: 'Youssef',
+    email: 'y@example.com',
+    phone_number: '+201012345678',
+  });
   assert.equal(body.special_reference, 'o1:you:share:1');
   assert.equal(body.notification_url, 'https://x/api/payments/paymob/webhook');
   assert.equal(body.redirection_url, 'https://x/api/payments/paymob/done');
@@ -150,6 +160,34 @@ test('intention body shape and checkout url', () => {
     checkoutUrl('pk_test', 'cs_1'),
     'https://accept.paymob.com/unifiedcheckout/?publicKey=pk_test&clientSecret=cs_1',
   );
+});
+
+test('billing data: real values, never "NA"; placeholders only when missing', () => {
+  assert.deepEqual(billingFor({ name: 'Sara Ali Omar', email: 's@example.com', phone: '+201112223334' }), {
+    first_name: 'Sara',
+    last_name: 'Ali Omar',
+    email: 's@example.com',
+    phone_number: '+201112223334',
+  });
+  // The app saves 01xxxxxxxxx; Paymob gets the international +20 format.
+  assert.equal(billingFor({ phone: '01012345678' }).phone_number, '+201012345678');
+  const empty = billingFor({}, 'Omar');
+  assert.equal(empty.first_name, 'Omar');
+  assert.equal(empty.last_name, 'Omar');
+  assert.equal(empty.phone_number, PLACEHOLDER_PHONE);
+  assert.match(empty.email, /^[^@\s]+@[^@\s]+\.[a-z]+$/);
+  assert.ok(!Object.values(empty).includes('NA'));
+});
+
+test("Paymob's reason comes from detail, or is Paymob's answer as it is", () => {
+  assert.equal(paymobReason({ detail: 'Integration ID/Name does not exist' }), 'Integration ID/Name does not exist');
+  assert.equal(
+    paymobReason({ billing_data: { phone_number: ['This field is required.'] } }),
+    '{"billing_data":{"phone_number":["This field is required."]}}',
+  );
+  assert.equal(paymobReason({}), '');
+  assert.equal(paymobReason(null), '');
+  assert.equal(paymobReason({ detail: 'x'.repeat(300) }).length, 150);
 });
 
 test('missing env vars give 503 PAYMOB_NOT_SET_UP', () => {
@@ -197,6 +235,12 @@ test('start: checks the payment, calls Paymob and answers the checkout url', asy
   assert.equal(sent.redirection_url, 'https://api.test/api/payments/paymob/done');
   assert.equal(sent.currency, 'EGP');
   assert.deepEqual(sent.payment_methods, [config.integrationId]);
+  assert.deepEqual(sent.billing_data, {
+    first_name: 'Youssef',
+    last_name: 'Hassan',
+    email: 'youssef@example.com',
+    phone_number: '+201012345678',
+  });
   // Nothing is paid yet; what was started is saved by Paymob's order id.
   assert.equal(database.root.outings.o1.paymentStatuses.you, undefined);
   const saved = database.root.paymobOrders['901'];
@@ -221,8 +265,28 @@ test('start: a wrong amount is refused before calling Paymob', async () => {
   assert.equal(called, false);
 });
 
-test('start: Paymob failing gives 502', async () => {
-  const fetchFn = async () => ({ ok: false, status: 401, json: async () => ({ detail: 'x' }) });
+test('start: a deposit already sent by InstaPay is refused before calling Paymob', async () => {
+  const db = data();
+  Object.assign(db.outings.o1, { status: 'deposits', depositsPending: { you: true } });
+  let called = false;
+  await assert.rejects(
+    startPaymob(
+      fakeDb(db),
+      'you',
+      { outingId: 'o1', kind: 'deposit', amount: 20000, pointsUsed: 0 },
+      { config, backendUrl: 'https://api.test', fetchFn: async () => (called = true) },
+    ),
+    (e) => e.status === 409 && e.code === 'ALREADY_PAID',
+  );
+  assert.equal(called, false);
+});
+
+test("start: Paymob failing gives 502 with Paymob's status and reason, no keys", async () => {
+  const fetchFn = async () => ({
+    ok: false,
+    status: 400,
+    json: async () => ({ billing_data: { email: ['Enter a valid email address.'] } }),
+  });
   await assert.rejects(
     startPaymob(
       fakeDb(data()),
@@ -230,7 +294,11 @@ test('start: Paymob failing gives 502', async () => {
       { outingId: 'o1', kind: 'share', amount: 78000, pointsUsed: 0 },
       { config, backendUrl: 'https://api.test', fetchFn },
     ),
-    (e) => e.status === 502 && e.code === 'PAYMOB_FAILED',
+    (e) =>
+      e.status === 502 &&
+      e.code === 'PAYMOB_FAILED' &&
+      e.message.includes('Paymob 400: {"billing_data":{"email":["Enter a valid email address."]}}') &&
+      !e.message.includes('sk_test'),
   );
 });
 

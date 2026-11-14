@@ -38,15 +38,42 @@ export function parseReference(reference) {
   return { outingId, uid, kind, timestamp: Number(timestamp) };
 }
 
-// The Create Intention request body. Paymob wants billing data; fields we
-// don't have are "NA".
+// Used only when the member has no phone or email saved (Paymob refuses
+// an empty phone number and "NA" for email and phone).
+export const PLACEHOLDER_PHONE = '+201000000000';
+export const PLACEHOLDER_EMAIL = 'member@5rooga.app';
+
+// The payer's billing data from their users/{uid} record: real email, mobile
+// and name. The name is split at the first space; a one-word name is used
+// for both first and last name.
+export function billingFor(user = {}, fallbackName = '') {
+  const name = String(user.name || fallbackName || 'Member').trim();
+  const space = name.indexOf(' ');
+  const firstName = space === -1 ? name : name.slice(0, space);
+  const lastName = space === -1 ? name : name.slice(space + 1).trim();
+  return {
+    first_name: firstName,
+    last_name: lastName,
+    email: user.email || PLACEHOLDER_EMAIL,
+    phone_number: user.phone ? internationalPhone(user.phone) : PLACEHOLDER_PHONE,
+  };
+}
+
+// "01012345678" (how the app saves it) as "+201012345678", the same
+// international format as PLACEHOLDER_PHONE.
+export function internationalPhone(phone) {
+  return phone.startsWith('0') ? `+2${phone}` : phone;
+}
+
+// The Create Intention request body (fields checked against
+// developers.paymob.com "Create Intention").
 export function buildIntention({
   amountPiastres,
   reference,
   integrationId,
   notificationUrl,
   redirectionUrl,
-  billing = {},
+  billing = billingFor(),
 }) {
   const label = reference.split(':')[2] === 'deposit' ? '5rooga deposit' : '5rooga share';
   return {
@@ -54,16 +81,28 @@ export function buildIntention({
     currency: 'EGP',
     payment_methods: [integrationId],
     items: [{ name: label, amount: amountPiastres, quantity: 1 }],
-    billing_data: {
-      first_name: billing.first_name || 'NA',
-      last_name: billing.last_name || 'NA',
-      email: billing.email || 'NA',
-      phone_number: billing.phone_number || 'NA',
-    },
+    billing_data: billing,
     special_reference: reference,
     notification_url: notificationUrl,
     redirection_url: redirectionUrl,
   };
+}
+
+// Paymob's short reason from an error answer, for the message the app shows.
+// Paymob answers { detail: "..." } or field errors like
+// { billing_data: { phone_number: ["This field is required."] } }.
+// Only Paymob's answer is used, never our keys. Cut to 150 characters.
+export function paymobReason(data) {
+  let reason = '';
+  if (typeof data?.detail === 'string') {
+    reason = data.detail;
+  } else if (typeof data?.message === 'string') {
+    reason = data.message;
+  } else if (data && typeof data === 'object' && Object.keys(data).length > 0) {
+    // Field errors: Paymob's answer as it is.
+    reason = JSON.stringify(data);
+  }
+  return reason.length > 150 ? `${reason.slice(0, 147)}...` : reason;
 }
 
 // The Unified Checkout page the app opens in the browser.

@@ -8,7 +8,8 @@ import '../services/db_api.dart';
 /// (`notifications/{uid}`), and how many of them are new.
 ///
 /// An update is unread when it came after `users/{uid}/inboxSeenAt`, the
-/// time of the newest update the user saw on the Notifications screen ([markSeen]).
+/// time of the newest update when the user last tapped "Mark all as read"
+/// on the Notifications screen ([markAllRead]).
 /// The unread count is the badge on the bell (Home for members, the app
 /// bars of the manager's tabs for venue managers).
 /// Without a database (demo mode and widget tests) there are no updates,
@@ -28,12 +29,14 @@ class NotificationsProvider extends ChangeNotifier {
   /// The newest updates first.
   List<AppNotification> get items => _items;
 
-  /// Updates that came after the user last opened the Notifications screen.
-  int get unreadCount {
+  /// True when [update] came after the user last marked all as read.
+  bool isUnread(AppNotification update) {
     final seenAt = _seenAt;
-    if (seenAt == null) return _items.length;
-    return _items.where((n) => n.at.isAfter(seenAt)).length;
+    return seenAt == null || update.at.isAfter(seenAt);
   }
+
+  /// How many updates are unread (the bell's badge).
+  int get unreadCount => _items.where(isUnread).length;
 
   /// Called by the provider tree whenever the `AuthProvider` changes: a new
   /// user loads, sign-out empties the list. It runs during a build, so the
@@ -75,16 +78,15 @@ class NotificationsProvider extends ChangeNotifier {
     }
   }
 
-  /// The Notifications screen has been opened: reads the newest updates, then marks them
-  /// all as seen (one PATCH of `users/{uid}/inboxSeenAt`, only when there
+  /// "Mark all as read" on the Notifications screen (#32): marks every
+  /// update as read, so the badge goes to 0 (one PATCH of `users/{uid}/inboxSeenAt`, only when there
   /// was something new). The time saved is the newest update's own time
   /// (the server's clock), not the phone's, so a phone clock that is off
   /// can't hide updates or leave them unread.
-  Future<void> markSeen() async {
+  Future<void> markAllRead() async {
     final db = _db;
     final uid = _uid;
     if (db == null || uid == null) return;
-    await load();
     if (unreadCount == 0 || uid != _uid || _disposed) return;
     final newest = _items.first.at.toUtc();
     _seenAt = newest;

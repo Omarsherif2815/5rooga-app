@@ -39,7 +39,7 @@ not read it again.
 |---|---|---|
 | `DATABASE_URL` **and** `FIREBASE_API_KEY` | Live mode: sign up / log in / log out (Firebase Auth REST), real data in the Realtime Database, live outing and booking updates, the Hive venue cache for offline Explore | Demo mode with fake data (both keys are needed; one alone is still demo) |
 | `CLOUDINARY_CLOUD_NAME` + `CLOUDINARY_UPLOAD_PRESET` | Profile, dish and venue photos uploaded from camera or gallery | "Profile photos aren't set up yet." / dishes are saved without a photo |
-| `BACKEND_URL` | The Vercel backend: card payments (Paymob test mode) and deposits with points, AI "who pays 0", AI "Suggest places", notifications and push sent to the others | InstaPay and cash only ("Card payments aren't set up yet."), no deposits, the AI sheets show the manual list, no one else is notified |
+| `BACKEND_URL` | The Vercel backend: card payments (Paymob test mode) and deposits with points, AI "who pays 0", AI "Suggest places", notifications and push sent to the others | InstaPay and cash only ("Card payments aren't set up yet."; deposits are sent by InstaPay), the AI sheets show the manual list, no one else is notified |
 
 Server keys go in **Vercel** (never in `.env` or the repo). Details in `backend/README.md`.
 
@@ -159,7 +159,10 @@ In short, the rules say:
 
 - Nothing is allowed unless a rule allows it, and only signed-in users get anything.
 - `users/{uid}`: only the owner reads or writes it; the role and username can't change. Any
-  signed-in user may read someone's `name`, `photoUrl` and `username` (to find friends).
+  signed-in user may read someone's `name`, `photoUrl` and `username` (to find friends). The
+  `phone` (an Egyptian mobile) is also readable by the manager of a venue the member booked: the
+  manager first writes `venueGuests/{venueId}/{uid}: outingId`, which the rules accept only when
+  that member is in that outing at their venue.
 - `usernames/{username}`: anyone reads one name (also before sign-up, to check it's free); a
   username can be claimed once, first come first served, only for yourself.
 - `friendRequests/{to}/{from}`: the receiver reads their requests; the sender or the receiver can
@@ -172,7 +175,8 @@ In short, the rules say:
   rule: the organizer edits name, date and members; each member writes only their own votes and
   orders; the manager answers the booking and confirms cash; status moves follow the status model.
 - `depositsPaid`, online `paymentStatuses`, `loyalty`, `pointsHistory`, `notifications`: only the
-  backend writes them; the owner reads their own points and notifications.
+  backend writes them; the owner reads their own points and notifications. The one exception: the
+  venue's manager confirms a deposit sent by InstaPay (`depositsPending`, change #29).
 
 ### Rules Playground matrix (P6-T3)
 
@@ -274,4 +278,4 @@ and one manager account per venue. It only writes a local file.
 3. Realtime Database → Data → the **root** → ⋮ → Import JSON → `build/fresh_database.json`.
    This replaces everything in the database.
 4. Publish `database.rules.json` again if it changed, then sign up the members in the app
-   (Create account) so their usernames and search entries are made the normal way.
+   (Create new account) so their usernames and search entries are made the normal way.

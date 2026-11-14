@@ -264,6 +264,7 @@ void main() {
           'name': 'Sara',
           'role': 'member',
           'username': 'sara',
+          'phone': '01123456789',
         };
       final auth = authFor(firebase, null);
       await startApp(tester, auth);

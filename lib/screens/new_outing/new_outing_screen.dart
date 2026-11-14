@@ -224,8 +224,7 @@ class _NewOutingScreenState extends State<NewOutingScreen> {
                         venue.kind.label,
                         venue.area,
                         if (venue.needsPreorder) 'order ahead',
-                        if (venue.needsDeposit)
-                          'deposit ${venue.deposit.format()}',
+                        venue.policyLabel,
                       ].join(' · '),
                     ),
                   ),

@@ -4,21 +4,16 @@ import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../providers/notifications_provider.dart';
 import '../../router.dart';
-import '../../services/backend_api.dart';
 import '../../services/deep_links.dart';
-import '../../services/services.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 
 /// Notifications: every update the backend sent this user (booking
 /// accepted, bill closed, cash confirmed, a friend request...), newest
 /// first. Opened from the bell on Home (or, for a venue manager, the bell
-/// on their tabs: booking requests, payments to confirm...); opening it marks them all as seen,
+/// on their tabs: booking requests, payments to confirm...). Unread updates
+/// say "New"; "Mark all as read" in the app bar (#32) marks them all read,
 /// which clears the bell's badge. The demo has none.
-///
-/// With the backend (live mode) the app bar has "Send me a test
-/// notification" (#21): the backend pushes to this user's own phones and a
-/// SnackBar tells how many got it.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -27,56 +22,29 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  /// True while the test notification is on its way.
-  bool _sending = false;
-
-  bool _canTest(BuildContext context) {
-    final services = context.read<Services>();
-    return !services.isDemo && services.backend != null;
-  }
-
-  /// Asks the backend to push a test notification to this user's phones,
-  /// then says in a SnackBar what happened.
-  Future<void> _sendTest() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final backend = context.read<Services>().backend!;
-    setState(() => _sending = true);
-    String text;
-    try {
-      final result = await backend.sendTestPush();
-      text = testPushText(result.tried, result.succeeded);
-    } on BackendException catch (e) {
-      text = 'Server error: ${e.message}';
-    } on Object {
-      text = 'No connection to the server. Check your internet.';
-    }
-    if (!mounted) return;
-    setState(() => _sending = false);
-    messenger.showSnackBar(SnackBar(content: Text(text)));
-  }
-
   @override
   void initState() {
     super.initState();
-    // After the first frame: reads the newest updates and marks them seen.
+    // After the first frame: reads the newest updates.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<NotificationsProvider>().markSeen();
+      if (mounted) context.read<NotificationsProvider>().load();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final updates = context.watch<NotificationsProvider>().items;
+    final notifications = context.watch<NotificationsProvider>();
+    final updates = notifications.items;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
-          if (_canTest(context))
-            IconButton(
-              tooltip: 'Send me a test notification',
-              icon: const Icon(Icons.send_to_mobile_outlined),
-              onPressed: _sending ? null : _sendTest,
-            ),
+          TextButton(
+            onPressed: notifications.unreadCount == 0
+                ? null
+                : notifications.markAllRead,
+            child: const Text('Mark all as read'),
+          ),
         ],
       ),
       body: updates.isEmpty
@@ -116,7 +84,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     children: [
                       for (var i = 0; i < updates.length; i++) ...[
                         if (i > 0) const Divider(),
-                        _UpdateTile(update: updates[i]),
+                        _UpdateTile(
+                          update: updates[i],
+                          unread: notifications.isUnread(updates[i]),
+                        ),
                       ],
                     ],
                   ),
@@ -127,12 +98,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 }
 
-/// One update: its title and text, whatever its kind. Tapping it opens its
-/// page (the outing, the bill, a booking) when it has one.
+/// One update: its title and text, whatever its kind, and "New" while it is
+/// [unread]. Tapping it opens its page (the outing, the bill, a booking)
+/// when it has one.
 class _UpdateTile extends StatelessWidget {
-  const _UpdateTile({required this.update});
+  const _UpdateTile({required this.update, required this.unread});
 
   final AppNotification update;
+  final bool unread;
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +117,27 @@ class _UpdateTile extends StatelessWidget {
         foregroundColor: context.colors.onSurfaceVariant,
         child: const Icon(Icons.notifications_none, size: 20),
       ),
-      title: Text(update.title),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              update.title,
+              style: unread
+                  ? const TextStyle(fontWeight: FontWeight.w600)
+                  : null,
+            ),
+          ),
+          if (unread) ...[
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              'New',
+              style: context.text.labelMedium?.copyWith(
+                color: context.colors.primary,
+              ),
+            ),
+          ],
+        ],
+      ),
       subtitle: update.body.isEmpty ? null : Text(update.body),
       trailing: opensPage ? const Icon(Icons.chevron_right) : null,
       onTap: opensPage
@@ -156,19 +149,4 @@ class _UpdateTile extends StatelessWidget {
           : null,
     );
   }
-}
-
-/// The SnackBar text after a test notification: the backend [tried] this
-/// many saved phones and [succeeded] on this many.
-String testPushText(int tried, int succeeded) {
-  if (tried == 0) {
-    return "This phone isn't saved for push yet. Allow notifications for "
-        '5rooga in Android settings, then close and open the app.';
-  }
-  if (succeeded == 0) {
-    return "Firebase couldn't reach your phone. Close and open the app to "
-        'save it again, then try once more.';
-  }
-  final phones = tried == 1 ? 'phone' : 'phones';
-  return 'Test notification sent to $succeeded of $tried $phones.';
 }

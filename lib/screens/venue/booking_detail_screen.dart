@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../logic/dates.dart';
 import '../../logic/money.dart';
 import '../../models/models.dart';
 import '../../providers/outings_provider.dart';
+import '../../services/fake_data.dart';
+import '../../services/services.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/amount_text.dart';
@@ -68,9 +71,15 @@ class BookingDetailScreen extends StatelessWidget {
             _RequestCard(outing: outing),
             const SizedBox(height: AppSpacing.cardGap),
           ],
+          // Mobiles only once the venue has accepted the booking, and only
+          // while it is on (the rules allow no more, #31).
+          if (_GuestsCard.shows(outing)) ...[
+            _GuestsCard(outing: outing),
+            const SizedBox(height: AppSpacing.cardGap),
+          ],
           _KitchenCard(outing: outing),
           const SizedBox(height: AppSpacing.cardGap),
-          if (outing.depositAmount.isPositive) ...[
+          if (outing.likelyVenue.paysBefore) ...[
             _DepositsCard(outing: outing),
             const SizedBox(height: AppSpacing.cardGap),
           ],
@@ -416,6 +425,143 @@ class _Section extends StatelessWidget {
   }
 }
 
+/// Opens a `tel:` link in the phone's dialer. Tests swap in a fake.
+@visibleForTesting
+Future<bool> Function(Uri url) dialNumber = launchUrl;
+
+/// Who is coming, each with their mobile and a **Call** button that opens
+/// the phone's dialer (change #31), e.g. to call someone who is late.
+///
+/// Live, the mobiles are read once per member ([UsersApi.guestPhone]); in
+/// the demo they come from [FakeData.phones].
+class _GuestsCard extends StatefulWidget {
+  const _GuestsCard({required this.outing});
+
+  final Outing outing;
+
+  static bool shows(Outing o) => switch (o.status) {
+    OutingStatus.deposits ||
+    OutingStatus.confirmed ||
+    OutingStatus.billClosed => true,
+    _ => false,
+  };
+
+  @override
+  State<_GuestsCard> createState() => _GuestsCardState();
+}
+
+class _GuestsCardState extends State<_GuestsCard> {
+  /// Mobiles read so far, by member id (null: they have none, or it
+  /// couldn't be read).
+  final _phones = <String, String?>{};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _loadPhones();
+  }
+
+  @override
+  void didUpdateWidget(_GuestsCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _loadPhones();
+  }
+
+  /// Reads the mobile of every member not read yet (new members too).
+  void _loadPhones() {
+    final users = context.read<Services?>()?.users;
+    final venueId = widget.outing.venueId;
+    for (final m in widget.outing.goingMembers) {
+      if (_phones.containsKey(m.id)) continue;
+      if (users == null || venueId == null) {
+        _phones[m.id] = FakeData.phones[m.id];
+        continue;
+      }
+      _phones[m.id] = null;
+      users
+          .guestPhone(venueId: venueId, outingId: widget.outing.id, uid: m.id)
+          .then((phone) {
+            if (mounted && phone != null) {
+              setState(() => _phones[m.id] = phone);
+            }
+          })
+          .catchError((Object e) {
+            debugPrint('Reading the mobile of ${m.id} failed: $e');
+          });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final outing = widget.outing;
+    return _Section(
+      title: 'Guests',
+      trailing: '${outing.goingMembers.length} people',
+      children: [
+        for (final m in outing.goingMembers)
+          _GuestLine(
+            member: m,
+            name: outing.nameOf(m.id),
+            phone: _phones[m.id],
+          ),
+      ],
+    );
+  }
+}
+
+/// A guest's name and mobile, with **Call** (no button without a mobile).
+class _GuestLine extends StatelessWidget {
+  const _GuestLine({
+    required this.member,
+    required this.name,
+    required this.phone,
+  });
+
+  final Member member;
+  final String name;
+  final String? phone;
+
+  /// Opens the dialer with [phone]; says so when there is no phone app.
+  static Future<void> _call(BuildContext context, String phone) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      opened = await dialNumber(Uri(scheme: 'tel', path: phone));
+    } on Exception {
+      opened = false;
+    }
+    if (opened) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text("Couldn't open the phone app. Call $phone.")),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = this.phone;
+    return _PersonLine(
+      member: member,
+      name: name,
+      subtitle: phone ?? 'No mobile number',
+      trailing: phone == null
+          ? null
+          : TextButton.icon(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(
+                  AppSizes.minTouchTarget,
+                  AppSizes.minTouchTarget,
+                ),
+              ),
+              onPressed: () => _call(context, phone),
+              icon: const Icon(Icons.call_outlined),
+              label: Text('Call', semanticsLabel: 'Call $name'),
+            ),
+    );
+  }
+}
+
 /// The live orders board: one row per order line, with a "Served" switch
 /// the kitchen flips as the food goes out, and the total at the bottom.
 class _KitchenCard extends StatelessWidget {
@@ -532,7 +678,9 @@ class _DepositsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.appColors;
     return _Section(
-      title: 'Deposits',
+      // At a venue that takes full payment, everyone pays their whole
+      // pre-order share before the booking (#28).
+      title: outing.paysInFull ? 'Paid before' : 'Deposits',
       trailing:
           '${outing.depositsCollected.format()} of '
           '${outing.depositsTotal.format()}',
@@ -549,8 +697,19 @@ class _DepositsCard extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   )
+                : outing.hasPendingDeposit(m.id)
+                // Sent by InstaPay (#29): the venue confirms it.
+                ? FilledButton.tonal(
+                    onPressed: () => _confirmDeposit(context, m.id),
+                    child: Text(
+                      'Confirm InstaPay',
+                      semanticsLabel:
+                          'Confirm the InstaPay deposit from '
+                          '${outing.nameOf(m.id)}',
+                    ),
+                  )
                 : Text(
-                    'Due · ${outing.depositAmount.format()}',
+                    'Due · ${outing.prepaymentOf(m.id).format()}',
                     style: context.text.bodyMedium?.copyWith(
                       color: app.warning,
                       fontWeight: FontWeight.w600,
@@ -559,6 +718,49 @@ class _DepositsCard extends StatelessWidget {
           ),
       ],
     );
+  }
+
+  /// Asks whether the InstaPay deposit from [memberId] has arrived. Yes: it
+  /// counts as paid, and after the last one the outing is booked. Not
+  /// received: it is no longer pending, so they can pay again.
+  Future<void> _confirmDeposit(BuildContext context, String memberId) async {
+    final name = outing.nameOf(memberId);
+    final received = await showChoiceSheet(
+      context,
+      title: 'InstaPay from $name received?',
+      lines: [('Amount', outing.prepaymentOf(memberId).format())],
+      note:
+          "Yes: $name's deposit counts as paid. Not received: $name is "
+          'asked to pay again.',
+      confirmLabel: 'Yes, received',
+      cancelLabel: 'Not received',
+    );
+    if (received == null || !context.mounted) return;
+    final outings = context.read<OutingsProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    if (!received) {
+      outings.rejectDeposit(outing.id, memberId);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('$name is asked to pay the deposit again.')),
+        );
+      return;
+    }
+    await outings.confirmDeposit(outing.id, memberId);
+    final now = outings.tryById(outing.id);
+    if (now == null || !now.hasPaidDeposit(memberId)) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            now.status == OutingStatus.confirmed
+                ? "$name's InstaPay is confirmed. The outing is booked."
+                : "$name's InstaPay is confirmed.",
+          ),
+        ),
+      );
   }
 }
 

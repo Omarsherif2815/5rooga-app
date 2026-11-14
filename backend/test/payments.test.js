@@ -93,6 +93,16 @@ test('already paid share or deposit gets 409', () => {
   throwsCode(() => checkPayment(o, 'you', deposit(20000), 0), 409, 'ALREADY_PAID');
 });
 
+test('a card deposit paid after an InstaPay one was sent still counts, and clears it', () => {
+  // The card page was already open; Paymob says it was paid (#29). The
+  // start endpoint refuses a new card payment instead (paymob.test.js).
+  const o = billOuting({ status: 'deposits', depositsPending: { you: true } });
+  assert.equal(checkPayment(o, 'you', deposit(20000), 0), 20000);
+  const update = buildUpdate('o1', o, 'you', 'deposit', { amount: 20000, pointsUsed: 0, pointsEarned: 20, at: 'now' });
+  assert.equal(update['outings/o1/depositsPaid/you'], true);
+  assert.equal(update['outings/o1/depositsPending/you'], null);
+});
+
 test('a share of 0 (birthday) has nothing to pay', () => {
   throwsCode(() => checkPayment(billOuting(), 'omar', share(0), 0), 409, 'NOTHING_TO_PAY');
 });
@@ -236,4 +246,61 @@ test('the old simulated endpoint is switched off (410 GONE)', async () => {
   await handler(req, res);
   assert.equal(status, 410);
   assert.equal(json.error, 'GONE');
+});
+
+// Change #28: a venue that takes full payment. You (koshari 100 EGP) and
+// Sara (pizza 200 EGP): subtotal 300, service 36, VAT 47 = 383 EGP. The
+// venue's app froze the shares when it accepted: You 128, Sara 255.
+function fullOuting(extra = {}) {
+  return {
+    name: 'Rooftop lunch',
+    organizerId: 'you',
+    status: 'deposits',
+    venueId: 'sakia',
+    venue: {
+      id: 'sakia',
+      name: 'Sakia Rooftop',
+      needsPreorder: true,
+      paymentPolicy: 'full',
+      deposit: 0,
+      menu: { koshari: { price: 10000 }, pizza: { price: 20000 } },
+    },
+    members: { you: { position: 0 }, sara: { position: 1 } },
+    joined: { sara: true },
+    orders: { you: { koshari: 1 }, sara: { pizza: 1 } },
+    prepay: { you: 12800, sara: 25500 },
+    ...extra,
+  };
+}
+
+test('full payment: each member pays their frozen pre-order share', () => {
+  assert.equal(checkPayment(fullOuting(), 'you', deposit(12800), 0), 12800);
+  assert.equal(checkPayment(fullOuting(), 'sara', deposit(25500), 0), 25500);
+  throwsCode(() => checkPayment(fullOuting(), 'you', deposit(20000), 0), 422, 'AMOUNT_MISMATCH');
+});
+
+test('full payment: shares that do not add up to the pre-order are refused', () => {
+  const o = fullOuting({ prepay: { you: 10000, sara: 25500 } });
+  throwsCode(() => checkPayment(o, 'you', deposit(10000), 0), 409, 'BAD_PREPAY');
+});
+
+test('full payment: a member with nothing to pay before gets 409', () => {
+  // Sara's birthday: You pays the whole 383 EGP.
+  const o = fullOuting({ prepay: { you: 38300, sara: 0 } });
+  throwsCode(() => checkPayment(o, 'sara', deposit(0), 0), 409, 'NOTHING_TO_PAY');
+  assert.equal(checkPayment(o, 'you', deposit(38300), 0), 38300);
+});
+
+test('pay at the venue: nothing can be paid before, even with a deposit amount saved', () => {
+  const o = billOuting({
+    status: 'deposits',
+    venue: { id: 'cafe-nile', deposit: 20000, paymentPolicy: 'none' },
+  });
+  throwsCode(() => checkPayment(o, 'you', deposit(20000), 0), 409, 'NOTHING_TO_PAY');
+});
+
+test('full payment: the last share books the outing; zero shares count as paid', () => {
+  const o = fullOuting({ prepay: { you: 38300, sara: 0 }, depositsPaid: { you: true } });
+  assert.deepEqual(nextStatus(o, 'deposit'), { from: 'deposits', to: 'confirmed' });
+  assert.equal(nextStatus(fullOuting({ depositsPaid: { you: true } }), 'deposit'), null);
 });

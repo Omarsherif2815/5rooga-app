@@ -289,7 +289,7 @@ void main() {
           isA<BackendException>().having(
             (e) => e.message,
             'message',
-            contains('books without them'),
+            contains('You can pay by InstaPay'),
           ),
         ),
       );

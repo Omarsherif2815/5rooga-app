@@ -109,13 +109,17 @@ List<Todo> todosFor(List<Outing> outings) {
           );
         }
       case OutingStage.deposits:
-        if (!o.hasPaidDeposit(me)) {
+        if (o.hasPendingDeposit(me)) {
+          // Sent by InstaPay: nothing to do until the venue confirms it.
+        } else if (!o.hasPaidDeposit(me)) {
           todos.add(
             Todo(
               kind: TodoKind.deposit,
               outingId: o.id,
-              title: 'Pay your deposit for ${o.name}',
-              subtitle: '${o.depositAmount.format()} to ${o.venueName}.',
+              title: o.paysInFull
+                  ? 'Pay your share for ${o.name}'
+                  : 'Pay your deposit for ${o.name}',
+              subtitle: '${o.prepaymentOf(me).format()} to ${o.venueName}.',
             ),
           );
         } else if (o.isOrganizer && o.goingIds.every(o.hasPaidDeposit)) {

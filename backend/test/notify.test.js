@@ -100,6 +100,12 @@ test('the venue manager hears about the bookings at their venue (#24)', () => {
   canTrigger('cashPending', insta, ctx('ali'));
   assert.deepEqual(recipients('cashPending', insta, ctx('ali')), ['m1']);
   assert.equal(message('cashPending', insta, 'o1', ctx('ali')).body, 'Ali will pay by InstaPay for Friday dinner.');
+  // A deposit sent by InstaPay (#29) too.
+  const deposit = outing({ status: 'deposits', depositsPending: { ali: true } });
+  canTrigger('cashPending', deposit, ctx('ali'));
+  assert.deepEqual(recipients('cashPending', deposit, ctx('ali')), ['m1']);
+  assert.equal(message('cashPending', deposit, 'o1', ctx('ali')).body, 'Ali sent the deposit for Friday dinner by InstaPay.');
+  throwsCode(() => canTrigger('cashPending', deposit, ctx('sara')), 409, 'WRONG_STATE');
   // The last online share settles the bill: the organizer and the manager hear it.
   const settled = outing({ status: 'settled' });
   assert.deepEqual(recipients('settled', settled, { uid: 'sara', manager: 'm1', to: [], internal: true }), ['you', 'm1']);

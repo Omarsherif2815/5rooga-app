@@ -346,9 +346,8 @@ class _VenueCard extends StatelessWidget {
               .reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
     final facts = [
       if (venue.needsPreorder) 'Order ahead in the app',
-      venue.needsDeposit
-          ? 'Deposit ${venue.deposit.format()} per person'
-          : 'No deposit',
+      // What guests pay before the booking (#28).
+      venue.policyLabel,
       if (cheapest != null) 'Menu from ${cheapest.format()}',
     ];
 

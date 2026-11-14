@@ -17,44 +17,45 @@ import '../helpers.dart';
 import '../providers/outings_live_test.dart'
     show SharedDb, pendingJson, phone, seeded, settle;
 
-/// Change #19: Card · InstaPay · Cash on the bill.
+/// Change #19: Card · InstaPay · Cash on the bill; #29: asked first.
 void main() {
   Finder payButton() => find.byType(FilledButton);
   String payLabel(WidgetTester tester) =>
       ((tester.widget<FilledButton>(payButton()).child!) as Text).data!;
 
-  testWidgets('the bill offers Card, InstaPay and Cash', (tester) async {
+  // Change #29: the Pay button asks first, then the matching step opens.
+  Future<void> choose(WidgetTester tester, String method) async {
+    await tester.tap(payButton());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(method));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the bill asks Card, InstaPay or Cash first', (tester) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
-    await tester.tap(find.text('Change'));
+    await tester.tap(payButton());
     await tester.pumpAndSettle();
 
+    expect(find.text('How do you want to pay?'), findsOneWidget);
     expect(find.text('Card'), findsOneWidget);
     expect(find.text('InstaPay'), findsOneWidget);
-    expect(find.text('Cash'), findsOneWidget);
+    expect(find.text('Cash at the venue'), findsOneWidget);
 
     await tester.tap(find.text('InstaPay'));
     await tester.pumpAndSettle();
-    final points = tester.widget<Switch>(find.byType(Switch));
-    expect(points.value, isFalse, reason: 'points are for card only');
-    expect(points.onChanged, isNull);
-    // The demo venue has an InstaPay address.
+    // The InstaPay step: the demo venue's address and the full share
+    // (points are for card only).
+    expect(find.text('Pay by InstaPay'), findsOneWidget);
     expect(find.textContaining('cafenile@instapay'), findsOneWidget);
+    expect(find.textContaining('Send 780 EGP'), findsOneWidget);
     expect(find.byTooltip('Copy the InstaPay address'), findsOneWidget);
-    expect(payLabel(tester), 'Paid 780 EGP by InstaPay');
   });
 
   testWidgets('InstaPay stays pending until the venue confirms', (
     tester,
   ) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
-    await tester.tap(find.text('Change'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('InstaPay'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(payButton());
-    await tester.pumpAndSettle();
-    expect(find.text('Paid by InstaPay?'), findsOneWidget);
+    await choose(tester, 'InstaPay');
     await tester.tap(find.text('Yes, I sent it'));
     await tester.pumpAndSettle();
 
@@ -113,10 +114,7 @@ void main() {
     );
     final quote = payments.quote('-N4');
     final amount = quote.amountToPay.format();
-    expect(find.textContaining('Paying by card'), findsOneWidget);
-
-    await tester.tap(payButton());
-    await tester.pumpAndSettle();
+    await choose(tester, 'Card');
     expect(find.textContaining("Opens Paymob's card page"), findsOneWidget);
     await tester.runAsync(() async {
       await tester.tap(find.text('Pay $amount'));

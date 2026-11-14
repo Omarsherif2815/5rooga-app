@@ -11,9 +11,12 @@ void main() {
   Switch pointsSwitch(WidgetTester tester) =>
       tester.widget<Switch>(find.byType(Switch));
 
-  // The payment options are folded into one line until you tap Change.
-  Future<void> openOptions(WidgetTester tester) async {
-    await tester.tap(find.text('Change'));
+  // Change #29: the Pay button first asks how to pay.
+  Future<void> choose(WidgetTester tester, String method) async {
+    await tester.tap(payButton());
+    await tester.pumpAndSettle();
+    expect(find.text('How do you want to pay?'), findsOneWidget);
+    await tester.tap(find.text(method));
     await tester.pumpAndSettle();
   }
 
@@ -33,11 +36,9 @@ void main() {
     expect(find.text('645 EGP'), findsOneWidget);
     expect(find.text('0 EGP'), findsOneWidget);
     expect(find.text('Not paid'), findsOneWidget);
-    expect(find.text('Paying by card · using 200 points'), findsOneWidget);
-    await openOptions(tester);
     expect(find.text('Use 200 points (−20 EGP)'), findsOneWidget);
-    expect(find.text('Balance 240 points'), findsOneWidget);
-    expect(payLabel(tester), 'Pay 760 EGP · earn 76 points');
+    expect(find.text('Card only · balance 240 points'), findsOneWidget);
+    expect(payLabel(tester), 'Pay 780 EGP');
     expect(tester.takeException(), isNull);
   });
 
@@ -47,45 +48,40 @@ void main() {
     expect(find.text('Paid by card'), findsOneWidget);
   });
 
-  testWidgets('turning points off pays the full share', (tester) async {
+  testWidgets('the method sheet offers Card, InstaPay and Cash', (
+    tester,
+  ) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
-    await openOptions(tester);
 
-    await tester.tap(find.byType(Switch));
+    await tester.tap(payButton());
     await tester.pumpAndSettle();
 
-    expect(pointsSwitch(tester).value, isFalse);
-    expect(payLabel(tester), 'Pay 780 EGP · earn 78 points');
-
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-    expect(payLabel(tester), 'Pay 760 EGP · earn 76 points');
+    expect(find.text('How do you want to pay?'), findsOneWidget);
+    expect(find.text('Card'), findsOneWidget);
+    expect(
+      find.text('760 EGP with 200 points · earn 76 points'),
+      findsOneWidget,
+    );
+    expect(find.text('InstaPay'), findsOneWidget);
+    expect(find.text('Cash at the venue'), findsOneWidget);
   });
 
-  testWidgets('Cash turns points off and disables the switch', (tester) async {
+  testWidgets('turning points off pays the full share', (tester) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
-    await openOptions(tester);
 
-    await tester.tap(find.text('Cash'));
-    await tester.pumpAndSettle();
-
-    expect(pointsSwitch(tester).value, isFalse);
-    expect(pointsSwitch(tester).onChanged, isNull);
-    expect(find.text('Points work with card payments only'), findsOneWidget);
-    expect(payLabel(tester), 'Pay 780 EGP in cash');
-
-    // Back to card: points stay off until switched on again.
-    await tester.tap(find.text('Card'));
+    await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(pointsSwitch(tester).value, isFalse);
-    expect(payLabel(tester), 'Pay 780 EGP · earn 78 points');
+
+    await choose(tester, 'Card');
+    expect(find.text('Pay 780 EGP'), findsWidgets);
+    expect(find.text('+78'), findsOneWidget);
   });
 
   testWidgets('paying by card (demo) marks You as paid', (tester) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
 
-    await tester.tap(payButton());
-    await tester.pumpAndSettle();
+    await choose(tester, 'Card');
 
     // A confirmation sheet shows the breakdown first.
     expect(find.text('Pay your share by card?'), findsOneWidget);
@@ -98,19 +94,15 @@ void main() {
     expect(tester.widget<FilledButton>(payButton()).onPressed, isNull);
     expect(find.text('Paid 760 EGP. You earned 76 points.'), findsOneWidget);
     expect(find.text('Not paid'), findsNothing);
-    // 240 − 200 used + 76 earned.
-    // 240 − 200 + 76 = 116 points; the options are folded away once paid.
-    expect(find.text('Change'), findsNothing);
+    // The points switch goes once paid.
+    expect(find.byType(Switch), findsNothing);
   });
 
   testWidgets('paying in cash leaves it pending', (tester) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
-    await openOptions(tester);
 
-    await tester.tap(find.text('Cash'));
-    await tester.pumpAndSettle();
-    await tester.tap(payButton());
-    await tester.pumpAndSettle();
+    await choose(tester, 'Cash at the venue');
+    expect(find.text('Pay in cash?'), findsOneWidget);
     await tester.tap(find.text('Yes, cash'));
     await tester.pumpAndSettle();
 
@@ -121,13 +113,12 @@ void main() {
   testWidgets('cancelling the confirmation pays nothing', (tester) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
 
-    await tester.tap(payButton());
-    await tester.pumpAndSettle();
+    await choose(tester, 'Card');
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
     expect(find.text('Not paid'), findsOneWidget);
-    expect(payLabel(tester), 'Pay 760 EGP · earn 76 points');
+    expect(payLabel(tester), 'Pay 780 EGP');
   });
 
   testWidgets('the receipt button lists the items', (tester) async {

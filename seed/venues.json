@@ -5,8 +5,10 @@
     "kind": "restaurant",
     "needsPreorder": true,
     "deposit": 20000,
+    "paymentPolicy": "deposit",
     "lat": 30.0609,
     "lng": 31.2234,
+    "instapay": "cafenile@instapay",
     "hours": {
       "mon": {
         "open": "12:00",
@@ -42,8 +44,9 @@
     "name": "Sakia Rooftop",
     "area": "Garden City",
     "kind": "cafe",
-    "needsPreorder": false,
+    "needsPreorder": true,
     "deposit": 0,
+    "paymentPolicy": "full",
     "lat": 30.0366,
     "lng": 31.2317,
     "hours": {
@@ -83,6 +86,7 @@
     "kind": "bowling",
     "needsPreorder": false,
     "deposit": 15000,
+    "paymentPolicy": "deposit",
     "lat": 29.9602,
     "lng": 31.2569,
     "hours": {
@@ -122,6 +126,7 @@
     "kind": "padel",
     "needsPreorder": false,
     "deposit": 10000,
+    "paymentPolicy": "deposit",
     "lat": 30.0665,
     "lng": 31.216,
     "hours": {
@@ -161,6 +166,7 @@
     "kind": "escapeRoom",
     "needsPreorder": false,
     "deposit": 25000,
+    "paymentPolicy": "deposit",
     "lat": 30.0911,
     "lng": 31.3225,
     "hours": {
@@ -200,6 +206,7 @@
     "kind": "escapeRoom",
     "needsPreorder": false,
     "deposit": 20000,
+    "paymentPolicy": "deposit",
     "lat": 30.0074,
     "lng": 31.4913,
     "hours": {

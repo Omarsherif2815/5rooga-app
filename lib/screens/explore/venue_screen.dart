@@ -254,12 +254,14 @@ class _RulesCard extends StatelessWidget {
       venue.needsPreorder
           ? (Icons.receipt_long_outlined, 'Everyone orders ahead in the app')
           : (Icons.storefront_outlined, 'Order when you get there'),
-      venue.needsDeposit
-          ? (
-              Icons.account_balance_wallet_outlined,
-              'Deposit ${venue.deposit.format()} per person to book',
-            )
-          : (Icons.account_balance_wallet_outlined, 'No deposit'),
+      (
+        Icons.account_balance_wallet_outlined,
+        venue.needsDeposit
+            ? 'Deposit ${venue.deposit.format()} per person to book'
+            : venue.paysInFull
+            ? 'Pay in full before: everyone pays their pre-order share'
+            : 'Pay at the venue',
+      ),
       if (prices.isNotEmpty)
         (
           Icons.restaurant_menu_outlined,

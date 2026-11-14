@@ -195,22 +195,6 @@ class BackendApi {
     if (status != 200) throw _error(status, json, "Couldn't send the update.");
   }
 
-  /// Asks the backend to push "Test notification" to the signed-in user's
-  /// own phones (`POST /api/notify/test`). Returns how many saved phones it
-  /// [tried] and how many [succeeded]. Throws like [startCardPayment].
-  Future<({int tried, int succeeded})> sendTestPush() async {
-    final (status, json) = await _post(
-      '/api/notify/test',
-      {},
-      const Duration(seconds: 10),
-    );
-    if (status != 200) throw _error(status, json, "Couldn't send the test.");
-    return (
-      tried: (json['tried'] as num?)?.toInt() ?? 0,
-      succeeded: (json['succeeded'] as num?)?.toInt() ?? 0,
-    );
-  }
-
   /// Sends a friend request to [toUid] (`POST /api/friends/request`). The
   /// server writes `friendRequests/{toUid}/{me}` and tells them (inbox and
   /// push). Throws like [startCardPayment].

@@ -863,6 +863,39 @@ void bookingTests() {
     expect(youssef.byId('-N4').tableLabel, 'table 4');
   });
 
+  test(
+    'full payment: the shares are frozen from the database orders',
+    () async {
+      final full = FakeData.cafeNile.copyWith(
+        paymentPolicy: PaymentPolicy.full,
+      );
+      final db = seeded('-N4', {
+        ...pendingJson(),
+        'venue': {...full.toFullJson(), 'id': full.id},
+      });
+      final venue = await venuePhone(db);
+      // Sara changes her order just before the venue taps Accept: the
+      // manager's copy hasn't caught up yet.
+      db.apply({
+        'outings/-N4/orders/sara': {'shawarma': 2},
+      });
+      expect(venue.byId('-N4').orders['sara'], {'shawarma': 1});
+      expect(await venue.acceptBooking('-N4'), isTrue);
+
+      final fresh = Outing.fromJson(
+        '-N4',
+        db.at('outings/-N4')! as Map<String, Object?>,
+        currentUserId: 'youssef',
+      );
+      final frozen = db.writes.single['outings/-N4/prepay']! as Map;
+      expect(
+        frozen.values.fold<int>(0, (sum, v) => sum + (v as int)),
+        Money.sum(fresh.fullPrepayments.values).piastres,
+        reason: "Sara's second shawarma is in the frozen shares",
+      );
+    },
+  );
+
   test('accepting without a table writes only the status', () async {
     final db = seeded('-N4', pendingJson());
     final venue = await venuePhone(db);

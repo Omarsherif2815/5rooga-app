@@ -15,6 +15,23 @@ enum VenueKind {
   final String label;
 }
 
+/// What guests pay before the booking is final (change #28). Stored at
+/// `venues/{id}/paymentPolicy` by [name].
+enum PaymentPolicy {
+  /// Nothing before: everyone pays the bill at the end.
+  none('Pay at the venue'),
+
+  /// A fixed amount per person ([Venue.deposit]) once the venue accepts.
+  deposit('Deposit'),
+
+  /// Each person pays their whole share of the pre-order once the venue
+  /// accepts. Only extras ordered at the table are left at the end.
+  full('Full payment');
+
+  const PaymentPolicy(this.label);
+  final String label;
+}
+
 /// A place the group can go to.
 class Venue {
   const Venue({
@@ -30,6 +47,7 @@ class Venue {
     this.photoUrl,
     this.hours,
     this.instapay,
+    this._paymentPolicy, // passed as `paymentPolicy:`
   });
 
   final String id;
@@ -60,10 +78,35 @@ class Venue {
   /// a phone number). Null when the venue hasn't set one.
   final String? instapay;
 
+  final PaymentPolicy? _paymentPolicy;
+
+  /// What guests pay before the booking. Venues saved before change #28
+  /// have none stored: a deposit then means [PaymentPolicy.deposit].
+  PaymentPolicy get paymentPolicy =>
+      _paymentPolicy ??
+      (deposit.isPositive ? PaymentPolicy.deposit : PaymentPolicy.none);
+
   /// True when the venue is open at [time] (see [isOpenAt]).
   bool isOpen(DateTime time) => isOpenAt(hours, time);
 
-  bool get needsDeposit => deposit.isPositive;
+  /// True when everyone pays [deposit] once the venue accepts.
+  bool get needsDeposit =>
+      paymentPolicy == PaymentPolicy.deposit && deposit.isPositive;
+
+  /// True when everyone pays their whole pre-order share once the venue
+  /// accepts. Without a pre-order there is nothing to pay before.
+  bool get paysInFull => paymentPolicy == PaymentPolicy.full && needsPreorder;
+
+  /// True when guests pay something after the venue accepts and before
+  /// the outing is booked (the outing's "Deposits" step).
+  bool get paysBefore => needsDeposit || paysInFull;
+
+  /// The policy in a few words, for Explore and New outing.
+  String get policyLabel => needsDeposit
+      ? '${deposit.format()} deposit'
+      : paysInFull
+      ? 'Pay in full before'
+      : 'Pay at the venue';
   bool get hasMenu => menu.isNotEmpty;
 
   MenuItem menuItem(String id) => menu.firstWhere((m) => m.id == id);
@@ -101,6 +144,13 @@ class Venue {
       instapay: (json['instapay'] as String?)?.trim().isEmpty ?? true
           ? null
           : (json['instapay'] as String).trim(),
+      paymentPolicy: json['paymentPolicy'] == null
+          ? null
+          : enumByName(
+              PaymentPolicy.values,
+              json['paymentPolicy'],
+              PaymentPolicy.none,
+            ),
     );
   }
 
@@ -125,6 +175,7 @@ class Venue {
     'kind': kind.name,
     'needsPreorder': needsPreorder,
     'deposit': deposit.piastres,
+    'paymentPolicy': paymentPolicy.name,
     'lat': ?lat,
     'lng': ?lng,
     'photoUrl': ?photoUrl,
@@ -160,6 +211,7 @@ class Venue {
     String? photoUrl,
     Map<String, DayHours>? hours,
     String? instapay,
+    PaymentPolicy? paymentPolicy,
   }) {
     return Venue(
       id: id,
@@ -177,6 +229,7 @@ class Venue {
       instapay: instapay == null
           ? this.instapay
           : (instapay.trim().isEmpty ? null : instapay.trim()),
+      paymentPolicy: paymentPolicy ?? _paymentPolicy,
     );
   }
 }

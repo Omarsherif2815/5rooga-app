@@ -15,6 +15,16 @@ abstract final class FakeData {
   /// The current user's friends, who can be invited to an outing.
   static const friends = [sara, omar, ali, mariam];
 
+  /// Everyone's mobile number, which the venue sees on a booking
+  /// (change #31). Youssef's is also on his demo profile.
+  static const phones = {
+    'youssef': '01012345678',
+    'sara': '01123456789',
+    'ali': '01234567890',
+    'omar': '01598765432',
+    'mariam': '01055501234',
+  };
+
   static const cafeNile = Venue(
     id: 'cafe-nile',
     hours: _restaurantHours,
@@ -113,6 +123,10 @@ abstract final class FakeData {
     lat: 30.0366,
     lng: 31.2317,
     kind: VenueKind.cafe,
+    // Everyone orders ahead and pays their whole share before the booking
+    // (change #28).
+    needsPreorder: true,
+    paymentPolicy: PaymentPolicy.full,
     menu: [
       MenuItem(
         id: 'tea',
@@ -272,6 +286,9 @@ abstract final class FakeData {
     },
     ordersConfirmed: const {'youssef', 'sara', 'omar', 'ali'},
     depositsPaid: const {'sara', 'ali'},
+    // Omar sent his by InstaPay; Café Nile (the demo manager) still has to
+    // confirm it.
+    depositsPending: const {'omar'},
     paymentStatuses: const {
       'youssef': PaymentStatus.notPaid,
       'sara': PaymentStatus.cashPending,
@@ -326,6 +343,8 @@ abstract final class FakeData {
     venue: strikeAlley,
     hasJoined: false,
     depositsPaid: const {'mariam'},
+    // Sara sent hers by InstaPay; Strike Alley still has to confirm it.
+    depositsPending: const {'sara'},
   );
 
   static final outings = [fridayDinner, padelDoubles, escapeRoom, bowlingNight];

@@ -7,11 +7,12 @@ import '../helpers.dart';
 import 'outings_live_test.dart'
     show FakeOutingsApi, pendingJson, phone, seeded, session, settle;
 
-/// Live fixes from the phase 4 review: no backend yet (deposits), the
+/// Live fixes from the phase 4 review: deposits are needed to book, the
 /// organizer acting as the venue, and the closed bill being final.
 void main() {
-  test('no backend: the organizer books without deposits', () async {
-    // Nobody could pay a deposit (no online payments yet).
+  test('the organizer cannot book while deposits are missing', () async {
+    // Without card payments the deposits are sent by InstaPay (#29), so
+    // there is no booking without them.
     final db = seeded('-N5', {
       ...pendingJson(),
       'status': 'deposits',
@@ -22,11 +23,7 @@ void main() {
     youssef.confirmBooking('-N5');
     await youssef.pendingWrites;
     expect(db.writes, isEmpty, reason: 'deposits are still missing');
-
-    youssef.confirmBooking('-N5', withoutDeposits: true);
-    await youssef.pendingWrites;
-    expect(db.writes.single, {'outings/-N5/status': 'confirmed'});
-    expect(youssef.byId('-N5').status, OutingStatus.confirmed);
+    expect(youssef.byId('-N5').status, OutingStatus.deposits);
   });
 
   test('who pays 0 is locked once the bill is closed', () async {

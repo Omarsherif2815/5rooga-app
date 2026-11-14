@@ -53,8 +53,11 @@ users/{uid}                                   owner read/write only
   username: "youssef"                          3-20 of a-z 0-9 _, unique via usernames/
   photoUrl?: "https://res.cloudinary.com/<cloud>/image/upload/.../rooga/profiles/x.jpg"
   venueId?: "cafe-nile"                        managers only; set by the admin with venueManagers
+  phone?: "01012345678"                        members (#31): Egyptian mobile, asked after sign-up;
+                                               the manager of a venue they booked may read it
+  diet?, favourites/{kind}: true               optional (Edit profile / Complete your profile)
   createdAt: "2026-11-15T18:02:11.000Z"
-  inboxSeenAt?: "2026-12-06T10:00:00.000Z"     last time the Notifications screen opened
+  inboxSeenAt?: "2026-12-06T10:00:00.000Z"     last "Mark all as read" (newest update's time)
   friends/{friendUid}: { name: "Sara" }        two-way, written by the backend on accept
   blocked/{otherUid}: { name }                 people I blocked (#11)
   fcmTokens/{token}: true                      phase 5 (the plan's path)
@@ -63,9 +66,16 @@ usernames/{name}: uid                         one account per username
 friendRequests/{toUid}/{fromUid}: { name, username, at }   written by the backend
 
 venueManagers/{venueId}: managerUid           set by the admin (no claiming in the app)
+venueGuests/{venueId}/{uid}: outingId         NEW (#31): written by that venue's manager when the
+                                               booking opens; valid only if uid joined (or
+                                               organizes) that outing at that venue, didn't say no,
+                                               and the venue accepted it (deposits, confirmed,
+                                               billClosed); lets the manager read users/{uid}/phone
+                                               while that outing is still in one of those steps
 
 venues/{venueId}                              signed-in read; that venue's manager writes
   name, area, kind, needsPreorder, deposit (piastres)
+  paymentPolicy: "none"|"deposit"|"full"      NEW (#28); missing = "deposit" if deposit > 0, else "none"
   lat: 30.0609, lng: 31.2234                  NEW (phase 2; doubles are fine, not money)
   photoUrl?                                   NEW, optional cover photo
 
@@ -84,7 +94,13 @@ outings/{outingId}                            id = client-generated push id (lib
   votes/{uid}: venueId
   orders/{uid}/{dishId}: qty      sharedOrders/{uid}/{dishId}: qty
   ordersConfirmed/{uid}: true
-  depositsPaid/{uid}: true                    phase 3: the member; phase 4+: backend only
+  depositsPaid/{uid}: true                    phase 3: the member; phase 4+: backend only (card),
+                                              or the venue manager confirming an InstaPay deposit (#29)
+  depositsPending/{uid}: true                 #29: the member sent their deposit by InstaPay
+                                              (only while deposits); the manager confirms it
+  prepay/{uid}: piastres                      #28 full payment: each going member's whole pre-order
+                                              share, frozen by the venue manager's app on accept
+                                              (only while pendingVenue); 0 = nothing to pay before
   paymentStatuses/{uid}: "cashPending"|"instapayPending"|"paidOnline"|"paidCash"|"paidInstapay"
                                               absent = notPaid
   payments/{uid}/{kind}: {...}                kind = "share" | "deposit"; backend only (§7.1)
@@ -445,18 +461,33 @@ they already have.
 Session storage is plain SharedPreferences, as the plan says; the report notes that
 `flutter_secure_storage` would be the production choice.
 
-**Screens.** `AuthFormScreen` (`/auth`, `lib/screens/welcome/auth_form_screen.dart`) opens on
-**Sign in**; "Create account" makes a **member** account (name, username, email, password). Managers
+**Screens.** `AuthFormScreen` (`/auth`, `lib/screens/welcome/auth_form_screen.dart`) shows only
+**Sign in** (email, password, Forgot password?); the link "Don't have an account? Create new account"
+at the end of the card opens `SignUpScreen` (`/sign-up`, `sign_up_screen.dart`), which makes a
+**member** account (name, username with availability, email, password + confirm) and links back with
+"Already have an account? Sign in". Shared pieces are in `auth_widgets.dart`. Managers
 can't sign up: the admin makes their account and links it to the venue (`venueManagers/{venueId}` and
 `users/{uid}/venueId`, see `tool/`). In the demo the screen shows "Try the demo" buttons instead.
+
+**Complete your profile (#31).** `CompleteProfileScreen` (`/complete-profile`,
+`complete_profile_screen.dart`) comes right after sign-up: the mobile (required, Egyptian
+`01[0125]` + 8 digits, `AppUser.mobilePattern`), photo, favourite places and dietary notes
+(optional). `AuthProvider.needsMobile` is true for a member whose profile has no valid mobile (set
+by `signUp`, `signIn`, `completeProfile` and `syncProfile`, so older members are asked once too);
+`saveMobile` PATCHes `users/{uid}` and clears it. The page has no Back, only Sign out. The
+manager's booking detail lists the guests with their mobile and a **Call** button (`tel:` via
+`url_launcher`); `UsersApi.guestPhone` writes `venueGuests/{venueId}/{uid}` first, then reads
+`users/{uid}/phone`.
 
 **Route guards.** `onGenerateRoute(RouteSettings s, {AuthProvider? auth})`. With `auth == null` or a
 demo session there are no guards. `guardRoute`:
 
 | Situation | Page opened |
 |---|---|
-| signed out, or the profile step still open | `/auth` |
-| signed in, route `/auth` | role home (`/` or `/manage`) |
+| signed out, route `/sign-up` | `/sign-up` |
+| signed out (any other route), or the profile step still open | `/auth` |
+| member without a valid mobile (`needsMobile`) | `/complete-profile` |
+| signed in, route `/auth`, `/sign-up` or `/complete-profile` | role home (`/` or `/manage`) |
 | `/manage*` and not a manager | `/` |
 | member-only route opened by a manager | `/manage` |
 
@@ -572,12 +603,26 @@ deposit paid); then it applies the points it quoted. Paymob's "transaction proce
 id in `paymobTransactions/{id}`) records the payment with §7.1's `payOnline()`. The webhook reads
 what was paid (outing, member, kind, points used) from `paymobOrders/{Paymob order id}`, saved by
 `/start`, because the signed `order.id` is trusted and `merchant_order_id` is not. If the backend
-answers `PAYMOB_NOT_SET_UP`, the app turns card off, so on a deposit outing the organizer books
-without deposits. The simulated
+answers `PAYMOB_NOT_SET_UP`, the app turns card off (Card is greyed out; deposits are sent by
+InstaPay). Paymob gets the member's mobile in the international `+20…` format. The simulated
 `/api/payments/online` itself answers 410. InstaPay has no API: the member marks
 `instapayPending`, the venue confirms it like cash (`paidInstapay`), and the venue's optional
 `venues/{id}/instapay` address is shown on the bill. Points are for card payments only. Demo mode
 keeps a fake, instant card payment.
+
+**Choose how to pay first (change #29).** Whenever a payment is due, the Pay button opens "How do
+you want to pay?" (`lib/widgets/pay_method_sheet.dart`) and then the matching step: Card (the
+confirmation, then Paymob), InstaPay (the venue's address, "Yes, I sent it") or Cash at the venue.
+Cash is offered only for the final bill: nothing is paid before the booking at a "Pay at the venue"
+venue. A deposit or full prepayment sent by InstaPay is saved at `depositsPending/{uid}`; the
+venue's manager taps **Confirm InstaPay** on the booking, which writes `depositsPaid/{uid}` and
+removes the pending mark, and after the last deposit moves the outing `deposits → confirmed`
+(the rules allow the manager that move). **Not received** removes the pending mark instead, so
+the member can pay again. Sending it tells the manager (event `cashPending`). The backend's
+`/start` refuses a card deposit that is already pending by InstaPay (409 `ALREADY_PAID`); a card
+page opened before still counts when Paymob says it was paid, and the webhook then removes the
+pending mark. When the venue accepts at a full-payment venue, its app freezes `prepay` from a
+fresh read of the outing, not from its own copy.
 
 Shared files in `backend/`:
 
@@ -587,7 +632,7 @@ Shared files in `backend/`:
 | `lib/http.js` | `handle(fn)`: POST only (405), JSON body, errors as `{ "error": "CODE", "message": "..." }` |
 | `lib/points.js` | port of `points.dart`: `pointsEarned(piastres) = floor(piastres / 1000)`; `discountFor(points) = points / 100 * 1000`; `redeemable(share, balance)` |
 | `lib/outingFlow.js` | `goingIds(outing)`, `awaitedIds(outing)` (members − declined, like `Outing.awaitedIds`), `allDepositsPaid(outing)` (**over `awaitedIds`**, so a pending invitee holds the automatic step up, as in the app), `allSettled(outing)` |
-| `lib/gemini.js` | `askJson(prompt, schema)` with `@google/genai`, models `GEMINI_MODEL` (if set), then `gemini-2.5-flash`, then `gemini-2.0-flash` (next only on a 404; logs which answered; all 404 → 502 `AI_NO_MODEL`), `responseMimeType: "application/json"`, `responseSchema`, `temperature: 0`, 15 s timeout |
+| `lib/gemini.js` | `askJson(prompt, schema)` with `@google/genai`, models `GEMINI_MODEL` (if set), then `gemini-2.5-flash` (or the model picked earlier); on a 404 it calls `models.list`, picks the newest "flash" model with `generateContent`, keeps it in memory and retries once; logs which answered; still 404 → 502 `AI_NO_MODEL`, `responseMimeType: "application/json"`, `responseSchema`, `temperature: 0`, 15 s timeout |
 | `lib/notify.js` | event table, recipients, inbox writes, FCM send, dead-token cleanup |
 | `test/*.test.js` | `node --test`, pure functions only |
 
@@ -618,7 +663,11 @@ Steps:
      (> 0); `pointsUsed % 100 == 0`, `pointsUsed <= redeemable(share, balance)`;
      `amount == share − discountFor(pointsUsed)`.
    - `deposit`: `status == deposits`; not in `depositsPaid`; `pointsUsed == 0`;
-     `amount == venue.deposit` (from the outing's frozen venue copy).
+     `amount` = what is due before the booking by the venue's `paymentPolicy` (#28, outing's frozen
+     venue copy): `deposit` → `venue.deposit`; `full` (needs a pre-order) → `prepay[uid]`, after
+     checking that `prepay` adds up to the pre-order total of those members (items + service +
+     VAT, each rounded to whole EGP; else 409 `BAD_PREPAY`); `none` → 409 `NOTHING_TO_PAY`. At a
+     full-payment venue, `allDepositsPaid` counts a member with `prepay` 0 (or none) as paid.
 3. **One atomic multi-path update** (as in the plan): share → `paymentStatuses/{uid} = "paidOnline"`,
    deposit → `depositsPaid/{uid} = true`; `pointsHistory/{uid}/{outingId}_{kind}` = `{points: earned,
    label: outing name, outingId, at: ISO}` and, if points were used, `pointsHistory/{uid}/{outingId}_{kind}_discount`
@@ -705,7 +754,7 @@ proposal's 9 events (user step, phase 5), plus 2 for the venue manager (#24):**
 | 4 | bookingAccepted | venue manager (organizer if none) | `confirmed` | going members | /outing |
 | 5 | bookingRejected | venue manager | `rejected` | going members (with reason) | /outing |
 | 6 | billClosed | organizer | `billClosed` | members with `toPay > 0` − caller, venue manager | /bill |
-| 7 | cashPending | member | own status `cashPending` or `instapayPending` | venue manager | /manage/booking |
+| 7 | cashPending | member | own status `cashPending` or `instapayPending`, or own deposit pending by InstaPay (#29) | venue manager | /manage/booking |
 | 8 | cashConfirmed | venue manager | `to`'s status `paidCash` | `to` | /bill |
 | 9 | settled | manager, or internal | `settled` | organizer, venue manager (if not the caller) | /bill |
 | 10 | memberDeclined | the member who declined | declined, venue has the request | venue manager | /manage/booking |
@@ -723,8 +772,8 @@ calls notify fire-and-forget after its own write succeeded; a failure never bloc
 
 `POST /api/notify/test` (#21): signed-in caller, empty body. Pushes "Test notification" (route
 `/notifications`) to the caller's own `fcmTokens` only, writes no inbox entry, and answers
-`{ ok, tried, succeeded }`. The Notifications screen's app bar has "Send me a test notification"
-(live mode with a backend) that calls it and shows the result in a SnackBar.
+`{ ok, tried, succeeded }`. It stays for debugging only: the app has no button for it (#32 replaced
+it with "Mark all as read").
 
 **Vercel env vars** (never in `.env` or the repo): `FIREBASE_SERVICE_ACCOUNT` (whole JSON on one line),
 `DATABASE_URL`, `GEMINI_API_KEY`, optional `GEMINI_MODEL`.
@@ -901,7 +950,9 @@ Run the Rules Playground checks in P6-T3 (member, manager, stranger).
   `openFromPayload`.
 - **Notifications screen** (`/notifications`, the bell on Home): `NotificationsProvider` `load()`
   (GET `notifications/{uid}`, newest 50), `unreadCount` (entries with `at > user.inboxSeenAt`),
-  `markSeen()` (one PATCH of `users/{uid}/inboxSeenAt` when the screen opens).
+  `isUnread(n)`, `markAllRead()` (#32: the app bar's "Mark all as read"; one PATCH of
+  `users/{uid}/inboxSeenAt`, only when something is unread). Opening the screen only reloads; unread
+  updates show "New" until the user marks all as read.
 
 ---
 

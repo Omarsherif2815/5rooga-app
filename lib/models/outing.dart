@@ -155,6 +155,8 @@ class Outing {
     this.sharedOrders = const {},
     this.ordersConfirmed = const {},
     this.depositsPaid = const {},
+    this.depositsPending = const {},
+    this.prepay = const {},
     this.paymentStatuses = const {},
     this.exceptionReasons = const {},
     this.exceptionsNote,
@@ -230,8 +232,19 @@ class Outing {
   /// Members who have confirmed their order.
   final Set<String> ordersConfirmed;
 
-  /// Members who have paid their deposit.
+  /// Members who have paid their deposit (or, at a venue that takes full
+  /// payment, their whole pre-order share).
   final Set<String> depositsPaid;
+
+  /// Members who say they sent their deposit (or full share) by InstaPay;
+  /// "InstaPay pending" until the venue confirms it and moves them to
+  /// [depositsPaid] (change #29). Stored at `depositsPending/{uid}`.
+  final Set<String> depositsPending;
+
+  /// At a venue that takes full payment: what each person going pays
+  /// before the booking, frozen when the venue accepts (see
+  /// [fullPrepayments]). Stored at `prepay/{uid}` in piastres.
+  final Map<String, Money> prepay;
   final Map<String, PaymentStatus> paymentStatuses;
 
   /// Why someone pays 0, e.g. {'omar': 'Birthday'}.
@@ -292,6 +305,11 @@ class Outing {
       sharedOrders: countsFromJson(json['sharedOrders']),
       ordersConfirmed: idSetFromJson(json['ordersConfirmed']),
       depositsPaid: idSetFromJson(json['depositsPaid']),
+      depositsPending: idSetFromJson(json['depositsPending']),
+      prepay: {
+        for (final e in jsonMap(json['prepay']).entries)
+          if (e.value is num) e.key: Money((e.value as num).toInt()),
+      },
       paymentStatuses: {
         for (final e in jsonMap(json['paymentStatuses']).entries)
           e.key: enumByName(
@@ -341,6 +359,8 @@ class Outing {
       if (ordersConfirmed.isNotEmpty)
         'ordersConfirmed': idSetToJson(ordersConfirmed),
       if (depositsPaid.isNotEmpty) 'depositsPaid': idSetToJson(depositsPaid),
+      if (depositsPending.isNotEmpty)
+        'depositsPending': idSetToJson(depositsPending),
       if (paymentStatuses.isNotEmpty)
         'paymentStatuses': {
           for (final e in paymentStatuses.entries) e.key: e.value.name,
@@ -401,7 +421,7 @@ class Outing {
       if (candidates.length > 1) OutingStage.vote,
       if (place.needsPreorder) OutingStage.order,
       OutingStage.request,
-      if (place.needsDeposit) OutingStage.deposits,
+      if (place.paysBefore) OutingStage.deposits,
       OutingStage.booked,
       OutingStage.bill,
     ];
@@ -503,13 +523,52 @@ class Outing {
 
   bool hasConfirmedOrder(String id) => ordersConfirmed.contains(id);
 
-  bool hasPaidDeposit(String id) => depositsPaid.contains(id);
+  /// True when [id] has paid what is due before the booking. At a venue
+  /// that takes full payment, someone with nothing to pay (e.g. a birthday,
+  /// or an invitee who joined after the venue accepted) counts as paid.
+  bool hasPaidDeposit(String id) =>
+      depositsPaid.contains(id) || (paysInFull && !prepaymentOf(id).isPositive);
 
-  Money get depositAmount => likelyVenue.deposit;
+  /// True when [id] sent their deposit by InstaPay and the venue hasn't
+  /// confirmed it yet.
+  bool hasPendingDeposit(String id) =>
+      depositsPending.contains(id) && !hasPaidDeposit(id);
+
+  /// True when everyone pays their whole pre-order share before the
+  /// booking (change #28), instead of a fixed deposit.
+  bool get paysInFull => likelyVenue.paysInFull;
+
+  /// The fixed deposit per person; zero when the venue takes none.
+  Money get depositAmount =>
+      likelyVenue.needsDeposit ? likelyVenue.deposit : Money.zero;
+
+  /// What [id] pays before the booking: the deposit, or at a venue that
+  /// takes full payment their frozen pre-order share ([prepay]).
+  Money prepaymentOf(String id) =>
+      paysInFull ? (prepay[id] ?? Money.zero) : depositAmount;
 
   /// Deposits paid by the people going (the ones the bill takes off).
-  Money get depositsCollected => depositAmount * depositsPaidCount;
-  Money get depositsTotal => depositAmount * goingIds.length;
+  Money get depositsCollected => Money.sum([
+    for (final id in goingIds)
+      if (depositsPaid.contains(id)) prepaymentOf(id),
+  ]);
+  Money get depositsTotal => Money.sum(goingIds.map(prepaymentOf));
+
+  /// Everyone's whole share of the pre-order as it is now (their items,
+  /// their part of shared items, service and VAT, exceptions applied), in
+  /// whole EGP. The venue's app freezes it into [prepay] when it accepts a
+  /// booking at a venue that takes full payment.
+  Map<String, Money> get fullPrepayments {
+    final b = bill;
+    final split = splitBill(
+      Bill(
+        personIds: b.personIds,
+        items: b.items,
+        exceptionIds: b.exceptionIds,
+      ),
+    );
+    return {for (final s in split.shares) s.personId: s.beforeDeposit};
+  }
 
   /// How many people going have paid their deposit.
   int get depositsPaidCount => goingIds.where(hasPaidDeposit).length;
@@ -597,7 +656,7 @@ class Outing {
       items: items,
       depositsPaid: {
         for (final id in depositsPaid)
-          if (going.contains(id)) id: depositAmount,
+          if (going.contains(id)) id: prepaymentOf(id),
       },
       exceptionIds: exceptions.length < going.length
           ? exceptions
@@ -628,6 +687,8 @@ class Outing {
     Map<String, Map<String, int>>? sharedOrders,
     Set<String>? ordersConfirmed,
     Set<String>? depositsPaid,
+    Set<String>? depositsPending,
+    Map<String, Money>? prepay,
     Map<String, PaymentStatus>? paymentStatuses,
     DateTime? date,
     bool clearDate = false,
@@ -676,6 +737,8 @@ class Outing {
       sharedOrders: sharedOrders ?? this.sharedOrders,
       ordersConfirmed: ordersConfirmed ?? this.ordersConfirmed,
       depositsPaid: depositsPaid ?? this.depositsPaid,
+      depositsPending: depositsPending ?? this.depositsPending,
+      prepay: prepay ?? this.prepay,
       paymentStatuses: paymentStatuses ?? this.paymentStatuses,
       exceptionReasons: exceptionReasons ?? this.exceptionReasons,
       exceptionsNote: clearExceptionsNote

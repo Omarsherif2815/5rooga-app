@@ -125,18 +125,14 @@ void main() {
     expect(find.text('3 of 4 voted'), findsOneWidget);
   });
 
-  testWidgets('the payment panel folds the options into one line', (
+  testWidgets('the payment panel asks how to pay after Pay (#29)', (
     tester,
   ) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
 
-    expect(find.text('Paying by card · using 200 points'), findsOneWidget);
     expect(find.byType(SegmentedButton<Object>), findsNothing);
-
-    await tapText(tester, 'Change');
-    await tapText(tester, 'Cash');
-    await tapText(tester, 'Done');
-    expect(find.text('Paying cash at the venue'), findsOneWidget);
-    expect(find.text('Pay 780 EGP in cash'), findsOneWidget);
+    await tapText(tester, 'Pay 780 EGP');
+    await tapText(tester, 'Cash at the venue');
+    expect(find.text('Pay in cash?'), findsOneWidget);
   });
 }

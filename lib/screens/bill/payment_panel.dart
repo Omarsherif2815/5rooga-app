@@ -12,12 +12,14 @@ import '../../services/backend_api.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/confirm_sheet.dart';
+import '../../widgets/pay_method_sheet.dart';
 import '../../providers/payments_provider.dart';
 
-/// The bottom panel: a one-line summary of how you'll pay (Card, InstaPay
-/// or Cash, points) that opens up when you tap "Change", and the Pay button.
-/// While a card payment is open in the browser it says "Waiting for the
-/// payment…" until the outing shows it paid.
+/// The bottom panel: the points switch (card only) and the Pay button,
+/// which first asks how to pay (Card, InstaPay or Cash at the venue,
+/// change #29) and then opens the matching step. While a card payment is
+/// open in the browser it says "Waiting for the payment…" until the outing
+/// shows it paid.
 class PaymentPanel extends StatefulWidget {
   const PaymentPanel({super.key, required this.outingId});
 
@@ -28,8 +30,6 @@ class PaymentPanel extends StatefulWidget {
 }
 
 class _PaymentPanelState extends State<PaymentPanel> {
-  var _expanded = false;
-
   String get outingId => widget.outingId;
 
   @override
@@ -41,7 +41,6 @@ class _PaymentPanelState extends State<PaymentPanel> {
     final myStatus = outing.statusOf(outing.currentUserId);
     final hasPaid = myStatus != PaymentStatus.notPaid;
     final quote = state.payment ?? payments.quote(outingId);
-    final isCard = state.method == PaymentMethod.online;
     final waiting = !hasPaid && payments.isWaiting(outingId);
     final busy = payments.isPaying(outingId) || waiting;
     final onlineAvailable = payments.onlineAvailable;
@@ -57,7 +56,6 @@ class _PaymentPanelState extends State<PaymentPanel> {
       share: quote.share,
       balance: points,
     );
-    final canUsePoints = !hasPaid && isCard && redeemable > 0;
 
     Widget shell(Widget child) => Material(
       color: context.colors.surface,
@@ -93,84 +91,25 @@ class _PaymentPanelState extends State<PaymentPanel> {
         children: [
           if (waiting)
             _WaitingForCard(onCancel: () => payments.stopWaiting(outingId))
-          else if (!hasPaid)
-            _Summary(
-              method: state.method,
-              onlineAvailable: onlineAvailable,
-              pointsUsed: canUsePoints && state.usePoints ? redeemable : 0,
-              expanded: _expanded,
-              onToggle: () => setState(() => _expanded = !_expanded),
+          else if (!hasPaid && onlineAvailable && quote.share.isPositive)
+            // Points work with a card only; how to pay is asked next.
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const _PointsCoin(),
+              title: Text(
+                redeemable > 0
+                    ? 'Use $redeemable points '
+                          '(${(-PointsRules.discountFor(redeemable)).format()})'
+                    : 'Use points',
+              ),
+              subtitle: Text(
+                _pointsSubtitle(balance: points, redeemable: redeemable),
+              ),
+              value: redeemable > 0 && state.usePoints,
+              onChanged: redeemable > 0 && !busy
+                  ? (v) => payments.setUsePoints(outingId, v)
+                  : null,
             ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            child: !_expanded || hasPaid || waiting
-                ? const SizedBox(width: double.infinity)
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: AppSpacing.sm),
-                      SegmentedButton<PaymentMethod>(
-                        showSelectedIcon: false,
-                        style: SegmentedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(
-                            AppSizes.buttonHeight,
-                          ),
-                        ),
-                        segments: [
-                          ButtonSegment(
-                            value: PaymentMethod.online,
-                            label: const Text('Card'),
-                            enabled: onlineAvailable,
-                          ),
-                          const ButtonSegment(
-                            value: PaymentMethod.instapay,
-                            label: Text('InstaPay'),
-                          ),
-                          const ButtonSegment(
-                            value: PaymentMethod.cash,
-                            label: Text('Cash'),
-                          ),
-                        ],
-                        selected: {state.method},
-                        onSelectionChanged: hasPaid || busy
-                            ? null
-                            : (selection) => payments.selectMethod(
-                                outingId,
-                                selection.first,
-                              ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        secondary: const _PointsCoin(),
-                        title: Text(
-                          redeemable > 0
-                              ? 'Use $redeemable points '
-                                    '(${(-PointsRules.discountFor(redeemable)).format()})'
-                              : 'Use points',
-                        ),
-                        subtitle: Text(
-                          _pointsSubtitle(
-                            isCard: isCard,
-                            balance: points,
-                            redeemable: redeemable,
-                          ),
-                        ),
-                        value: canUsePoints && state.usePoints,
-                        onChanged: canUsePoints && !busy
-                            ? (v) => payments.setUsePoints(outingId, v)
-                            : null,
-                      ),
-                    ],
-                  ),
-          ),
-          if (!hasPaid &&
-              !waiting &&
-              state.method == PaymentMethod.instapay) ...[
-            const SizedBox(height: AppSpacing.sm),
-            _InstapayNote(address: instapay, amount: quote.amountToPay),
-          ],
           const SizedBox(height: AppSpacing.md),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -178,7 +117,7 @@ class _PaymentPanelState extends State<PaymentPanel> {
             ),
             onPressed: hasPaid || busy || !quote.share.isPositive
                 ? null
-                : () => _pay(context, payments),
+                : () => _pay(context, payments, instapay),
             child: Text(
               waiting
                   ? 'Waiting for the payment…'
@@ -193,20 +132,17 @@ class _PaymentPanelState extends State<PaymentPanel> {
   }
 
   static String _pointsSubtitle({
-    required bool isCard,
     required int balance,
     required int redeemable,
   }) {
-    if (!isCard) return 'Points work with card payments only';
     if (redeemable == 0 && balance < PointsRules.pointsPerBlock) {
-      return 'Balance $balance points · use them from '
+      return 'Card only · balance $balance points · use them from '
           '${PointsRules.pointsPerBlock}';
     }
-    return 'Balance $balance points';
+    return 'Card only · balance $balance points';
   }
 
   static String _payLabel(PaymentQuote quote, PaymentStatus status) {
-    final amount = quote.amountToPay.format();
     switch (status) {
       case PaymentStatus.cashPending:
         return 'Cash pending · venue to confirm';
@@ -217,63 +153,73 @@ class _PaymentPanelState extends State<PaymentPanel> {
       case PaymentStatus.paidInstapay:
         return 'Paid by InstaPay';
       case PaymentStatus.paidOnline:
-        return 'Paid $amount by card';
+        return 'Paid ${quote.amountToPay.format()} by card';
       case PaymentStatus.notPaid:
         break;
     }
     if (!quote.share.isPositive) return 'Nothing to pay';
-    return switch (quote.method) {
-      PaymentMethod.cash => 'Pay $amount in cash',
-      PaymentMethod.instapay => 'Paid $amount by InstaPay',
-      PaymentMethod.online when quote.pointsEarned == 0 => 'Pay $amount',
-      PaymentMethod.online => 'Pay $amount · earn ${quote.pointsEarned} points',
-    };
+    return 'Pay ${quote.share.format()}';
   }
 
-  Future<void> _pay(BuildContext context, PaymentsProvider payments) async {
+  /// Change #29: first "How do you want to pay?", then the matching step
+  /// (the card confirmation, the InstaPay address, or cash).
+  Future<void> _pay(
+    BuildContext context,
+    PaymentsProvider payments,
+    String? instapay,
+  ) async {
+    final card = payments.quote(outingId, method: PaymentMethod.online);
+    final method = await showPayMethodSheet(
+      context,
+      title: 'How do you want to pay?',
+      amount: card.share,
+      allowCash: true,
+      cardAvailable: payments.onlineAvailable,
+      cardNote: card.pointsUsed > 0
+          ? '${card.amountToPay.format()} with ${card.pointsUsed} points'
+                ' · earn ${card.pointsEarned} points'
+          : card.pointsEarned > 0
+          ? 'Pay now · earn ${card.pointsEarned} points'
+          : null,
+    );
+    if (method == null || !context.mounted) return;
+    payments.selectMethod(outingId, method);
     final quote = payments.quote(outingId);
-    final method = quote.method;
     final live = context.read<OutingsProvider>().isLive;
     final amount = quote.amountToPay.format();
-    final ok = await showConfirmSheet(
-      context,
-      title: switch (method) {
-        PaymentMethod.cash => 'Pay in cash?',
-        PaymentMethod.instapay => 'Paid by InstaPay?',
-        PaymentMethod.online => 'Pay your share by card?',
-      },
-      lines: [
-        ('Your share', quote.share.format()),
-        if (quote.pointsUsed > 0)
-          ('${quote.pointsUsed} points', (-quote.discount).format()),
-        (
-          switch (method) {
-            PaymentMethod.cash => 'Pay at the venue',
-            PaymentMethod.instapay => 'You sent by InstaPay',
-            PaymentMethod.online => 'You pay now',
-          },
-          amount,
-        ),
-        if (quote.pointsEarned > 0)
-          ('Points you earn', '+${quote.pointsEarned}'),
-      ],
-      note: switch (method) {
-        PaymentMethod.cash =>
-          'Your status shows "Cash pending" until the venue confirms.',
-        PaymentMethod.instapay =>
-          'Your status shows "InstaPay pending" until the venue confirms '
-              'the transfer.',
-        PaymentMethod.online when live =>
-          "Opens Paymob's card page in your browser. Test mode: use a test "
-              'card, no real money moves.',
-        PaymentMethod.online => 'Demo payment: no real money moves.',
-      },
-      confirmLabel: switch (method) {
-        PaymentMethod.cash => 'Yes, cash',
-        PaymentMethod.instapay => 'Yes, I sent it',
-        PaymentMethod.online => 'Pay $amount',
-      },
-    );
+    final bool ok;
+    if (method == PaymentMethod.instapay) {
+      ok = await showInstapaySheet(
+        context,
+        title: 'Pay by InstaPay',
+        amount: quote.amountToPay,
+        address: instapay,
+        note:
+            'Your status shows "InstaPay pending" until the venue confirms '
+            'the transfer.',
+      );
+    } else {
+      final cash = method == PaymentMethod.cash;
+      ok = await showConfirmSheet(
+        context,
+        title: cash ? 'Pay in cash?' : 'Pay your share by card?',
+        lines: [
+          ('Your share', quote.share.format()),
+          if (quote.pointsUsed > 0)
+            ('${quote.pointsUsed} points', (-quote.discount).format()),
+          (cash ? 'Pay at the venue' : 'You pay now', amount),
+          if (quote.pointsEarned > 0)
+            ('Points you earn', '+${quote.pointsEarned}'),
+        ],
+        note: cash
+            ? 'Your status shows "Cash pending" until the venue confirms.'
+            : live
+            ? "Opens Paymob's card page in your browser. Test mode: use a "
+                  'test card, no real money moves.'
+            : 'Demo payment: no real money moves.',
+        confirmLabel: cash ? 'Yes, cash' : 'Pay $amount',
+      );
+    }
     if (!ok || !context.mounted) return;
     final PaymentQuote paid;
     try {
@@ -346,55 +292,6 @@ class _WaitingForCard extends StatelessWidget {
   }
 }
 
-/// Where to send the InstaPay transfer, when the venue has set it.
-class _InstapayNote extends StatelessWidget {
-  const _InstapayNote({required this.address, required this.amount});
-
-  final String? address;
-  final Money amount;
-
-  @override
-  Widget build(BuildContext context) {
-    final address = this.address;
-    if (address == null) {
-      return Text(
-        'Ask the venue for their InstaPay address, send ${amount.format()}, '
-        'then tap below.',
-        style: context.text.bodyMedium,
-      );
-    }
-    return Row(
-      children: [
-        Expanded(
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: 'Send ${amount.format()} to '),
-                TextSpan(
-                  text: address,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const TextSpan(text: ', then tap below.'),
-              ],
-            ),
-            style: context.text.bodyMedium,
-          ),
-        ),
-        IconButton(
-          tooltip: 'Copy the InstaPay address',
-          icon: const Icon(Icons.copy_outlined),
-          onPressed: () {
-            Clipboard.setData(ClipboardData(text: address));
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(const SnackBar(content: Text('Address copied.')));
-          },
-        ),
-      ],
-    );
-  }
-}
-
 /// Shown instead of the payment choices while the bill isn't closed yet.
 class _WaitingForBill extends StatelessWidget {
   const _WaitingForBill({required this.outing});
@@ -437,56 +334,6 @@ class _PointsCoin extends StatelessWidget {
           color: context.appColors.onBrassContainer,
         ),
       ),
-    );
-  }
-}
-
-/// One line saying how you'll pay, with "Change" to open the options.
-class _Summary extends StatelessWidget {
-  const _Summary({
-    required this.method,
-    required this.onlineAvailable,
-    required this.pointsUsed,
-    required this.expanded,
-    required this.onToggle,
-  });
-
-  final PaymentMethod method;
-  final bool onlineAvailable;
-  final int pointsUsed;
-  final bool expanded;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = switch (method) {
-      PaymentMethod.cash when !onlineAvailable =>
-        "Paying cash at the venue. Card payments aren't set up yet.",
-      PaymentMethod.cash => 'Paying cash at the venue',
-      PaymentMethod.instapay => 'Paying by InstaPay',
-      PaymentMethod.online when pointsUsed > 0 =>
-        'Paying by card · using $pointsUsed points',
-      PaymentMethod.online => 'Paying by card',
-    };
-    return Row(
-      children: [
-        Icon(switch (method) {
-          PaymentMethod.online => Icons.credit_card_outlined,
-          PaymentMethod.instapay => Icons.account_balance_outlined,
-          PaymentMethod.cash => Icons.payments_outlined,
-        }, color: context.colors.onSurfaceVariant),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(child: Text(text, style: context.text.bodyLarge)),
-        TextButton(
-          onPressed: onToggle,
-          child: Text(
-            expanded ? 'Done' : 'Change',
-            semanticsLabel: expanded
-                ? 'Done choosing how to pay'
-                : 'Change how you pay',
-          ),
-        ),
-      ],
     );
   }
 }

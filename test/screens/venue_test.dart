@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:rooga/logic/money.dart';
 import 'package:rooga/models/models.dart';
 import 'package:rooga/providers/outings_provider.dart';
@@ -217,6 +218,26 @@ void main() {
   });
 
   group('venue settings', () {
+    testWidgets('payment before the booking: three options (#28)', (
+      tester,
+    ) async {
+      await pumpRoute(tester, Routes.manageSettings);
+      final ctx = tester.element(find.text('Rules for guests'));
+      Venue nile() => ctx.read<VenuesProvider>().byId('cafe-nile');
+      expect(nile().paymentPolicy, PaymentPolicy.deposit);
+
+      await tapText(tester, 'Full');
+      expect(nile().paymentPolicy, PaymentPolicy.full);
+      expect(nile().policyLabel, 'Pay in full before');
+      // The deposit amount only shows for the deposit policy.
+      expect(find.text('Deposit per person'), findsNothing);
+
+      await tapText(tester, 'At venue');
+      expect(nile().paymentPolicy, PaymentPolicy.none);
+      expect(nile().policyLabel, 'Pay at the venue');
+      expect(nile().paysBefore, isFalse);
+    });
+
     testWidgets('changes show up for new outings', (tester) async {
       await pumpRoute(tester, Routes.manageSettings);
 
@@ -237,7 +258,7 @@ void main() {
       await tapText(tester, 'Try the demo as Youssef');
       await tapText(tester, 'New outing');
       expect(
-        find.text('Restaurant · Zamalek · deposit 150 EGP'),
+        find.text('Restaurant · Zamalek · 150 EGP deposit'),
         findsOneWidget,
       );
     });

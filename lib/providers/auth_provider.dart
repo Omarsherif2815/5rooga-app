@@ -66,6 +66,7 @@ class AuthProvider extends ChangeNotifier {
   Session? _session;
   bool _needsProfile = false;
   bool _needsName = false;
+  bool _needsMobile = false;
   Future<bool>? _refreshing;
   Timer? _timer;
 
@@ -84,6 +85,20 @@ class AuthProvider extends ChangeNotifier {
   /// True when the profile step must also ask for the name: `users/{uid}`
   /// is missing, not just its username.
   bool get needsName => _needsName;
+
+  /// True for a member whose profile has no valid Egyptian mobile number
+  /// yet: a new account, or one made before change #31. While it is true
+  /// (and [needsProfile] is not) the route guards show "Complete your
+  /// profile" ([Routes.completeProfile]), which calls [saveMobile].
+  bool get needsMobile => _needsMobile;
+
+  /// True when [profile] (`users/{uid}`, or null) is a member's without a
+  /// valid mobile. A missing profile is the profile step's job first.
+  static bool _missingMobile(Object? profile) {
+    if (profile is! Map) return true;
+    final user = AppUser.fromJson('', Map<String, dynamic>.from(profile));
+    return !user.isManager && !user.hasMobile;
+  }
 
   /// True when [profile] (`users/{uid}`, or null) still needs the profile
   /// step: it is missing, or it is a member's without a username.
@@ -176,6 +191,8 @@ class AuthProvider extends ChangeNotifier {
     _start(session);
     _needsProfile = false;
     _needsName = false;
+    // A new member always completes their profile next (change #31).
+    _needsMobile = true;
     final create = createProfile;
     if (create != null) {
       try {
@@ -210,6 +227,7 @@ class AuthProvider extends ChangeNotifier {
     _start(session);
     _needsProfile = _incomplete(profile);
     _needsName = profile is! Map;
+    _needsMobile = _missingMobile(profile);
     await _save();
     notifyListeners();
   }
@@ -293,7 +311,33 @@ class AuthProvider extends ChangeNotifier {
     _session = session;
     _needsProfile = false;
     _needsName = false;
+    _needsMobile = existing is Map
+        ? _missingMobile(existing)
+        : session.role == UserRole.member;
     await _save();
+    notifyListeners();
+  }
+
+  /// Saves "Complete your profile" (change #31): the [phone] (an Egyptian
+  /// mobile, already checked by the screen) and, when filled in, the
+  /// [diet] notes and [favourites]. Then [needsMobile] is false and the
+  /// route guards let the member in. Throws when the write fails.
+  Future<void> saveMobile({
+    required String phone,
+    String? diet,
+    Set<String> favourites = const {},
+  }) async {
+    final session = _session;
+    if (session == null || isDemo) return;
+    await services.users?.saveContact(
+      session.uid,
+      phone: phone,
+      diet: diet,
+      favourites: favourites,
+    );
+    // Signed out (or someone else signed in) while saving: drop it.
+    if (_session?.uid != session.uid) return;
+    _needsMobile = false;
     notifyListeners();
   }
 
@@ -316,20 +360,24 @@ class AuthProvider extends ChangeNotifier {
     final current = _session;
     // Signed out (or someone else signed in) while reading: drop it.
     if (current == null || current.uid != session.uid) return;
+    final missingMobile = _missingMobile(profile);
     if (_incomplete(profile)) {
       if (_needsProfile) return;
       _needsProfile = true;
       _needsName = profile is! Map;
+      _needsMobile = missingMobile;
       notifyListeners();
       return;
     }
     final next = _withProfile(current, profile! as Map);
     final changed =
         _needsProfile ||
+        _needsMobile != missingMobile ||
         next.role != current.role ||
         next.venueId != current.venueId;
     _needsProfile = false;
     _needsName = false;
+    _needsMobile = missingMobile;
     if (!changed) return;
     _session = next;
     await _save();
@@ -435,6 +483,7 @@ class AuthProvider extends ChangeNotifier {
     _session = null;
     _needsProfile = false;
     _needsName = false;
+    _needsMobile = false;
     pendingLink = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();

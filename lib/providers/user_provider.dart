@@ -29,6 +29,7 @@ class UserProvider extends ChangeNotifier {
     email: 'youssef@5rooga.test',
     role: UserRole.member,
     username: 'youssef',
+    phone: '01012345678',
     createdAt: DateTime(2026, 9),
   );
 

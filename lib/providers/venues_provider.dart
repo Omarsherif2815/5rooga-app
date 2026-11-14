@@ -597,6 +597,14 @@ class VenuesProvider extends ChangeNotifier with LastError {
     }
   }
 
+  /// What guests pay before the booking: nothing, a deposit or the whole
+  /// pre-order share (#28). Saved at `venues/{id}/paymentPolicy`.
+  void setPaymentPolicy(String venueId, PaymentPolicy policy) {
+    if (_edit(venueId, (v) => v.copyWith(paymentPolicy: policy))) {
+      _saveVenue(venueId);
+    }
+  }
+
   /// Zero means no deposit.
   void setDeposit(String venueId, Money deposit) {
     if (_edit(venueId, (v) => v.copyWith(deposit: deposit))) {

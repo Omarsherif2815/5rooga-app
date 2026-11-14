@@ -1,4 +1,5 @@
 import '../models/models.dart';
+import '../logic/money.dart';
 
 /// The database writes for each outing action, as path maps for one
 /// multi-path `PATCH` of the root (`DbApi.update`).
@@ -118,19 +119,35 @@ abstract final class OutingWrites {
   /// The venue accepts the booking at [venue], optionally with a table,
   /// e.g. "table 7". The outing moves on to the deposits, or straight to
   /// booked when the venue takes none (see [statusAfter]).
+  ///
+  /// At a venue that takes full payment, [prepay] is everyone's pre-order
+  /// share (`Outing.fullPrepayments`), saved so the backend can check each
+  /// payment. When nobody has anything to pay, the outing is booked at once.
   static Map<String, Object?> accept(
     String outingId,
     Venue venue, {
     String? tableLabel,
+    Map<String, Money> prepay = const {},
   }) {
     final table = tableLabel?.trim() ?? '';
     return {
-      '${_o(outingId)}/status': statusAfter(
-        OutingStatus.pendingVenue,
-        venue,
-      ).name,
+      '${_o(outingId)}/status': acceptedStatus(venue, prepay).name,
       if (table.isNotEmpty) '${_o(outingId)}/tableLabel': table,
+      if (venue.paysInFull && prepay.isNotEmpty)
+        '${_o(outingId)}/prepay': {
+          for (final e in prepay.entries) e.key: e.value.piastres,
+        },
     };
+  }
+
+  /// Where the outing goes when the venue accepts: the deposits step (if
+  /// the venue takes payment before), otherwise booked. At a venue that
+  /// takes full payment with nothing to pay ([prepay] all zero), booked.
+  static OutingStatus acceptedStatus(Venue venue, Map<String, Money> prepay) {
+    final next = statusAfter(OutingStatus.pendingVenue, venue);
+    final nothingDue =
+        venue.paysInFull && !prepay.values.any((m) => m.isPositive);
+    return nothingDue ? OutingStatus.confirmed : next;
   }
 
   /// The venue turns the booking down, saying why.
@@ -152,6 +169,26 @@ abstract final class OutingWrites {
     '${_o(outingId)}/closedBill': bill.toJson(),
     '${_o(outingId)}/status': OutingStatus.billClosed.name,
   };
+
+  /// [uid] says they sent their deposit (or full share) by InstaPay
+  /// ("InstaPay pending" until the venue confirms it, change #29).
+  static Map<String, Object?> depositByInstapay(String outingId, String uid) =>
+      {'${_o(outingId)}/depositsPending/$uid': true};
+
+  /// The venue has received [memberId]'s InstaPay deposit: it counts as
+  /// paid and is no longer pending.
+  static Map<String, Object?> confirmDeposit(
+    String outingId,
+    String memberId,
+  ) => {
+    '${_o(outingId)}/depositsPaid/$memberId': true,
+    '${_o(outingId)}/depositsPending/$memberId': null,
+  };
+
+  /// The venue hasn't received [memberId]'s InstaPay deposit: it is no
+  /// longer pending, so they can pay it again (card or InstaPay).
+  static Map<String, Object?> rejectDeposit(String outingId, String memberId) =>
+      {'${_o(outingId)}/depositsPending/$memberId': null};
 
   /// [uid] will pay their share in cash at the venue ("Cash pending" until
   /// the venue confirms it), or has paid by InstaPay when [instapay]
@@ -223,14 +260,14 @@ abstract final class OutingWrites {
   /// The status after [from] at [venue]: order (if the venue needs a
   /// pre-order), then the booking request to the venue's manager
   /// (`pendingVenue`; every venue has one). Once the venue accepts:
-  /// deposits (if it takes a deposit), then booked (`confirmed`). Nobody
+  /// deposits (if it takes a deposit or full payment), then booked (`confirmed`). Nobody
   /// pays before the venue has accepted. Any other status stays as it is.
   static OutingStatus statusAfter(OutingStatus from, Venue venue) {
     final steps = [
       OutingStatus.vote,
       if (venue.needsPreorder) OutingStatus.order,
       OutingStatus.pendingVenue,
-      if (venue.needsDeposit) OutingStatus.deposits,
+      if (venue.paysBefore) OutingStatus.deposits,
       OutingStatus.confirmed,
     ];
     final i = steps.indexOf(from);

@@ -32,6 +32,13 @@ Status: 📝 to do · 🔨 in progress · ✅ done.
 | 23 | Profile shows the wrong username | ✅ |
 | 24 | Venue managers get no notifications | ✅ |
 | 25 | Manager's Venue settings: "Your account" card at the top | ✅ |
+| 26 | AI still says "model wasn't found (Google 404)" | ✅ |
+| 27 | Card payment fails (backend 502 from Paymob) | ✅ |
+| 28 | Venue payment policy: pay at the venue, deposit, or full payment before the booking | ✅ |
+| 29 | Members choose how to pay first: InstaPay, card, or cash at the venue (when allowed) | ✅ |
+| 30 | Sign-in first, with "Don't have an account? Create new account" opening a separate sign-up screen | ✅ |
+| 31 | First sign-in after sign-up: fill your profile, mobile number required | ✅ |
+| 32 | Notifications: "Mark all as read" instead of "Send test notification" | ✅ |
 
 ---
 
@@ -315,6 +322,80 @@ request, a member cancelled, cash to confirm, bill closed, outing settled.
 **Asked:** in the manager's Venue settings, the "Your account" card should be the first thing on
 the screen.
 **What changes:** move the card to the top, above the venue details and working hours.
+
+---
+
+## Findings from testing on Nov 14 (#26-#32)
+
+## 26. AI: "model wasn't found (Google 404)"
+
+**Seen:** "The server's AI model wasn't found (Google 404)". The backend tried
+`gemini-2.5-flash` and `gemini-2.0-flash` and Google answered 404 for both, so those names aren't
+available to this key any more.
+**Fix:** when a model gives 404, ask Google which models this key can use (`models.list`), pick
+the newest "flash" model that supports `generateContent`, and remember it while the server runs.
+`GEMINI_MODEL` stays optional. The log says which model answered.
+
+## 27. Card payment fails (502)
+
+**Seen:** `/api/payments/paymob/start` answers 502 `PAYMOB_FAILED`: Paymob refused to create the
+test payment.
+**Likely cause:** we send placeholder billing data (`NA` for email and phone), which Paymob
+rejects. **Fix:** send the member's real email and mobile number (#31 makes the mobile required),
+include Paymob's own reason in the error the app shows (no secrets), and check the intention
+response fields against the live sandbox.
+
+## 28. Venue payment policy
+
+**Asked:** the venue manager chooses whether guests pay nothing before the booking, a deposit, or
+the whole amount, and the payment flow follows that choice.
+**What changes:** Venue settings gets **Payment before the booking** with three options:
+- **Pay at the venue** (no prepayment): after the venue accepts, the outing is booked; everyone
+  pays at the end (cash, InstaPay or card).
+- **Deposit**: a fixed amount per person (as today) after the venue accepts.
+- **Full payment**: after the venue accepts, each person pays their whole share of the pre-order
+  (their items + their part of shared items, service and VAT) before it's booked. At the end
+  only extras ordered at the table are left to pay.
+Stored at `venues/{id}/paymentPolicy` (`none` | `deposit` | `full`) with `deposit` for the amount.
+Explore and New outing show the policy ("Pay at the venue", "100 EGP deposit", "Pay in full
+before").
+
+## 29. Choose how to pay first
+
+**Asked:** members are asked first how they want to pay: InstaPay or card — or cash at the venue
+when the venue doesn't require payment before the booking.
+**What changes:** when a payment is due (deposit, full prepayment or the final bill), the member
+first picks the method: **Card** (Paymob test checkout), **InstaPay** (venue confirms) or **Cash at
+the venue** (only offered when the venue's policy is "Pay at the venue", or for the final bill).
+Then the matching screen opens.
+
+## 30. Sign-in screen first
+
+**Asked:** the first screen is a sign-in screen; at the end of the sign-in card a link "Don't have
+an account? Create new account" opens a separate sign-up screen. The current create-account look
+should change.
+**What changes:** `/auth` shows only sign-in (email, password, Forgot password?, Sign in, the
+link). A new sign-up screen (name, username with availability, email, password, confirm
+password, "Already have an account? Sign in"). Ledger design, friendly header. Demo buttons stay
+on the sign-in screen in demo mode only.
+
+## 31. Complete your profile after the first sign-up
+
+**Asked:** right after creating an account and signing in for the first time, a screen asks the
+member to fill their profile; the mobile number is important so the venue manager can call them
+on the day (late or to confirm).
+**What changes:** a "Complete your profile" screen after sign-up: photo (optional), mobile number
+(required, Egyptian format e.g. 01xxxxxxxxx), favourite places and dietary notes (optional).
+Members can't continue without a valid mobile. The venue manager sees each member's name and
+mobile on the booking detail with a **Call** button (opens the phone dialer). The mobile is stored
+at `users/{uid}/phone` and readable by the manager of a venue the member booked.
+
+## 32. "Mark all as read" in Notifications
+
+**Asked:** replace "Send me a test notification" with **Mark all as read**.
+**What changes:** the Notifications screen's top-bar action marks every update as read (the
+unread badge goes to 0). The test-push endpoint stays in the backend for debugging, without a
+button.
 
 ---
 

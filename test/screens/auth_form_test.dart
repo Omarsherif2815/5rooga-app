@@ -11,6 +11,8 @@ import 'package:rooga/router.dart';
 import 'package:rooga/screens/shell/app_shell.dart';
 import 'package:rooga/screens/venue/venue_shell.dart';
 import 'package:rooga/screens/welcome/auth_form_screen.dart';
+import 'package:rooga/screens/welcome/complete_profile_screen.dart';
+import 'package:rooga/screens/welcome/sign_up_screen.dart';
 import 'package:rooga/services/auth_api.dart';
 import 'package:rooga/services/db_api.dart';
 import 'package:rooga/services/services.dart';
@@ -87,20 +89,26 @@ Future<void> tapButton(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> chooseMode(WidgetTester tester, String label) async {
-  await tester.tap(
-    find.descendant(
-      of: find.byWidgetPredicate((w) => w is SegmentedButton),
-      matching: find.text(label),
-    ),
-  );
+/// Taps a link button (e.g. "Create new account" or "Sign in").
+Future<void> tapLink(WidgetTester tester, String label) async {
+  final link = find.widgetWithText(TextButton, label);
+  await tester.ensureVisible(link);
+  await tester.tap(link);
   await tester.pumpAndSettle();
 }
 
-Future<void> chooseSignIn(WidgetTester tester) => chooseMode(tester, 'Sign in');
-
+/// From the sign-in page, opens the sign-up page.
 Future<void> chooseCreateAccount(WidgetTester tester) =>
-    chooseMode(tester, 'Create account');
+    tapLink(tester, 'Create new account');
+
+/// Fills the sign-up form for Sara.
+Future<void> fillSignUp(WidgetTester tester) async {
+  await enter(tester, 'name', 'Sara');
+  await enter(tester, 'username', 'sara');
+  await enter(tester, 'email', 'sara@example.com');
+  await enter(tester, 'password', 'secret1');
+  await enter(tester, 'confirmPassword', 'secret1');
+}
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -121,14 +129,26 @@ void main() {
       // No way to make a manager account, and no demo buttons.
       expect(find.text('Manage a venue'), findsNothing);
       expect(find.text('Try the demo as Youssef'), findsNothing);
+      // Only sign in: no Sign in / Create account switch.
+      expect(find.byType(SegmentedButton<Object>), findsNothing);
+      expect(find.text("Don't have an account?"), findsOneWidget);
 
       await chooseCreateAccount(tester);
+      expect(find.byType(SignUpScreen), findsOneWidget);
       expect(find.text('Create your account'), findsOneWidget);
       expect(find.byKey(const Key('name')), findsOneWidget);
+      expect(find.byKey(const Key('username')), findsOneWidget);
       expect(find.byKey(const Key('email')), findsOneWidget);
       expect(find.byKey(const Key('password')), findsOneWidget);
-      expect(find.byTooltip('Show password'), findsOneWidget);
+      expect(find.byKey(const Key('confirmPassword')), findsOneWidget);
+      expect(find.byTooltip('Show password'), findsNWidgets(2));
+      expect(find.text('Already have an account?'), findsOneWidget);
       expect(tester.takeException(), isNull);
+
+      // "Sign in" goes back to the sign-in page.
+      await tapLink(tester, 'Sign in');
+      expect(find.byType(SignUpScreen), findsNothing);
+      expect(find.text('Welcome back'), findsOneWidget);
       await finish(tester, auth);
     });
 
@@ -140,7 +160,6 @@ void main() {
         requests.add(r);
         return json(null);
       });
-      await chooseSignIn(tester);
       expect(find.byKey(const Key('name')), findsNothing);
 
       await enter(tester, 'password', 'abc');
@@ -152,24 +171,27 @@ void main() {
       await finish(tester, auth);
     });
 
-    testWidgets('create account checks the name and the email shape', (
-      tester,
-    ) async {
-      final auth = await openForm(tester, (_) async => json(null));
-      await chooseCreateAccount(tester);
-      await enter(tester, 'name', '   ');
-      await enter(tester, 'email', 'sara@example');
-      await enter(tester, 'password', 'secret1');
-      await tapButton(tester, 'Create account');
+    testWidgets(
+      'create account checks the name, the email and the second password',
+      (tester) async {
+        final auth = await openForm(tester, (_) async => json(null));
+        await chooseCreateAccount(tester);
+        await enter(tester, 'name', '   ');
+        await enter(tester, 'email', 'sara@example');
+        await enter(tester, 'password', 'secret1');
+        await enter(tester, 'confirmPassword', 'secret2');
+        await tapButton(tester, 'Create account');
 
-      expect(find.text('Enter your name.'), findsOneWidget);
-      expect(find.text('Enter a valid email address.'), findsOneWidget);
+        expect(find.text('Enter your name.'), findsOneWidget);
+        expect(find.text('Enter a valid email address.'), findsOneWidget);
+        expect(find.text("The passwords don't match."), findsOneWidget);
 
-      await enter(tester, 'name', 'S' * 41);
-      await tapButton(tester, 'Create account');
-      expect(find.text('Use at most 40 characters.'), findsOneWidget);
-      await finish(tester, auth);
-    });
+        await enter(tester, 'name', 'S' * 41);
+        await tapButton(tester, 'Create account');
+        expect(find.text('Use at most 40 characters.'), findsOneWidget);
+        await finish(tester, auth);
+      },
+    );
 
     testWidgets('EMAIL_EXISTS shows its error above the button', (
       tester,
@@ -179,10 +201,7 @@ void main() {
         (_) async => firebaseError('EMAIL_EXISTS'),
       );
       await chooseCreateAccount(tester);
-      await enter(tester, 'name', 'Sara');
-      await enter(tester, 'username', 'sara');
-      await enter(tester, 'email', 'sara@example.com');
-      await enter(tester, 'password', 'secret1');
+      await fillSignUp(tester);
       await tapButton(tester, 'Create account');
 
       expect(
@@ -192,8 +211,8 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
       expect(find.byIcon(Icons.error_outline), findsOneWidget);
 
-      // Switching mode clears it.
-      await chooseSignIn(tester);
+      // Back on the sign-in page, the error is gone.
+      await tapLink(tester, 'Sign in');
       expect(
         find.text('That email already has an account. Sign in instead.'),
         findsNothing,
@@ -211,7 +230,6 @@ void main() {
         if (offline) throw http.ClientException('no network');
         return firebaseError('INVALID_LOGIN_CREDENTIALS');
       });
-      await chooseSignIn(tester);
       await enter(tester, 'email', 'sara@example.com');
       await enter(tester, 'password', 'secret1');
       await tapButton(tester, 'Sign in');
@@ -232,10 +250,7 @@ void main() {
         (_) async => firebaseError('INVALID_EMAIL'),
       );
       await chooseCreateAccount(tester);
-      await enter(tester, 'name', 'Sara');
-      await enter(tester, 'username', 'sara');
-      await enter(tester, 'email', 'sara@example.com');
-      await enter(tester, 'password', 'secret1');
+      await fillSignUp(tester);
       await tapButton(tester, 'Create account');
 
       expect(find.byType(SnackBar), findsNothing);
@@ -253,10 +268,7 @@ void main() {
       final answer = Completer<http.Response>();
       final auth = await openForm(tester, (_) => answer.future);
       await chooseCreateAccount(tester);
-      await enter(tester, 'name', 'Sara');
-      await enter(tester, 'username', 'sara');
-      await enter(tester, 'email', 'sara@example.com');
-      await enter(tester, 'password', 'secret1');
+      await fillSignUp(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
       await tester.pump();
 
@@ -273,7 +285,9 @@ void main() {
       await finish(tester, auth);
     });
 
-    testWidgets('a new member lands on Home', (tester) async {
+    testWidgets('a new member completes their profile, then lands on Home', (
+      tester,
+    ) async {
       final created = <String>[];
       final auth = await openForm(
         tester,
@@ -286,12 +300,35 @@ void main() {
       await enter(tester, 'username', 'sara');
       await enter(tester, 'email', ' sara@example.com ');
       await enter(tester, 'password', 'secret1');
+      await enter(tester, 'confirmPassword', 'secret1');
       await tapButton(tester, 'Create account');
 
       expect(created, ['uid-sara Sara member']);
       expect(auth.session?.email, 'sara@example.com');
-      expect(find.byType(MemberShell), findsOneWidget);
       expect(find.byType(AuthFormScreen), findsNothing);
+      expect(find.byType(SignUpScreen), findsNothing);
+
+      // Change #31: "Complete your profile" asks for the mobile first.
+      expect(auth.needsMobile, isTrue);
+      expect(find.byType(CompleteProfileScreen), findsOneWidget);
+      expect(find.text('Complete your profile'), findsOneWidget);
+      expect(find.text('Dietary notes (optional)'), findsOneWidget);
+      expect(find.text('Favourite places (optional)'), findsOneWidget);
+      await tapButton(tester, 'Save and continue');
+      expect(find.text('Enter your mobile number.'), findsOneWidget);
+      await enter(tester, 'mobile', '+20 10 1234 5678');
+      await tapButton(tester, 'Save and continue');
+      expect(
+        find.text('Use an Egyptian mobile number, e.g. 01012345678.'),
+        findsOneWidget,
+      );
+      expect(find.byType(CompleteProfileScreen), findsOneWidget);
+
+      await enter(tester, 'mobile', '010 1234 5678');
+      await tapButton(tester, 'Save and continue');
+      expect(auth.needsMobile, isFalse);
+      expect(find.byType(MemberShell), findsOneWidget);
+      expect(find.byType(CompleteProfileScreen), findsNothing);
       await finish(tester, auth);
     });
 
@@ -306,7 +343,6 @@ void main() {
           'venueId': 'cafe-nile',
         });
       });
-      await chooseSignIn(tester);
       await enter(tester, 'email', 'omar@example.com');
       await enter(tester, 'password', 'secret1');
       await tapButton(tester, 'Sign in');
@@ -327,7 +363,6 @@ void main() {
         createProfile: (session, name, _) async =>
             created.add('$name ${session.role.name}'),
       );
-      await chooseSignIn(tester);
       await enter(tester, 'email', 'ali@example.com');
       await enter(tester, 'password', 'secret1');
       await tapButton(tester, 'Sign in');
@@ -342,10 +377,10 @@ void main() {
       await enter(tester, 'username', 'sara');
       await tapButton(tester, 'Save and continue');
 
-      // A new profile is always a member's.
+      // A new profile is always a member's, who adds a mobile next.
       expect(created, ['Ali member']);
       expect(auth.needsProfile, isFalse);
-      expect(find.byType(MemberShell), findsOneWidget);
+      expect(find.byType(CompleteProfileScreen), findsOneWidget);
       await finish(tester, auth);
     });
 
@@ -363,23 +398,23 @@ void main() {
         },
       );
       await chooseCreateAccount(tester);
-      await enter(tester, 'name', 'Sara');
-      await enter(tester, 'username', 'sara');
-      await enter(tester, 'email', 'sara@example.com');
-      await enter(tester, 'password', 'secret1');
+      await fillSignUp(tester);
       await tapButton(tester, 'Create account');
 
       // Signed up, but the profile was not written: the name step shows.
       expect(auth.needsProfile, isTrue);
+      expect(find.byType(SignUpScreen), findsNothing);
       expect(find.text('Finish your profile'), findsOneWidget);
 
+      await enter(tester, 'name', 'Sara');
+      await enter(tester, 'username', 'sara');
       await tapButton(tester, 'Save and continue');
       expect(find.text(offlineMessage), findsOneWidget);
       expect(find.text('Finish your profile'), findsOneWidget);
 
       fail = false;
       await tapButton(tester, 'Save and continue');
-      expect(find.byType(MemberShell), findsOneWidget);
+      expect(find.byType(CompleteProfileScreen), findsOneWidget);
       await finish(tester, auth);
     });
   });
@@ -436,7 +471,7 @@ void main() {
       await finish(tester, auth);
     });
 
-    testWidgets('is only offered when signing in', (tester) async {
+    testWidgets('is only offered on the sign-in page', (tester) async {
       final auth = await openForm(tester, (_) async => json(null));
       expect(find.text('Forgot password?'), findsOneWidget);
       await chooseCreateAccount(tester);

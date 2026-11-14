@@ -251,6 +251,37 @@ class UsersApi {
     'favourites': user.favourites.isEmpty ? null : idSetToJson(user.favourites),
   });
 
+  /// Saves "Complete your profile" (change #31) at `users/{uid}` in one
+  /// PATCH: the mobile, and the dietary notes and favourite places when
+  /// they were filled in (empty ones are left as they are).
+  Future<void> saveContact(
+    String uid, {
+    required String phone,
+    String? diet,
+    Set<String> favourites = const {},
+  }) => _db.patch('users/$uid', {
+    'phone': phone,
+    'diet': ?diet,
+    if (favourites.isNotEmpty) 'favourites': idSetToJson(favourites),
+  });
+
+  /// The mobile of [uid], a member of the booking [outingId] at [venueId],
+  /// for that venue's manager (change #31); null when they have none.
+  ///
+  /// The manager first writes `venueGuests/{venueId}/{uid}: outingId`. The
+  /// rules accept it only when [uid] really is in that outing at the
+  /// manager's venue, and only then let the manager read
+  /// `users/{uid}/phone`.
+  Future<String?> guestPhone({
+    required String venueId,
+    required String outingId,
+    required String uid,
+  }) async {
+    await _db.put('venueGuests/$venueId/$uid', outingId);
+    final phone = await _db.get('users/$uid/phone');
+    return phone is String ? phone : null;
+  }
+
   /// Saves this phone's push token at `users/{uid}/fcmTokens/{token}: true`,
   /// so the backend can send it notifications.
   Future<void> saveFcmToken(String uid, String token) =>

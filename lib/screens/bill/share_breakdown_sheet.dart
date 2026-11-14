@@ -111,7 +111,10 @@ Future<void> showShareBreakdown(
               const Divider(height: AppSpacing.xl),
               line('Share', b.beforeDeposit),
               if (b.deposit.isPositive)
-                line('Deposit already paid', -b.deposit),
+                line(
+                  outing.paysInFull ? 'Paid before' : 'Deposit already paid',
+                  -b.deposit,
+                ),
               const SizedBox(height: AppSpacing.xs),
               line(
                 b.toPay.isNegative ? 'The venue owes back' : 'Left to pay',

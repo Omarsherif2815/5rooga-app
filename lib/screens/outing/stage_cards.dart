@@ -218,7 +218,7 @@ class _VoteOption extends StatelessWidget {
       venue.kind.label,
       venue.area,
       if (venue.needsPreorder) 'order ahead',
-      if (venue.needsDeposit) 'deposit ${venue.deposit.format()}',
+      venue.policyLabel,
     ].join(' · ');
 
     return Semantics(
@@ -336,7 +336,8 @@ class OrderCard extends StatelessWidget {
 
 // ------------------------------------------------------------ Deposits ----
 
-/// Who has paid their deposit.
+/// Who has paid their deposit (or, at a venue that takes full payment,
+/// their whole pre-order share).
 class DepositsCard extends StatelessWidget {
   const DepositsCard({super.key, required this.outing});
 
@@ -345,14 +346,19 @@ class DepositsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colors;
+    final full = outing.paysInFull;
     return _StageCard(
-      title: 'Deposits',
+      title: full ? 'Pay before' : 'Deposits',
       trailing: '${outing.depositsPaidCount} of ${outing.goingIds.length} paid',
       children: [
         if (outing.status == OutingStatus.deposits) ...[
           Text(
-            '${outing.likelyVenue.name} accepted the booking. Once everyone '
-            'has paid their deposit, you are booked.',
+            full
+                ? '${outing.likelyVenue.name} accepted the booking. Everyone '
+                      'pays their whole share of the pre-order now; once '
+                      'everyone has paid, you are booked.'
+                : '${outing.likelyVenue.name} accepted the booking. Once '
+                      'everyone has paid their deposit, you are booked.',
             style: context.text.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -369,9 +375,9 @@ class DepositsCard extends StatelessWidget {
                 style: context.amountStyle(15, color: scheme.onSurfaceVariant),
               ),
               TextSpan(
-                text:
-                    ' EGP collected · '
-                    '${outing.depositAmount.format()} each',
+                text: full
+                    ? ' EGP collected'
+                    : ' EGP collected · ${outing.depositAmount.format()} each',
               ),
             ],
           ),
@@ -386,7 +392,9 @@ class DepositsCard extends StatelessWidget {
             member: m,
             done: outing.hasPaidDeposit(m.id),
             doneLabel: 'Paid',
-            waitingLabel: 'Due · ${outing.depositAmount.format()}',
+            waitingLabel: outing.hasPendingDeposit(m.id)
+                ? 'InstaPay pending'
+                : 'Due · ${outing.prepaymentOf(m.id).format()}',
           ),
       ],
     );
@@ -467,6 +475,8 @@ class BookedCard extends StatelessWidget {
                 Text(
                   venue.needsDeposit
                       ? 'Deposits come off each person\'s share of the bill.'
+                      : venue.paysInFull
+                      ? 'The pre-order is paid. Only extras are left.'
                       : 'See you there!',
                   style: context.text.bodySmall?.copyWith(
                     color: app.onSuccessContainer,

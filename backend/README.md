@@ -20,7 +20,7 @@ the app's `.env` or in this repo.
 | `DATABASE_URL` | The Realtime Database URL (the same value as in the app's `.env`) | payments, AI, notify |
 | `GEMINI_API_KEY` | A Gemini API key from Google AI Studio | the two AI endpoints |
 | `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_CARD_INTEGRATION_ID`, `PAYMOB_HMAC_SECRET` | Paymob **test** keys (see "Paymob (test mode)" below) | card payments |
-| `GEMINI_MODEL` | Optional. Tried first; then `gemini-2.5-flash`, then `gemini-2.0-flash` (the next one only when Google answers 404, model not found). The Vercel log says which model answered | the two AI endpoints |
+| `GEMINI_MODEL` | Optional. Tried first; then `gemini-2.5-flash`. When Google answers 404 (model not found) the server asks Google which models the key can use (`models.list`), picks the newest "flash" model that supports `generateContent`, remembers it while it runs and retries once. The Vercel log says which model answered | the two AI endpoints |
 
 A missing variable never crashes a function. `/api/health` still answers and shows `false` for the
 missing part; the other endpoints answer **503** with a clear code (`NOT_SET_UP` for Firebase,
@@ -91,7 +91,10 @@ a card payment succeeds.
     than 0, the closed bill's shares add up to "left to pay", points come in blocks of 100 and you
     have them, and `amount` = share − 10 EGP per 100 points.
   - `deposit`: the outing is at the `deposits` step, you haven't paid it yet, no points, and `amount`
-    = the venue's deposit.
+    = what the venue's `paymentPolicy` asks before the booking (#28): the venue's deposit, or for
+    `full` your whole pre-order share from `outings/{id}/prepay/{uid}` (frozen by the venue's app
+    when it accepted; the shares must add up to the pre-order total with service and VAT, else
+    409 `BAD_PREPAY`). Nothing for `none` ("Pay at the venue").
 - **Writes** (one atomic update): `outings/{id}/paymentStatuses/{uid} = "paidOnline"` (share) or
   `outings/{id}/depositsPaid/{uid} = true` (deposit); the points history entries
   `pointsHistory/{uid}/{id}_{kind}` (and `..._discount` when points were used); and
@@ -117,7 +120,8 @@ a card payment succeeds.
   | 404 | `NOT_FOUND` | the outing doesn't exist |
   | 409 | `WRONG_STATE` | the bill (or the deposits step) isn't open |
   | 409 | `ALREADY_PAID` | you already paid this |
-  | 409 | `NOTHING_TO_PAY` | your share is 0, or the venue has no deposit |
+  | 409 | `NOTHING_TO_PAY` | your share is 0, or nothing is due before the booking |
+  | 409 | `BAD_PREPAY` | the frozen full-payment shares don't add up to the pre-order |
   | 409 | `NOT_ENOUGH_POINTS` | more points than you have or than the share allows |
   | 409 | `BAD_BILL` | the closed bill doesn't add up |
   | 422 | `AMOUNT_MISMATCH` | the amount is not what you owe; the answer adds `expectedAmount` |
@@ -150,7 +154,7 @@ preview and the organizer taps Apply.
     "ignored": [ "Sara covers Mariam" ] }
   ```
 - **Errors:** 403 `NOT_ORGANIZER`, 404 `NOT_FOUND`, 409 `TOO_FEW_PEOPLE` (fewer than two going),
-  502 `AI_NO_MODEL` (Google answered 404 for every model), 502 `AI_FAILED` (Gemini failed or gave
+  502 `AI_NO_MODEL` (Google answered 404, even for the model picked from `models.list`), 502 `AI_FAILED` (Gemini failed or gave
   an unreadable answer), 504 `AI_TIMEOUT` (more than 15 s),
   503 `AI_NOT_SET_UP` (no `GEMINI_API_KEY`). The app says which cause happened (not set up,
   signed out, timeout, model not found, outing not found, server error, no connection); the
@@ -209,7 +213,7 @@ if it fails, the user's change is still saved.
   | `bookingAccepted` | venue manager (organizer if no manager) | `deposits` or `confirmed` | going members | `/outing` |
   | `bookingRejected` | venue manager | `rejected` | going members (with the reason) | `/outing` |
   | `billClosed` | organizer | `billClosed` | members with something to pay, and the venue manager | `/bill` |
-  | `cashPending` | a going member | their status is `cashPending` (or `instapayPending`) | venue manager | `/manage/booking` |
+  | `cashPending` | a going member | their status is `cashPending` (or `instapayPending`), or their deposit is pending by InstaPay | venue manager | `/manage/booking` |
   | `cashConfirmed` | venue manager (organizer if no manager) | everyone in `to` is `paidCash` or `paidInstapay` (the text says cash or InstaPay) | `to` | `/bill` |
   | `settled` | venue manager (or the payments endpoint) | `settled` | organizer, and the venue manager when the payments endpoint sends it | `/bill` |
   | `memberDeclined` | the member who said no | they declined and the venue has the request (`pendingVenue`, `rejected`, `deposits`, `confirmed`) | venue manager | `/manage/booking` |
@@ -236,8 +240,8 @@ if it fails, the user's change is still saved.
 ### `POST /api/notify/test`
 
 Pushes "Test notification" to the caller's own phones (every token in `users/{caller}/fcmTokens`),
-to check push end to end without an outing. Writes no inbox entry. Used by "Send me a test
-notification" in the Notifications screen's app bar.
+to check push end to end without an outing. Writes no inbox entry. Kept for debugging; the app
+has no button for it any more (#32).
 
 - **Who:** any signed-in user (401 `NO_TOKEN`/`BAD_TOKEN` otherwise). **Body:** `{}`.
 - **Answer 200:** `{ "ok": true, "tried": 1, "succeeded": 1 }`. `tried` 0 means this user has no
@@ -287,12 +291,20 @@ Creates a Paymob intention (`POST https://accept.paymob.com/v1/intention/`, head
 `https://$VERCEL_PROJECT_PRODUCTION_URL` (set by Vercel), never the request's Host header. What was
 started (`reference`, `outingId`, `uid`, `kind`, `amount`, `pointsUsed`) is saved in
 `paymobOrders/{intention_order_id}` for the webhook. The user is checked before the Paymob keys.
+`billing_data` holds the payer's real `email` and `phone_number` from `users/{uid}` (the mobile
+`01…` sent as `+201…`) and their name split into `first_name` / `last_name` (never `NA`; only a missing phone or email falls back to
+`+201000000000` / `member@5rooga.app`).
 
 - **Request** `{ "outingId": "...", "kind": "share" | "deposit", "amount": 76000, "pointsUsed": 200 }`
   (amount in piastres, after the points discount).
 - **Answer 200:** `{ "checkoutUrl": "https://accept.paymob.com/unifiedcheckout/?publicKey=...&clientSecret=..." }`.
   The app opens it in the browser. Nothing is paid yet. Errors as `/online` (400, 403, 409, 422
-  `AMOUNT_MISMATCH` with `expectedAmount`), 502 `PAYMOB_FAILED`, 503 `PAYMOB_NOT_SET_UP`.
+  `AMOUNT_MISMATCH` with `expectedAmount`), 502 `PAYMOB_FAILED` (the message carries Paymob's status
+  and short reason: its `detail` or `message`, otherwise its answer as JSON, e.g.
+  `Paymob 400: {"billing_data":{"phone_number":["This field is required."]}}`, never a key), 503
+  `PAYMOB_NOT_SET_UP`. A deposit already sent by InstaPay (`depositsPending`) is refused with 409
+  `ALREADY_PAID`; a card page opened before that still counts, and the webhook then clears the
+  pending mark.
 
 ### `POST /api/payments/paymob/webhook`
 

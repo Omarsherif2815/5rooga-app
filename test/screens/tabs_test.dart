@@ -75,8 +75,11 @@ void main() {
       await pumpRoute(tester, Routes.explore);
 
       expect(find.text('Café Nile'), findsOneWidget);
-      expect(find.text('Order ahead in the app'), findsOneWidget);
-      expect(find.text('Deposit 200 EGP per person'), findsOneWidget);
+      // Café Nile and Sakia Rooftop both take a pre-order.
+      expect(find.text('Order ahead in the app'), findsWidgets);
+      expect(find.text('200 EGP deposit'), findsOneWidget);
+      // Sakia Rooftop takes full payment before the booking (#28).
+      expect(find.text('Pay in full before'), findsOneWidget);
       expect(find.text('Menu from 62 EGP'), findsOneWidget);
     });
 

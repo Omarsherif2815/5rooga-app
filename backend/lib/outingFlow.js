@@ -26,11 +26,25 @@ export function awaitedIds(outing) {
   return memberIds(outing).filter((id) => !declined[id]);
 }
 
-// True when every awaited member has paid their deposit.
+// What a venue takes before the booking (change #28): 'none', 'deposit' or
+// 'full'. Venues saved before #28 have no paymentPolicy: a deposit then
+// means 'deposit'. 'full' needs a pre-order (otherwise there is nothing to
+// pay before), like Venue.paysInFull in the app.
+export function paymentPolicy(venue = {}) {
+  const policy = venue.paymentPolicy ?? ((venue.deposit ?? 0) > 0 ? 'deposit' : 'none');
+  if (policy === 'full' && venue.needsPreorder !== true) return 'none';
+  return policy;
+}
+
+// True when every awaited member has paid their deposit. At a venue that
+// takes full payment, someone with nothing to pay (`prepay` 0 or missing,
+// e.g. a birthday) counts as paid, like Outing.hasPaidDeposit in the app.
 export function allDepositsPaid(outing) {
   const paid = outing.depositsPaid ?? {};
+  const full = paymentPolicy(outing.venue) === 'full';
+  const done = (id) => paid[id] === true || (full && (outing.prepay?.[id] ?? 0) <= 0);
   const awaited = awaitedIds(outing);
-  return awaited.length > 0 && awaited.every((id) => paid[id] === true);
+  return awaited.length > 0 && awaited.every(done);
 }
 
 // True when everyone with something to pay in the closed bill has paid

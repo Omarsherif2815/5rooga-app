@@ -17,16 +17,15 @@ String? validateName(String? value) {
   return null;
 }
 
-/// The error shown under the phone field, or null when [value] is empty
-/// (it is optional) or 7-15 digits, maybe with a leading "+" and spaces.
+/// The error shown under the mobile field, or null when [value] is an
+/// Egyptian mobile number ([AppUser.mobilePattern]; spaces and dashes are
+/// fine). Members must have one (change #31): venues call it on the day.
 String? validatePhone(String? value) {
-  final phone = (value ?? '').trim();
-  if (phone.isEmpty) return null;
-  if (!RegExp(r'^\+?[0-9 ]{7,20}$').hasMatch(phone)) {
-    return 'Use digits only, e.g. 010 1234 5678.';
+  final phone = AppUser.cleanMobile(value ?? '');
+  if (phone.isEmpty) return 'Enter your mobile number.';
+  if (!AppUser.mobilePattern.hasMatch(phone)) {
+    return 'Use an Egyptian mobile number, e.g. 01012345678.';
   }
-  final digits = phone.replaceAll(RegExp('[^0-9]'), '').length;
-  if (digits < 7 || digits > 15) return 'Use 7 to 15 digits.';
   return null;
 }
 
@@ -56,7 +55,7 @@ class EditProfileButton extends StatelessWidget {
 ///
 /// Everyone edits their name and sees their email (read-only); the
 /// password is changed on its own sheet (change_password_sheet.dart).
-/// Members also have a username (read-only), phone,
+/// Members also have a username (read-only), mobile (required),
 /// bio, favourite kinds of places (used by the AI suggestions) and
 /// dietary notes. The photo is changed on Profile itself.
 Future<void> showEditProfileSheet(BuildContext context) async {
@@ -111,7 +110,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     try {
       await context.read<UserProvider>().saveDetails(
         name: _name.text,
-        phone: _phone.text,
+        phone: AppUser.cleanMobile(_phone.text),
         bio: _bio.text,
         diet: _diet.text,
         favourites: _favourites,
@@ -177,9 +176,11 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                   enabled: !_busy,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.telephoneNumberNational],
                   validator: validatePhone,
                   decoration: const InputDecoration(
-                    labelText: 'Phone (optional)',
+                    labelText: 'Mobile number',
+                    helperText: 'Venues you book can call you on it.',
                   ),
                 ),
                 gap,

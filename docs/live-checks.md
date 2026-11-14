@@ -77,9 +77,10 @@ Before you start:
 
 **Member**
 
-5. The app opens on the sign-in page. Tap **Create account**. Enter the
-   name `Sara`, the username `sara` (it says "Available"), the member email and the password, and
-   tap **Create account**. You land on **Home**.
+5. The app opens on the sign-in page. Tap **Create new account** at the end of the card. Enter the
+   name `Sara`, the username `sara` (it says "Available"), the member email and the password twice,
+   and tap **Create account**. You land on **Complete your profile** (#31): enter a mobile such as
+   `01012345678` and tap the button to continue. You land on **Home**.
 6. Firebase console → Realtime Database → Data:
    - `users/<Sara's uid>` has `name`, `email`, `role: "member"`, `username: "sara"` and `createdAt`.
    - `usernames/sara` is Sara's uid.
@@ -102,7 +103,8 @@ Before you start:
 
 13. On the sign-in page sign in with the manager's email and password (there is no manager
     sign-up). You land on Café Nile's **Bookings**.
-14. Try **Create account** with a new email: the account is always a member (it lands on Home).
+14. Try **Create new account** with a new email: the account is always a member (it lands on
+    **Complete your profile**, then Home once a mobile is entered).
     Sign out again.
 15. In the console, `users/<manager uid>` still has `role: "venueManager"` and
     `venueId: "cafe-nile"`, and `venueManagers/cafe-nile` is the manager's uid.
@@ -130,6 +132,13 @@ Notes:
   a member's Profile. Dish photos for managers come in phase 2.
 - If a sign-up's profile could not be saved (offline), the app asks for the name again on
   every start until it is saved ("Finish your profile"); **Sign out** there leaves it.
+- After sign-up (and once for an older member without a mobile) **Complete your profile** asks
+  for the mobile (e.g. 01012345678); you can't go on without it. As the venue manager, open that
+  member's booking once it is accepted: **Guests** shows their name and mobile, and **Call** opens
+  the phone's dialer. There is no **Guests** card while the request waits, and the mobile can't be
+  read once the booking is settled or cancelled, or the member said no (Rules Playground: a read
+  of `/users/<uid>/phone` as the manager is then **Denied**). Only members who joined count.
+  Publish the new rules first (`venueGuests`, and the `phone` read rule).
 - Test accounts stay in **Authentication → Users**. You can delete them there when you are done;
   then also delete their `users/<uid>` and `usernames/<username>` entries in the Data tab, or the
   usernames stay taken. Keep the managers: every venue needs one.
@@ -737,16 +746,19 @@ crash with "NetworkCapability 37 out of range").
    Apps → 5rooga → Notifications → on. The debug console shows `Push permission: authorized`.
 3. The debug console shows `Push token saved at users/<uid>/fcmTokens`; the Firebase console →
    Realtime Database has that token under `users/<uid>/fcmTokens`.
-4. Open the bell (Notifications) → the send icon "Send me a test notification" in the app bar.
-   A SnackBar says "Test notification sent to 1 of 1 phone." and, with the app open, a second
-   SnackBar "Test notification" appears (pushes show inside the app while it is open).
-5. Send it again and at once press Home: the phone's notification tray shows "Test notification";
-   tapping it opens the Notifications screen.
-6. If the SnackBar says the phone isn't saved yet: do steps 2 and 3 again (close and open the app).
-   If it says Firebase couldn't reach the phone: check Vercel's logs for `/api/notify/test` (the
-   FCM error code is logged), close and open the app so it saves a new token, and try again.
-7. Real events: remember the sender never gets their own notification, so trigger the event from
-   **another account** (a second phone, or a friend) that targets this phone's user.
+4. The app has no test button any more (#32). Trigger a real event from **another account** (a
+   second phone, or a friend) that targets this phone's user, e.g. a friend request: the sender
+   never gets their own notification. With the app open a SnackBar shows it; with the app in the
+   background the phone's notification tray shows it, and tapping it opens the right screen.
+5. If nothing arrives: do steps 2 and 3 again (close and open the app so it saves a new token) and
+   check Vercel's logs for `/api/notify` (the FCM error code is logged). `POST /api/notify/test`
+   still exists on the backend for debugging (see backend/README.md).
+
+### Mark all as read (#32)
+
+1. Open the bell (Notifications) with unread updates: each unread one says "New"; the badge stays.
+2. Tap **Mark all as read** in the app bar: every "New" goes, the button greys out, and back on Home
+   the bell has no badge. Close and open the app: still no badge.
 
 Done when steps 4 and 5 pass.
 
@@ -1021,8 +1033,9 @@ Before you start:
 8. Phone B: sign out, sign in as `nile@5rooga.test`. **Bookings** lists `E2E test`. Open it,
    **Accept** → **Accept booking**. Phone A moves to **Deposits** within seconds ("Café Nile
    accepted the booking..."). Sign Phone B back in as Sara.
-9. Both phones: **Pay my deposit** → the sheet says "Opens Paymob's card page … Test mode" → pay
-   200 EGP on the Paymob page with the test card (see change #19). Back in the app the button
+9. Both phones: **Pay my deposit** → "How do you want to pay your deposit?" → **Card** → the sheet
+   says "Opens Paymob's card page … Test mode" → **Pay 200 EGP** → pay on the Paymob page with the
+   test card (see change #19). Back in the app the button
    leaves "Waiting for the payment…" by itself. After the last deposit both show "You are booked
    at Café Nile".
 
@@ -1031,9 +1044,9 @@ Before you start:
 10. Phone A: **View bill → Close the bill → Close the bill**. Check by hand: each share = own dish
     + half the shared dish + its part of service (12%) and VAT (14%) − the 200 EGP deposit, and
     the shares add up exactly to "Left to pay".
-11. Phone A (card with points): the panel says "Paying by card · using 200 points". Tap
-    **Pay … · earn … points**, confirm and pay on the Paymob page with the test card. Back in the
-    app the button changes to "Paid … EGP by card" by itself. The amount
+11. Phone A (card with points): **Use points** is on. Tap **Pay … EGP**; under **Card** the sheet
+    says "… with 200 points · earn … points". Pick **Card**, confirm and pay on the Paymob page with
+    the test card. Back in the app the button changes to "Paid … EGP by card" by itself. The amount
     is the share minus 20 EGP; the points earned are 1 per full 10 EGP paid. Console:
     `outings/<id>/paymentStatuses/<Youssef>` is `paidOnline`, and `loyalty/<Youssef>/points` is
     240 + the deposit's 20 − 200 + the points earned.
@@ -1076,22 +1089,23 @@ Before you start:
   be booked without the manager's OK. Rebuild the data with `tool/fresh_database.dart` first
   (README, "Fresh test data").
 - Vercel sets `VERCEL_PROJECT_PRODUCTION_URL` itself; Paymob's callback goes there. Without it,
-  or without a Paymob key, the app turns card off and the organizer books without deposits.
+  or without a Paymob key, the app turns card off: Card is greyed out and deposits and shares are
+  paid by InstaPay (or cash at the end).
 - Live app with `BACKEND_URL`, Youssef and Sara on a booked outing at Café Nile, the Café Nile
   manager signed in on another device.
 
 Steps:
 1. Manager → Venue → **InstaPay address** → `cafenile@instapay` → Save. Console:
    `venues/cafe-nile/instapay` is `cafenile@instapay`.
-2. Youssef closes the bill. Sara opens the bill → **Change**: three choices **Card · InstaPay ·
-   Cash**. Pick **InstaPay**: the points switch is off ("Points work with card payments only") and
-   the panel says "Send … EGP to cafenile@instapay, then tap below." (copy button next to it).
-3. Sara taps **Paid … EGP by InstaPay** → **Yes, I sent it**. Her button says "InstaPay pending ·
+2. Youssef closes the bill. Sara opens the bill → **Pay … EGP** (since #29): three choices
+   **Card · InstaPay · Cash at the venue**. Pick **InstaPay**: the sheet says "Send … EGP to
+   cafenile@instapay, then tap below." (copy button next to it; points are for card only).
+3. Sara taps **Yes, I sent it**. Her button says "InstaPay pending ·
    venue to confirm"; console `outings/<id>/paymentStatuses/<Sara>` = `instapayPending`.
 4. Manager → the booking → Sara's line shows **Confirm InstaPay** → Yes, received. Console:
    `paidInstapay`; Sara's bill says "Paid by InstaPay".
-5. Youssef picks **Card** (points on) → **Pay … EGP** → the sheet says "Opens Paymob's card page …
-   Test mode". The browser opens `accept.paymob.com/unifiedcheckout/...` and the app's button says
+5. Youssef (points on) taps **Pay … EGP** → picks **Card** → the sheet says "Opens Paymob's card
+   page … Test mode" → **Pay … EGP**. The browser opens `accept.paymob.com/unifiedcheckout/...` and the app's button says
    **Waiting for the payment…**.
 6. On the Paymob page pay with the test card: Mastercard `5123 4567 8901 2346`, name
    `Test Account`, CVV `123`, expiry `12/25` (if refused as expired, any future date); enter the
@@ -1105,10 +1119,80 @@ Steps:
    → the page says it didn't go through, the app keeps waiting; tap **Cancel** next to "Finish
    paying on the card page" and the choices come back. Nothing changed in the console.
 9. Deposit by card: on a new outing at a venue with a deposit, after the venue accepts, **Pay my
-   deposit** → Paymob page → test card → `depositsPaid/<uid>` = `true`.
+   deposit** → **Card** → **Pay 200 EGP** → Paymob page → test card → `depositsPaid/<uid>` =
+   `true`.
 10. Without the Paymob keys (remove one in Vercel, redeploy): paying by card says "Card payments
     aren't set up yet. You can pay by InstaPay or cash." Put the key back.
 11. Security: `curl -X POST "<BACKEND_URL>/api/payments/paymob/webhook?hmac=wrong" -H
     "Content-Type: application/json" -d '{"obj":{}}'` → 401 `BAD_HMAC`, nothing written.
 
 Report back: the step that failed and what you saw (button text, console value, Vercel log line).
+
+## Change #28: venue payment policy
+
+Needs: the new `database.rules.json` published and the backend deployed (Vercel).
+
+1. As the Sakia Rooftop manager, Venue → **Payment before the booking** → **Full** (keep "Guests
+   order ahead" on). Console: `venues/sakia-rooftop/paymentPolicy` = `full`. Explore and New outing
+   show "Pay in full before".
+2. As Youssef, plan an outing there with one friend; both order, then the request goes to the venue.
+3. The manager accepts → console: `outings/<id>/status` = `deposits` and `outings/<id>/prepay`
+   has one amount per person (piastres) that adds up to the pre-order with service and VAT.
+4. Youssef: **Pay my share now** → the sheet shows "Your pre-order share" → Paymob test card →
+   `depositsPaid/<uid>` = `true`. When the friend pays too, the outing is `confirmed`.
+5. At the table, add a dish → close the bill: "Paid before" is taken off and only the extra is left.
+6. Switch the venue to **At venue**: a new outing is booked straight after the venue accepts, with
+   nothing to pay before. **Deposit** works as before ("100 EGP deposit").
+
+Report back: the step that failed and what you saw.
+
+## Change #29: choose how to pay first
+
+Needs: the new `database.rules.json` published and the backend deployed (Vercel).
+
+1. On an outing at a venue with a **Deposit**, after the venue accepts, Youssef taps **Pay my
+   deposit** → "How do you want to pay your deposit?" shows **Card** and **InstaPay** (no cash).
+2. Pick **InstaPay** → the venue's address and amount → **Yes, I sent it**. Console:
+   `outings/<id>/depositsPending/<uid>` = `true`; the app says "Waiting for <venue> to confirm".
+3. Manager → the booking → Deposits → Youssef's line shows **Confirm InstaPay** → Yes, received.
+   Console: `depositsPaid/<uid>` = `true`, `depositsPending/<uid>` gone. After the last deposit the
+   status is `confirmed`.
+   After step 2 the manager also got "Payment to confirm: Youssef sent the deposit for … by
+   InstaPay." (inbox and push).
+4. The friend picks **InstaPay** too and taps **Yes, I sent it**. Manager → their line →
+   **Confirm InstaPay** → **Not received**. Console: `depositsPending/<uid>` gone; the friend sees
+   **Pay my deposit** again and picks **Card** → Paymob page as before.
+5. After the bill is closed, **Pay … EGP** asks Card / InstaPay / **Cash at the venue**, then opens
+   the matching step (card confirmation, InstaPay address, or "Pay in cash?").
+6. Without the Paymob keys (remove one in Vercel, redeploy): on a new outing after the venue
+   accepts, **Pay my deposit** still opens the choices with **Card** greyed out ("Card payments
+   aren't set up yet"); InstaPay works as in steps 2-3. Put the key back.
+
+Report back: the step that failed and what you saw.
+
+## Change #26: AI picks a model Google still has
+
+Needs: the backend deployed with `GEMINI_API_KEY` (no `GEMINI_MODEL`).
+
+1. In the app use **Suggest places** (New outing) once. It answers with places.
+2. Vercel → the project → **Logs**: the line "Gemini answered with …" names the model. If Google
+   answered 404 for the default model, "Gemini picked model …" comes first: the newest "flash"
+   model from `models.list`. The next request uses it straight away, without a 404.
+3. With `GEMINI_MODEL` set to a name that doesn't exist (then redeploy), the suggestions still
+   come: the log shows the 404, then "Gemini answered with" another model. Remove it again.
+
+Report back: the model name in the log, or the error the app showed.
+
+## Change #27: Paymob gets the real billing data
+
+Needs: the backend deployed with the Paymob test keys, and a member with a mobile (#31).
+
+1. As that member start a card payment (deposit or share). The Paymob page opens: the intention
+   was accepted with the member's real email and mobile (sent as `+2010…`).
+2. Paymob dashboard (Test mode) → **Transactions** / **Orders** → the new order: the billing email
+   and phone are the member's own (not `NA` or the placeholder).
+3. If it fails instead, the app's message says "Couldn't start the card payment (Paymob <status>:
+   <reason>)" and Vercel's log has "Paymob intention failed" with Paymob's answer. Write down the
+   reason (e.g. a phone format Paymob refuses).
+
+Report back: whether Paymob accepted the `+20` mobile, or the exact reason it gave.

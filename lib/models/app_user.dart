@@ -41,7 +41,8 @@ class AppUser {
   /// The venue a manager runs; null for members.
   final String? venueId;
 
-  /// Optional profile details a member fills in on Edit profile.
+  /// The member's mobile number ("01012345678"), asked for after sign-up
+  /// and shown to the venues they book, which can call it.
   final String? phone;
 
   /// One line about them, e.g. "Padel every Friday".
@@ -61,6 +62,20 @@ class AppUser {
   final DateTime? createdAt;
 
   bool get isManager => role == UserRole.venueManager;
+
+  /// An Egyptian mobile number: 11 digits starting 010, 011, 012 or 015,
+  /// e.g. "01012345678" (the database rules check the same).
+  static final mobilePattern = RegExp(r'^01[0125][0-9]{8}$');
+
+  /// [text] without spaces or dashes, so "010 1234 5678" is saved as
+  /// "01012345678".
+  static String cleanMobile(String text) =>
+      text.replaceAll(RegExp(r'[\s-]'), '');
+
+  /// True when [phone] is a valid Egyptian mobile number. A member without
+  /// one is asked for it on "Complete your profile" (change #31), so the
+  /// venue can call them on the day.
+  bool get hasMobile => mobilePattern.hasMatch(phone ?? '');
 
   /// The first word of [name], used in greetings ("Good evening, Youssef").
   String get firstName => name.trim().split(RegExp(r'\s+')).first;

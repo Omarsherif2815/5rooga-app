@@ -28,6 +28,8 @@ const MANAGER_ROUTE = '/manage/booking';
 // Payments the venue confirms by hand: cash, and InstaPay (#19).
 const TO_CONFIRM = ['cashPending', 'instapayPending'];
 const CONFIRMED = ['paidCash', 'paidInstapay'];
+// The caller sent their deposit by InstaPay and the venue hasn't confirmed it yet.
+const sentDeposit = (o, c) => o.status === 'deposits' && Boolean(o.depositsPending?.[c.uid]);
 // Steps where the venue already has the booking request.
 const AT_VENUE = ['pendingVenue', 'rejected', 'deposits', 'confirmed'];
 
@@ -94,12 +96,14 @@ export const EVENTS = {
   },
   cashPending: {
     who: isGoing,
-    ready: (o, c) => TO_CONFIRM.includes(o.paymentStatuses?.[c.uid]),
+    // A share to pay in cash or by InstaPay, or a deposit sent by InstaPay (#29).
+    ready: (o, c) => TO_CONFIRM.includes(o.paymentStatuses?.[c.uid]) || sentDeposit(o, c),
     // The manager confirms the cash (or the InstaPay transfer).
     to: (o, c) => [c.manager],
     route: MANAGER_ROUTE,
     title: 'Payment to confirm',
     body: (o, c) => {
+      if (sentDeposit(o, c)) return `${personName(o, c.uid)} sent the deposit for ${o.name} by InstaPay.`;
       const how = o.paymentStatuses?.[c.uid] === 'instapayPending' ? 'by InstaPay' : 'cash';
       return `${personName(o, c.uid)} will pay ${how} for ${o.name}.`;
     },

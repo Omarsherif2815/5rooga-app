@@ -87,7 +87,7 @@ class PaymentsProvider extends ChangeNotifier {
 
   /// True when card payments work: always in the demo (they are fake);
   /// live only with the backend set up and Paymob's keys on it. Without
-  /// them the organizer books without deposits.
+  /// them deposits and shares are paid by InstaPay (or cash at the end).
   bool get onlineAvailable => !outings.isLive || (backend != null && !_cardOff);
 
   /// True while a request for [outingId] is on its way.
@@ -142,12 +142,13 @@ class PaymentsProvider extends ChangeNotifier {
     return splitBill(o.bill).shareOf(o.currentUserId).toPay;
   }
 
-  /// What paying now would cost and earn.
-  PaymentQuote quote(String outingId) {
+  /// What paying now would cost and earn, with the chosen method (or
+  /// [method] when given, e.g. to show what a card payment would earn).
+  PaymentQuote quote(String outingId, {PaymentMethod? method}) {
     final choice = choiceFor(outingId);
     return quotePayment(
       share: myShare(outingId),
-      method: choice.method,
+      method: method ?? choice.method,
       pointsBalance: user.points,
       usePoints: choice.usePoints,
     );
@@ -156,18 +157,15 @@ class PaymentsProvider extends ChangeNotifier {
   void selectMethod(String outingId, PaymentMethod method) {
     if (hasPaid(outingId) || isWaiting(outingId)) return;
     if (method == PaymentMethod.online && !onlineAvailable) return;
-    final choice = choiceFor(outingId);
-    _choices[outingId] = choice.copyWith(
-      method: method,
-      // Points only work with a card, so InstaPay and cash turn them off.
-      usePoints: method == PaymentMethod.online ? choice.usePoints : false,
-    );
+    // Points only count with a card ([quotePayment] leaves them out for
+    // InstaPay and cash), so the switch keeps its value.
+    _choices[outingId] = choiceFor(outingId).copyWith(method: method);
     notifyListeners();
   }
 
   void setUsePoints(String outingId, bool value) {
     final choice = choiceFor(outingId);
-    if (hasPaid(outingId) || choice.method != PaymentMethod.online) return;
+    if (hasPaid(outingId)) return;
     _choices[outingId] = choice.copyWith(usePoints: value);
     notifyListeners();
   }
@@ -207,7 +205,8 @@ class PaymentsProvider extends ChangeNotifier {
     return paid;
   }
 
-  /// Pays the current user's deposit for [outingId].
+  /// Pays the current user's deposit for [outingId] (or, at a venue that
+  /// takes full payment, their whole pre-order share).
   ///
   /// Demo: in memory ([OutingsProvider.payMyDeposit]). Live: by card
   /// through Paymob, like a share ([isWaiting] with `deposit: true`); the
@@ -223,23 +222,36 @@ class PaymentsProvider extends ChangeNotifier {
     if (backend == null) {
       throw const BackendException(
         'NOT_SET_UP',
-        "Card payments aren't set up yet, so deposits can't be paid here.",
+        "Card payments aren't set up yet. You can pay by InstaPay.",
       );
     }
     final o = _outing(outingId);
     if (o.status != OutingStatus.deposits ||
         o.hasPaidDeposit(o.currentUserId) ||
+        o.hasPendingDeposit(o.currentUserId) ||
         isPaying(outingId) ||
         isWaiting(outingId, deposit: true)) {
       return;
     }
+    // The fixed deposit, or the whole pre-order share at a venue that
+    // takes full payment (#28). The backend checks the same amount.
+    final due = o.prepaymentOf(o.currentUserId);
     final quoted = quotePayment(
-      share: o.depositAmount,
+      share: due,
       method: PaymentMethod.online,
       pointsBalance: 0,
       usePoints: false,
     );
-    await _startCard(outingId, 'deposit', o.depositAmount, quoted);
+    await _startCard(outingId, 'deposit', due, quoted);
+  }
+
+  /// The current user sent their deposit (or full share) by InstaPay
+  /// (change #29): "InstaPay pending" until the venue confirms it. Works
+  /// the same in the demo and live (the rules let a member mark only
+  /// their own deposit as pending).
+  void sendDepositByInstapay(String outingId) {
+    if (isPaying(outingId) || isWaiting(outingId, deposit: true)) return;
+    outings.sendDepositByInstapay(outingId);
   }
 
   /// Asks the backend to start a card payment ([kind] "share" or
@@ -310,8 +322,7 @@ class PaymentsProvider extends ChangeNotifier {
     return BackendException(
       'PAYMOB_NOT_SET_UP',
       kind == 'deposit'
-          ? "Card payments aren't set up yet, so there are no deposits. "
-                'The organizer books without them.'
+          ? "Card payments aren't set up yet. You can pay by InstaPay."
           : "Card payments aren't set up yet. You can pay by InstaPay or "
                 'cash.',
     );

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../logic/dates.dart';
 import '../../logic/hours.dart';
 import '../../logic/money.dart';
+import '../../models/models.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/venues_provider.dart';
@@ -113,27 +114,69 @@ class VenueSettingsScreen extends StatelessWidget {
                       : null,
                 ),
                 const Divider(),
+                // What guests pay before the booking (#28).
                 ListTile(
-                  title: const Text('Deposit per person'),
-                  subtitle: Text(
-                    venue.needsDeposit
-                        ? '${venue.deposit.format()}. It comes off their share '
-                              'of the bill.'
-                        : 'No deposit',
-                  ),
-                  trailing: const Icon(Icons.edit_outlined),
-                  enabled: canEdit,
-                  onTap: () async {
-                    final value = await showDialog<Money>(
-                      context: context,
-                      builder: (context) =>
-                          _DepositDialog(initial: venue.deposit),
-                    );
-                    if (value != null) {
-                      actions.setDeposit(venueId, value);
-                    }
-                  },
+                  title: const Text('Payment before the booking'),
+                  subtitle: Text(_policyHelp(venue)),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<PaymentPolicy>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: PaymentPolicy.none,
+                          label: Text('At venue'),
+                          tooltip: 'Pay at the venue',
+                        ),
+                        ButtonSegment(
+                          value: PaymentPolicy.deposit,
+                          label: Text('Deposit'),
+                        ),
+                        ButtonSegment(
+                          value: PaymentPolicy.full,
+                          label: Text('Full'),
+                          tooltip: 'Full payment',
+                        ),
+                      ],
+                      selected: {venue.paymentPolicy},
+                      onSelectionChanged: canEdit
+                          ? (s) => actions.setPaymentPolicy(venueId, s.first)
+                          : null,
+                    ),
+                  ),
+                ),
+                if (venue.paymentPolicy == PaymentPolicy.deposit) ...[
+                  const Divider(),
+                  ListTile(
+                    title: const Text('Deposit per person'),
+                    subtitle: Text(
+                      venue.needsDeposit
+                          ? '${venue.deposit.format()}. It comes off their '
+                                'share of the bill.'
+                          : 'Not set yet, so guests pay nothing before.',
+                    ),
+                    trailing: const Icon(Icons.edit_outlined),
+                    enabled: canEdit,
+                    onTap: () async {
+                      final value = await showDialog<Money>(
+                        context: context,
+                        builder: (context) =>
+                            _DepositDialog(initial: venue.deposit),
+                      );
+                      if (value != null) {
+                        actions.setDeposit(venueId, value);
+                      }
+                    },
+                  ),
+                ],
                 const Divider(),
                 ListTile(
                   title: const Text('InstaPay address'),
@@ -412,6 +455,20 @@ class _AccountCard extends StatelessWidget {
     );
   }
 }
+
+/// What the chosen payment policy means for guests.
+String _policyHelp(Venue venue) => switch (venue.paymentPolicy) {
+  PaymentPolicy.none =>
+    'Pay at the venue: once you accept, the outing is booked. Everyone '
+        'pays at the end.',
+  PaymentPolicy.deposit =>
+    'Deposit: a fixed amount per person after you accept. It comes off '
+        'their share of the bill.',
+  PaymentPolicy.full =>
+    'Full payment: after you accept, each person pays their whole share of '
+        'the pre-order. Only extras are left at the end.'
+        '${venue.needsPreorder ? '' : ' Turn on "Guests order ahead" so there is a pre-order to pay.'}',
+};
 
 class _DepositDialog extends StatefulWidget {
   const _DepositDialog({required this.initial});

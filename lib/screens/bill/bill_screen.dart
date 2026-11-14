@@ -268,7 +268,7 @@ class _SummaryTicket extends StatelessWidget {
             _TotalRow(label: 'VAT ${bill.vatPercent}%', amount: split.vat),
             if (split.depositsPaid.isPositive)
               _TotalRow(
-                label: 'Deposits paid',
+                label: outing.paysInFull ? 'Paid before' : 'Deposits paid',
                 amount: -split.depositsPaid,
                 color: context.appColors.success,
               ),

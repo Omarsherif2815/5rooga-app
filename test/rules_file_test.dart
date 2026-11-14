@@ -188,6 +188,8 @@ void main() {
       OutingWrites.cancel(oid),
       OutingWrites.setDate(oid, DateTime(2026, 12, 4, 20)),
       OutingWrites.setExceptions(oid, const {'omar': 'Birthday'}, note: 'x'),
+      OutingWrites.depositByInstapay(oid, 'sara'),
+      OutingWrites.confirmDeposit(oid, 'sara'),
     ];
     for (final path in writes.expand((w) => w.keys)) {
       if (path.startsWith('userOutings/')) {
@@ -202,7 +204,6 @@ void main() {
   // bypasses the rules), so no client may write them.
   test('members cannot write deposits, payments or points', () {
     for (final path in [
-      'outings/o1/depositsPaid/u1',
       'outings/o1/payments/u1/share',
       'outings/o1/paidOnline/u1',
     ]) {
@@ -211,6 +212,32 @@ void main() {
     for (final path in ['loyalty/u1/points', 'pointsHistory/u1/h1']) {
       expect(walk(path).writable, isFalse, reason: path);
     }
+  });
+
+  // #29: a deposit can be sent by InstaPay. The member may only say
+  // "pending"; only the venue's manager marks it paid (card deposits stay
+  // backend-only) and then books the outing.
+  test('InstaPay deposits: member marks pending, the manager confirms', () {
+    final pending =
+        walk('outings/o1/depositsPending/u1').node!['.write'] as String;
+    expect(pending, contains("auth.uid === \$uid"));
+    expect(pending, contains("/status').val() === 'deposits'"));
+    final paid = walk('outings/o1/depositsPaid/u1').node!['.write'] as String;
+    expect(paid, contains('venueManagers/'));
+    expect(paid, isNot(contains('auth.uid === \$uid')));
+    expect(paid, contains("/depositsPending/' + \$uid).exists()"));
+    final status = walk(r'outings/o1/status').node!['.write'] as String;
+    expect(
+      status,
+      contains(
+        "auth.uid) && data.val() === 'deposits' && "
+        "newData.val() === 'confirmed')",
+      ),
+    );
+    expect(
+      (walk('outings/\$oid').node!['.write'] as String),
+      contains("!newData.child('depositsPending').exists()"),
+    );
   });
 
   // #19: InstaPay works like cash. The member may only say "pending";
@@ -265,6 +292,29 @@ void main() {
         "(root.child('outings/' + \$oid + '/organizerId').val() === auth.uid "
         "&& data.val() === 'deposits' && newData.val() === 'confirmed')",
       ),
+    );
+  });
+
+  // #28: the venue's payment policy, and the full-payment shares the
+  // venue's app freezes when it accepts the booking.
+  test('payment policy and the frozen full-payment shares', () {
+    final policy = validate('venues/v1/paymentPolicy');
+    for (final p in PaymentPolicy.values) {
+      expect(policy, contains(p.name));
+    }
+    final prepay = walk('outings/o1/prepay').node!['.write'] as String;
+    expect(prepay, contains("venueManagers/"));
+    expect(prepay, contains("/status').val() === 'pendingVenue'"));
+    expect(validate('outings/o1/prepay/u1'), contains('newData.isNumber()'));
+    // A new outing can't bring its own shares, and a frozen pre-order
+    // can't change while the shares are being paid.
+    expect(
+      walk('outings/o1').node!['.write'],
+      contains("!newData.child('prepay').exists()"),
+    );
+    expect(
+      walk('outings/o1/orders/u1').node!['.write'],
+      contains("/prepay/' + \$uid).exists())"),
     );
   });
 
@@ -355,5 +405,36 @@ void main() {
   test('friend requests are only ever deleted by the app', () {
     final write = walk('friendRequests/u2/u1').node!['.write'] as String;
     expect(write, contains('!newData.exists()'));
+  });
+
+  test('mobiles: Egyptian format, read by venues the member booked (#31)', () {
+    final phone = walk('users/u1/phone').node!;
+    expect(phone['.validate'], contains(AppUser.mobilePattern.pattern));
+    expect(phone['.read'], contains("root.child('venueGuests/'"));
+
+    // Only the venue's manager may grant it, and only for a member of an
+    // outing at that venue.
+    final guest = walk('venueGuests/cafe-nile/u1');
+    expect(guest.writable, isTrue);
+    expect(
+      guest.node!['.write'],
+      contains(r"root.child('venueManagers/' + $venueId).val() === auth.uid"),
+    );
+    expect(guest.node!['.validate'], contains("'/members/' + \$uid"));
+    expect(
+      guest.node!['.validate'],
+      contains("'/venueId').val() === \$venueId"),
+    );
+    // Only someone who accepted the invite (or the organizer), and only
+    // once the venue accepted the booking: a manager can't get a mobile
+    // by making up an outing at their venue.
+    expect(guest.node!['.validate'], contains("'/joined/' + \$uid).val()"));
+    expect(guest.node!['.validate'], contains("'/declined/' + \$uid"));
+    const accepted = '/^(deposits|confirmed|billClosed)\$/';
+    expect(guest.node!['.validate'], contains(accepted));
+    // The mobile stops being readable once that booking is over, or when
+    // the member said no.
+    expect(phone['.read'], contains(accepted));
+    expect(phone['.read'], contains("'/declined/' + \$uid"));
   });
 }

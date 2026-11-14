@@ -16,7 +16,29 @@ Future<bool> showConfirmSheet(
   String? note,
   String cancelLabel = 'Cancel',
 }) async {
-  final result = await showModalBottomSheet<bool>(
+  final result = await showChoiceSheet(
+    context,
+    title: title,
+    lines: lines,
+    confirmLabel: confirmLabel,
+    note: note,
+    cancelLabel: cancelLabel,
+  );
+  return result ?? false;
+}
+
+/// [showConfirmSheet] for a real choice between two answers: true for
+/// [confirmLabel], false for [cancelLabel], null when the sheet is closed
+/// without an answer.
+Future<bool?> showChoiceSheet(
+  BuildContext context, {
+  required String title,
+  required List<(String, String)> lines,
+  required String confirmLabel,
+  required String cancelLabel,
+  String? note,
+}) {
+  return showModalBottomSheet<bool>(
     context: context,
     showDragHandle: true,
     builder: (context) => SafeArea(
@@ -85,5 +107,4 @@ Future<bool> showConfirmSheet(
       ),
     ),
   );
-  return result ?? false;
 }

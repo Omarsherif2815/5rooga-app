@@ -15,15 +15,25 @@ import 'screens/rewards/rewards_screen.dart';
 import 'screens/venue/booking_detail_screen.dart';
 import 'screens/venue/venue_shell.dart';
 import 'screens/welcome/auth_form_screen.dart';
+import 'screens/welcome/complete_profile_screen.dart';
+import 'screens/welcome/sign_up_screen.dart';
 import 'services/deep_links.dart';
 
 /// Route names. Screens that need an id get it as the route's arguments,
 /// e.g. `Navigator.pushNamed(context, Routes.outing, arguments: id)`.
 abstract final class Routes {
-  /// Where the app starts, and where logout goes: sign in or create an
-  /// account (members only; the admin gives managers their account). In the
-  /// demo it offers "Try the demo as Youssef" or "as Café Nile" instead.
+  /// Where the app starts, and where logout goes: sign in. In the demo it
+  /// offers "Try the demo as Youssef" or "as Café Nile" instead.
   static const auth = '/auth';
+
+  /// Create a member account (from the sign-in page; the admin gives
+  /// managers their account).
+  static const signUp = '/sign-up';
+
+  /// "Complete your profile" after the first sign-up (change #31): the
+  /// mobile number (required), photo, favourite places and dietary notes.
+  /// The route guards open it while [AuthProvider.needsMobile] is true.
+  static const completeProfile = '/complete-profile';
 
   // The member's four tabs.
   static const home = '/';
@@ -71,6 +81,15 @@ abstract final class Routes {
 String homeRouteFor(Session session) =>
     session.isManager ? Routes.manage : Routes.home;
 
+/// Where a screen goes right after signing in or up: the sign-in page's
+/// profile step, "Complete your profile", or the role's home.
+String nextRouteAfterAuth(AuthProvider auth) {
+  final session = auth.session;
+  if (session == null || auth.needsProfile) return Routes.auth;
+  if (auth.needsMobile) return Routes.completeProfile;
+  return homeRouteFor(session);
+}
+
 /// Routes only members may open. A manager who opens one gets their own
 /// home instead.
 const memberOnlyRoutes = {
@@ -94,10 +113,14 @@ bool _isUnder(String name, String root) =>
 
 /// The route whose page is shown when [name] is opened (the route guards).
 ///
-/// - Signed out: anything shows the sign-in page (`/auth`).
+/// - Signed out: the sign-up page opens; anything else shows the sign-in
+///   page (`/auth`).
 /// - Signed in without a profile ([AuthProvider.needsProfile]): every page
 ///   shows the sign-in page's name step.
-/// - Signed in: `/auth` shows the role's home.
+/// - A member without a mobile ([AuthProvider.needsMobile]): every page
+///   shows "Complete your profile".
+/// - Signed in: `/auth`, `/sign-up` and `/complete-profile` show the
+///   role's home.
 /// - `/manage` pages are for managers only; members get Home.
 /// - Member pages opened by a manager show the manager's home.
 ///
@@ -105,11 +128,16 @@ bool _isUnder(String name, String root) =>
 String? guardRoute(String? name, AuthProvider? auth) {
   if (auth == null || auth.isDemo || name == null) return name;
   final session = auth.session;
-  if (session == null) return Routes.auth;
+  if (session == null) return name == Routes.signUp ? name : Routes.auth;
   if (auth.needsProfile) return Routes.auth;
+  if (auth.needsMobile && !session.isManager) return Routes.completeProfile;
 
   final home = homeRouteFor(session);
-  if (name == Routes.auth) return home;
+  if (name == Routes.auth ||
+      name == Routes.signUp ||
+      name == Routes.completeProfile) {
+    return home;
+  }
   if (_isUnder(name, Routes.manage)) {
     return session.isManager ? name : Routes.home;
   }
@@ -126,6 +154,8 @@ String? guardRoute(String? name, AuthProvider? auth) {
 Route<dynamic> onGenerateRoute(RouteSettings settings, {AuthProvider? auth}) {
   final Widget page = switch (guardRoute(settings.name, auth)) {
     Routes.auth => const AuthFormScreen(),
+    Routes.signUp => const SignUpScreen(),
+    Routes.completeProfile => const CompleteProfileScreen(),
     Routes.home => const MemberShell(),
     Routes.explore => const MemberShell(initialTab: MemberTab.explore),
     Routes.outings => const MemberShell(initialTab: MemberTab.outings),
@@ -196,7 +226,8 @@ class PageObserver extends NavigatorObserver {
 /// Moves to the right page when the session changes by itself, not from a
 /// button: a refused token refresh signs out (→ sign in), a restore that
 /// finished late, or [AuthProvider.syncProfile] finding a missing profile
-/// (→ the name step) or a new role (→ that role's home).
+/// (→ the name step), a member without a mobile (→ "Complete your
+/// profile") or a new role (→ that role's home).
 ///
 /// After each change it waits for the frame, so a screen that navigates
 /// itself after signing in or out goes first. Then, if the route guards no

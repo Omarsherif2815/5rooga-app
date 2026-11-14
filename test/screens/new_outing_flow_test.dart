@@ -101,6 +101,7 @@ void main() {
       findsOneWidget,
     );
     await tapText(tester, 'Pay my deposit');
+    await tapText(tester, 'Card');
     await tapText(tester, 'Pay 200 EGP');
 
     // I'm the organizer and everyone has paid: confirm the booking.

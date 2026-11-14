@@ -56,12 +56,15 @@ void main() {
     expect(validateName('x' * 40), isNull);
   });
 
-  test('validatePhone: optional, 7-15 digits', () {
-    expect(validatePhone(''), isNull);
+  test('validatePhone: a required Egyptian mobile (change #31)', () {
+    const wrong = 'Use an Egyptian mobile number, e.g. 01012345678.';
+    expect(validatePhone(''), 'Enter your mobile number.');
+    expect(validatePhone('01012345678'), isNull);
     expect(validatePhone('010 1234 5678'), isNull);
-    expect(validatePhone('+20 10 1234 5678'), isNull);
-    expect(validatePhone('12345'), 'Use digits only, e.g. 010 1234 5678.');
-    expect(validatePhone('010-1234'), 'Use digits only, e.g. 010 1234 5678.');
+    expect(validatePhone('0155-123-4567'), isNull);
+    expect(validatePhone('+20 10 1234 5678'), wrong);
+    expect(validatePhone('0101234567'), wrong);
+    expect(validatePhone('01312345678'), wrong);
   });
 
   test('AppUser keeps the details through JSON', () {

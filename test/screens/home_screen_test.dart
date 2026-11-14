@@ -77,7 +77,9 @@ void main() {
 
     await tester.tap(find.text('Bill'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pay 760 EGP · earn 76 points'));
+    await tester.tap(find.text('Pay 780 EGP'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Card'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pay 760 EGP'));
     await tester.pumpAndSettle();

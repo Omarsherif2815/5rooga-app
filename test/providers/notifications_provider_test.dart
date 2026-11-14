@@ -83,7 +83,7 @@ void main() {
   test('demo mode has no updates and nothing unread', () async {
     final notifications = NotificationsProvider();
     notifications.useSession(sessionFor('uid-sara'));
-    await notifications.markSeen();
+    await notifications.markAllRead();
 
     expect(notifications.items, isEmpty);
     expect(notifications.unreadCount, 0);
@@ -121,14 +121,15 @@ void main() {
     expect(notifications.unreadCount, 2);
   });
 
-  test('markSeen saves inboxSeenAt once and clears the count', () async {
+  test('markAllRead saves inboxSeenAt once and clears the count', () async {
     final requests = <http.Request>[];
     final notifications = provider(database(), requests)
       ..useSession(sessionFor('uid-sara'));
     await pumpEventQueue();
 
-    await notifications.markSeen();
+    await notifications.markAllRead();
     expect(notifications.unreadCount, 0);
+    expect(notifications.items.any(notifications.isUnread), isFalse);
     final patches = requests.where((r) => r.method == 'PATCH').toList();
     expect(patches, hasLength(1));
     expect(patches.single.url.path, '/users/uid-sara.json');
@@ -137,8 +138,8 @@ void main() {
       'inboxSeenAt': '2026-12-06T11:30:00.000Z',
     });
 
-    // Nothing new: opening the Inbox again writes nothing.
-    await notifications.markSeen();
+    // Nothing new: tapping it again writes nothing.
+    await notifications.markAllRead();
     expect(requests.where((r) => r.method == 'PATCH'), hasLength(1));
   });
 
@@ -153,7 +154,11 @@ void main() {
     expect(notifications.unreadCount, 0);
   });
 
-  testWidgets('the bell opens the updates and marks them seen', (tester) async {
+  // #32: opening the screen keeps the updates unread; "Mark all as read"
+  // clears them and the badge.
+  testWidgets('the bell opens the updates; Mark all as read clears them', (
+    tester,
+  ) async {
     usePhoneScreen(tester);
     // The demo session is Youssef's; the provider follows it.
     final requests = <http.Request>[];
@@ -179,7 +184,19 @@ void main() {
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Omar invited you to Bowling night'), findsOneWidget);
     expect(find.text('The bill for Friday dinner is ready'), findsOneWidget);
+    expect(find.text('New'), findsNWidgets(2));
+    expect(requests.where((r) => r.method == 'PATCH'), isEmpty);
+    expect(find.text('Send me a test notification'), findsNothing);
+
+    await tester.tap(find.text('Mark all as read'));
+    await tester.pumpAndSettle();
+    expect(find.text('New'), findsNothing);
+    expect(notifications.unreadCount, 0);
     expect(requests.where((r) => r.method == 'PATCH'), hasLength(1));
+    final button = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, 'Mark all as read'),
+    );
+    expect(button.onPressed, isNull);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
