@@ -66,7 +66,8 @@ class OutingRow extends StatelessWidget {
   }
 }
 
-/// "THU / 12", or "TBD / • •" when the date is not set yet.
+/// The navy date box: "THU" over "12" in amber, or "TBD" when the date is
+/// not set yet.
 class _SmallDateBox extends StatelessWidget {
   const _SmallDateBox({required this.date});
 
@@ -74,12 +75,11 @@ class _SmallDateBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final md = context.matchDay;
     final date = this.date;
-    final top = context.text.bodySmall?.copyWith(
-      fontWeight: FontWeight.w500,
-      height: 1.2,
-      color: context.colors.onSurfaceVariant,
-    );
+    final top = context
+        .amountStyle(11, weight: FontWeight.w600, color: md.scoreboardMuted)
+        .copyWith(letterSpacing: 1.1);
 
     return Semantics(
       label: date == null ? 'Date to be decided' : Dates.short(date),
@@ -88,18 +88,20 @@ class _SmallDateBox extends StatelessWidget {
         width: 48,
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         decoration: BoxDecoration(
-          color: context.colors.surfaceContainer,
-          borderRadius: BorderRadius.circular(AppRadius.control),
+          color: md.scoreboard,
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
           children: [
             Text(
-              date == null ? 'TBD' : Dates.weekdayShort(date).toUpperCase(),
+              date == null ? 'DATE' : Dates.weekdayShort(date).toUpperCase(),
               style: top,
             ),
             Text(
-              date == null ? '• •' : '${date.day}',
-              style: context.amountStyle(18).copyWith(height: 1.15),
+              date == null ? 'TBD' : '${date.day}',
+              style: context
+                  .amountStyle(20, color: md.amber)
+                  .copyWith(height: 1.1),
             ),
           ],
         ),

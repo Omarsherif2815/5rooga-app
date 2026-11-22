@@ -5,6 +5,7 @@ import 'providers/auth_provider.dart';
 import 'providers/notifications_provider.dart';
 import 'providers/outings_provider.dart';
 import 'providers/payments_provider.dart';
+import 'providers/theme_mode_provider.dart';
 import 'providers/user_provider.dart';
 import 'providers/venues_provider.dart';
 import 'router.dart';
@@ -34,6 +35,7 @@ class AppProviders extends StatelessWidget {
     this.outings,
     this.venues,
     this.notifications,
+    this.themeMode,
     this.clock = const Clock(),
   });
 
@@ -44,6 +46,7 @@ class AppProviders extends StatelessWidget {
   final OutingsProvider? outings;
   final VenuesProvider? venues;
   final NotificationsProvider? notifications;
+  final ThemeModeProvider? themeMode;
   final Clock clock;
 
   @override
@@ -139,6 +142,10 @@ class AppProviders extends StatelessWidget {
               NotificationsProvider(services.isDemo ? null : services.db),
           update: (_, auth, previous) => previous!..useSession(auth.session),
         ),
+        // Light / Dark / System, chosen on Profile and remembered.
+        ChangeNotifierProvider<ThemeModeProvider>(
+          create: (_) => themeMode ?? (ThemeModeProvider()..load()),
+        ),
         Provider<Clock>.value(value: clock),
       ],
       child: child,
@@ -169,11 +176,16 @@ class RoogaApp extends StatefulWidget {
     super.key,
     this.services = const Services.demo(),
     this.auth,
+    this.themeMode,
     this.initialRoute = Routes.auth,
   });
 
   final Services services;
   final AuthProvider? auth;
+
+  /// The saved Light / Dark / System choice, read before the first frame
+  /// so a dark choice doesn't flash light at start-up.
+  final ThemeModeProvider? themeMode;
   final String initialRoute;
 
   @override
@@ -188,6 +200,7 @@ class _RoogaAppState extends State<RoogaApp> {
     return AppProviders(
       services: widget.services,
       auth: widget.auth,
+      themeMode: widget.themeMode,
       // Background → the live connections close; back → they reopen.
       child: LifecycleWatcher(
         child: Builder(
@@ -195,31 +208,39 @@ class _RoogaAppState extends State<RoogaApp> {
             auth: context.read<AuthProvider>(),
             navigatorKey: navigatorKey,
             pages: _pages,
-            child: MaterialApp(
-              navigatorKey: navigatorKey,
-              scaffoldMessengerKey: messengerKey,
-              navigatorObservers: [_pages],
-              title: '5rooga',
-              debugShowCheckedModeBanner: false,
-              // The app is dark only.
-              theme: AppTheme.dark,
-              // A failed background save shows as a SnackBar on any page.
-              builder: (context, child) => ErrorSnackListener(
-                messengerKey: messengerKey,
-                child: child ?? const SizedBox.shrink(),
-              ),
-              initialRoute: widget.initialRoute,
-              // One page for the first route. Flutter's default would also
-              // push '/' below it.
-              onGenerateInitialRoutes: (name) => [
-                onGenerateRoute(
-                  RouteSettings(name: name),
+            // Rebuilds when the theme choice on Profile changes.
+            child: Consumer<ThemeModeProvider>(
+              builder: (context, theme, _) => MaterialApp(
+                navigatorKey: navigatorKey,
+                scaffoldMessengerKey: messengerKey,
+                navigatorObservers: [_pages],
+                title: '5rooga',
+                debugShowCheckedModeBanner: false,
+                // Match Day design: light by default; Profile › Theme can
+                // pick Dark or System.
+                theme: buildTheme(Brightness.light),
+                darkTheme: buildTheme(Brightness.dark),
+                themeMode: theme.mode,
+                // A failed background save shows as a SnackBar on any page.
+                builder: (context, child) => ErrorSnackListener(
+                  messengerKey: messengerKey,
+                  child: child ?? const SizedBox.shrink(),
+                ),
+                initialRoute: widget.initialRoute,
+                // One page for the first route. Flutter's default would also
+                // push '/' below it.
+                onGenerateInitialRoutes: (name) => [
+                  onGenerateRoute(
+                    RouteSettings(name: name),
+                    auth: context.read<AuthProvider>(),
+                  ),
+                ],
+                // The route guards follow whoever is signed in right now.
+                onGenerateRoute: (settings) => onGenerateRoute(
+                  settings,
                   auth: context.read<AuthProvider>(),
                 ),
-              ],
-              // The route guards follow whoever is signed in right now.
-              onGenerateRoute: (settings) =>
-                  onGenerateRoute(settings, auth: context.read<AuthProvider>()),
+              ),
             ),
           ),
         ),

@@ -101,12 +101,12 @@ class _Placeholder extends StatelessWidget {
 
 /// Container and content colours for a menu section.
 (Color, Color) sectionColors(BuildContext context, MenuSection section) {
-  final app = context.appColors;
+  final md = context.matchDay;
   final scheme = context.colors;
   return switch (section) {
-    MenuSection.starters => (app.successContainer, app.onSuccessContainer),
-    MenuSection.mains => (app.warningContainer, app.onWarningContainer),
-    MenuSection.desserts => (app.brassContainer, app.onBrassContainer),
+    MenuSection.starters => (md.okTint, md.ok),
+    MenuSection.mains => (md.warnTint, md.warn),
+    MenuSection.desserts => (md.amberTint, md.amberText),
     MenuSection.drinks => (scheme.primaryContainer, scheme.onPrimaryContainer),
   };
 }

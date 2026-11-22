@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5rooga deposit and live table</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../assets/5rooga-v4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600;700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#2E6A4F}a:hover{color:#22533D}.dep{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--sbl)}.dep div{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;text-align:center;font:600 12px/1.2 'Barlow Condensed';letter-spacing:.06em;text-transform:uppercase;color:var(--sbmu)}.dep div+div{border-left:1px solid var(--sbl)}.dep .av{--bb:var(--sb)}.ppl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.ppl div{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font:700 14px 'Barlow Condensed'}.ppl div span:last-child{color:var(--mu);font-weight:600;font-size:12px;letter-spacing:.06em}</style>
+</helmet>
+<div class="board" style="width:1362px;height:1920px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><div class="trow">
+
+<div class="col"><div class="lab"><b>14</b>Deposit <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><span class="grow"></span><span class="st k-wa" style="margin-right:12px"><span class="ms" aria-hidden="true">payments</span>Deposits</span></div>
+  <div class="body" style="gap:14px">
+    <div class="sboard">
+      <div class="sbh"><span>Friday dinner · Café Nile</span><b>Deposits 2 / 4</b></div>
+      <div style="padding:12px 14px;display:flex;justify-content:space-between;align-items:flex-end"><div class="stack g4"><span class="ov" style="color:var(--sbmu)">Your deposit</span><span class="flip l"><i>1</i><i>0</i><i>0</i><span class="u">EGP</span></span></div><span class="xs mu" style="max-width:120px;text-align:right">Comes off your share of the bill</span></div>
+      <div class="dep">
+        <div><span class="av c-you">Y<span class="badge mu"><span class="ms" aria-hidden="true">remove</span></span></span>You<br>Not paid</div>
+        <div><span class="av c-sara">S<span class="badge ok"><span class="ms" aria-hidden="true">check</span></span></span>Sara<br>Card</div>
+        <div><span class="av c-omar">O<span class="badge ok"><span class="ms" aria-hidden="true">check</span></span></span>Omar<br>InstaPay</div>
+        <div><span class="av c-ali">A<span class="badge wa"><span class="ms" aria-hidden="true">schedule</span></span></span>Ali<br>Pending</div>
+      </div>
+    </div>
+    <div class="sect g8" role="radiogroup" aria-label="How do you want to pay?"><span class="ttl" style="font-size:22px">How do you want to pay?</span>
+      <button class="opt on" role="radio" aria-checked="true"><span class="oi"><span class="ms" aria-hidden="true">credit_card</span></span><div class="grow stack"><span class="h3">Card</span><span class="xs mu">Pay now online</span></div><span class="st k-am">+10 pts</span><span class="radio on"></span></button>
+      <button class="opt" role="radio" aria-checked="false"><span class="oi"><span class="ms" aria-hidden="true">account_balance</span></span><div class="grow stack"><span class="h3">InstaPay</span><span class="xs mu">Send it, Café Nile confirms</span></div><span class="radio"></span></button>
+      <span class="xs mu">Cash isn’t accepted for deposits. Booked once all 4 are in.</span>
+    </div>
+  </div>
+  <div class="bar"><button class="btn ba w">Pay 100 EGP by card</button></div>
+</div></div>
+
+<div class="col"><div class="lab"><b>14</b>Deposit — InstaPay sent, pending <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><span class="grow"></span><span class="st k-wa" style="margin-right:12px"><span class="ms" aria-hidden="true">payments</span>Deposits</span></div>
+  <div class="body" style="gap:14px">
+    <div class="stack g8"><span class="sicon" style="background:var(--wat);color:var(--wa)"><span class="ms" aria-hidden="true">hourglass_top</span></span><h1 class="ttl l">Waiting for Café Nile</h1><span class="sm mu">They check their InstaPay and confirm here, usually within an hour.</span></div>
+    <div class="card stack g4">
+      <span class="st k-wa" style="align-self:flex-start;margin-bottom:6px"><span class="ms" aria-hidden="true">schedule</span>InstaPay pending</span>
+      <div class="rl"><span class="mu">You sent</span><span class="d"></span><span>100 EGP</span></div>
+      <div class="rl"><span class="mu">To</span><span class="d"></span><span>cafenile@instapay</span></div>
+      <div class="rl"><span class="mu">Marked sent</span><span class="d"></span><span>Mon 9 Nov · 8:02 PM</span></div>
+    </div>
+    <div class="banner k-mu"><span class="ms s" aria-hidden="true">info</span><p class="sm">If they mark it “Not received”, send again or pay by card. Nothing is charged twice.</p></div>
+    <div class="ppl"><div><span class="av s c-you">Y</span><span>Pending</span></div><div><span class="av s c-sara">S</span><span>Paid</span></div><div><span class="av s c-omar">O</span><span>Paid</span></div><div><span class="av s c-ali">A</span><span>Pending</span></div></div>
+  </div>
+  <div class="bar"><button class="btn bs w">Back to the outing</button></div>
+</div></div>
+
+<div class="col"><div class="lab"><b>15</b>Live table — match centre <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="hdr" style="gap:10px;padding-bottom:16px">
+    <div class="rowf" style="margin-left:-16px;margin-right:-4px"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><div class="grow stack"><span class="ttl" style="font-size:24px">Friday dinner · T7</span><span class="xs mu">Café Nile · started 8:04 PM</span></div><span class="st live"><span class="ms" aria-hidden="true">sensors</span>Live</span></div>
+    <div class="between"><div class="stack g4"><span class="ov" style="color:var(--sbmu)">Served</span><span class="flip l"><i>7</i><i class="c">/</i><i>1</i><i>0</i></span></div><div class="stack g4" style="align-items:flex-end"><span class="ov" style="color:var(--sbmu)">Table so far</span><span class="num" style="font-size:24px;font-weight:700">2,140 EGP</span></div></div>
+  </div>
+  <div class="body" style="padding-top:12px;gap:10px">
+    <div class="ppl"><div><span class="av s c-you">Y</span><span>1 / 2</span></div><div><span class="av s c-sara">S</span><span>2 / 2</span></div><div><span class="av s c-omar">O</span><span>1 / 1</span></div><div><span class="av s c-ali">A</span><span>1 / 2</span></div></div>
+    <span class="ov">Live feed</span>
+    <div class="card feed" style="padding:2px 14px" aria-live="polite">
+      <div class="ev"><span class="t">8:41</span><span class="sm"><b>Sara’s</b> hawawshi served</span></div>
+      <div class="ev"><span class="t">8:36</span><span class="sm"><b>You</b> added a grilled kofta plate · extra</span></div>
+      <div class="ev"><span class="t">8:30</span><span class="sm"><b>Baba ghanoug</b> served to the table</span></div>
+      <div class="ev"><span class="t">8:22</span><span class="sm"><b>Omar’s</b> feteer meshaltet served</span></div>
+      <div class="ev"><span class="t">8:04</span><span class="sm">Table T7 seated · kick-off</span></div>
+    </div>
+    <span class="xs mu">Still coming: mixed grill (table), your kofta, Ali’s om Ali.</span>
+  </div>
+  <div class="bar"><button class="btn bp w"><span class="ms s" aria-hidden="true">add</span>Order extras</button></div>
+</div></div>
+
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1362,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return { themes: [{ name: 'Light', cls: '' }, { name: 'Dark', cls: 'dark' }] }; }
+}
+</script>
+</body>
+</html>

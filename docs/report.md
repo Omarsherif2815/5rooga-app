@@ -179,7 +179,7 @@ When the organizer taps **Close the bill**, the app writes the split as `closedB
 
 ### 6.3 Our backend (Vercel, `backend/`)
 
-Node serverless functions. Each POST endpoint reads `Authorization: Bearer <Firebase ID token>`, verifies it with the Admin SDK and answers errors as `{ "error": "CODE", "message": "..." }` (400 bad input, 401 bad token, 403 not allowed, 404 not found, 409 wrong state / already paid, 422 amount mismatch, 502/504 AI failed, 503 not set up). Secrets live only in Vercel env vars (`FIREBASE_SERVICE_ACCOUNT`, `DATABASE_URL`, `GEMINI_API_KEY`, optional `GEMINI_MODEL`). The app calls it through `lib/services/backend_api.dart` (15 s timeout for payments, 20 s for AI, 10 s for notify).
+Node serverless functions. Each POST endpoint reads `Authorization: Bearer <Firebase ID token>`, verifies it with the Admin SDK and answers errors as `{ "error": "CODE", "message": "..." }` (400 bad input, 401 bad token, 403 not allowed, 404 not found, 409 wrong state / already paid, 422 amount mismatch, 502/504 AI failed, 503 not set up). Secrets live only in Vercel env vars (`FIREBASE_SERVICE_ACCOUNT`, `DATABASE_URL`, `GEMINI_API_KEY`, optional `GEMINI_MODEL`). The app calls it through `lib/services/backend_api.dart` (15 s timeout for payments, 30 s for AI, 10 s for notify).
 
 | Endpoint | Request → answer |
 |---|---|

@@ -67,19 +67,21 @@ void main() {
     final outings = await pumpLiveBill(tester, 'youssef');
     expect(find.text('Paying opens once the bill is closed.'), findsOne);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Close the bill'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Close the bill now'));
     await tester.pumpAndSettle();
     expect(find.text('Close the bill?'), findsOneWidget);
-    // The sheet's button (the card's is behind it).
-    await tester.tap(find.widgetWithText(FilledButton, 'Close the bill').last);
+    await tester.tap(find.widgetWithText(FilledButton, 'Close the bill'));
     await settleLive(tester);
     await tester.pumpAndSettle();
 
     expect(outings.byId('-N5').status, OutingStatus.billClosed);
     expect(find.text('Bill closed. Everyone can pay now.'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Close the bill'), findsNothing);
+    expect(
+      find.widgetWithText(FilledButton, 'Close the bill now'),
+      findsNothing,
+    );
     expect(find.text('Paying opens once the bill is closed.'), findsNothing);
-    expect(find.textContaining(RegExp(r'^Pay \d')), findsOneWidget);
+    expect(find.text('Pay my share'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -91,11 +93,11 @@ void main() {
       find.text('Waiting for Youssef to close the bill. You can pay then.'),
       findsOneWidget,
     );
-    expect(find.text('Close the bill'), findsNothing);
+    expect(find.text('Close the bill now'), findsNothing);
   });
 
   testWidgets('the demo has no close card', (tester) async {
     await pumpRoute(tester, Routes.bill, arguments: 'padel-doubles');
-    expect(find.text('Close the bill'), findsNothing);
+    expect(find.text('Close the bill now'), findsNothing);
   });
 }

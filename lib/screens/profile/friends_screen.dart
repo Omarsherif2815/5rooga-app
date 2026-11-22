@@ -11,10 +11,12 @@ import '../../theme/app_theme.dart';
 import '../../widgets/add_friend_dialog.dart';
 import '../../widgets/confirm_sheet.dart';
 import '../../widgets/person_avatar.dart';
+import '../../widgets/scoreboard_panel.dart';
 
-/// Friends (opened from Profile, change #11): the friend requests waiting
-/// (Accept / Decline), "Add a friend", the friends (each with a menu to
-/// Remove or Block) and the people you blocked (Unblock).
+/// Friends, "Your squad" (screen 22, opened from Profile): "Add a friend",
+/// the friend requests waiting on a scoreboard (Accept / Decline), the
+/// friends (each with a menu to Remove or Block) and the people you
+/// blocked (Unblock).
 class FriendsScreen extends StatefulWidget {
   const FriendsScreen({super.key});
 
@@ -103,137 +105,126 @@ class _FriendsScreenState extends State<FriendsScreen> {
   Widget build(BuildContext context) {
     final users = context.watch<UserProvider>();
     final idle = _busyUid == null;
+    final md = context.matchDay;
+    final requests = users.requests;
+    const gap = SizedBox(height: AppSpacing.md);
     return Scaffold(
-      appBar: AppBar(title: const Text('Friends')),
+      appBar: AppBar(
+        title: Text(
+          'YOUR SQUAD',
+          semanticsLabel: 'Your squad',
+          style: context.text.headlineMedium,
+        ),
+      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screen,
-          AppSpacing.sm,
-          AppSpacing.screen,
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          20,
+          AppSpacing.xs,
+          20,
           AppSpacing.xl,
         ),
         children: [
-          if (users.requests.isNotEmpty) ...[
-            _Overline('Requests'),
-            for (final request in users.requests)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    children: [
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: PersonAvatar(
-                          name: request.name,
-                          colorIndex: 1,
-                        ),
-                        title: Text(
-                          '${request.name} sent you a friend request',
-                        ),
-                        subtitle: Text('@${request.username}'),
-                      ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: idle
-                                  ? () => _run(
-                                      request.uid,
-                                      () => users.decline(request),
-                                      'Request declined.',
-                                    )
-                                  : null,
-                              child: const Text('Decline'),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: FilledButton(
-                              onPressed: idle
-                                  ? () => _run(
-                                      request.uid,
-                                      () => users.accept(request),
-                                      '${request.name} is now your friend.',
-                                    )
-                                  : null,
-                              child: const Text('Accept'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+          _AddFriendField(onTap: () => showAddFriendDialog(context)),
+          if (requests.isNotEmpty) ...[
+            gap,
+            ScoreboardPanel(
+              label: 'Friend requests',
+              value: '${requests.length} new',
+              children: [
+                for (final request in requests)
+                  _RequestRow(
+                    request: request,
+                    onDecline: idle
+                        ? () => _run(
+                            request.uid,
+                            () => users.decline(request),
+                            'Request declined.',
+                          )
+                        : null,
+                    onAccept: idle
+                        ? () => _run(
+                            request.uid,
+                            () => users.accept(request),
+                            '${request.name} is now your friend.',
+                          )
+                        : null,
                   ),
-                ),
-              ),
-            const SizedBox(height: AppSpacing.lg),
-          ],
-          FilledButton.tonalIcon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(AppSizes.minTouchTarget),
+              ],
             ),
-            onPressed: () => showAddFriendDialog(context),
-            icon: const Icon(Icons.person_add_alt_1_outlined),
-            label: const Text('Add a friend'),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          _Overline(switch (users.friends.length) {
-            1 => '1 friend',
-            final n => '$n friends',
-          }),
+          ],
+          gap,
+          _Overline('Squad · ${users.friends.length}'),
           if (users.friends.isEmpty)
             Text(
               "You haven't added any friends yet.",
-              style: context.text.bodyMedium,
+              style: context.text.bodyMedium?.copyWith(color: md.muted),
             )
           else
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  for (final friend in users.friends)
-                    ListTile(
-                      leading: PersonAvatar(
-                        name: friend.name,
-                        colorIndex: friend.colorIndex,
-                      ),
-                      title: Text(friend.name),
-                      trailing: PopupMenuButton<bool>(
-                        tooltip: 'Options for ${friend.name}',
-                        enabled: idle,
-                        onSelected: (block) => _remove(friend, block: block),
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
-                            value: false,
-                            child: Text('Remove friend'),
-                          ),
-                          PopupMenuItem(value: true, child: Text('Block')),
-                        ],
-                      ),
+            _Group(
+              children: [
+                for (final friend in users.friends)
+                  _PersonRow(
+                    avatar: PersonAvatar(
+                      name: friend.name,
+                      colorIndex: friend.colorIndex,
+                      size: 30,
                     ),
-                ],
-              ),
+                    name: friend.name,
+                    trailing: PopupMenuButton<bool>(
+                      tooltip: 'More for ${friend.name}: remove or block',
+                      icon: const Icon(Icons.more_vert),
+                      enabled: idle,
+                      onSelected: (block) => _remove(friend, block: block),
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: false,
+                          child: Row(
+                            children: [
+                              Icon(Icons.person_remove_outlined, size: 20),
+                              SizedBox(width: AppSpacing.md),
+                              Text('Remove friend'),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: true,
+                          child: Row(
+                            children: [
+                              Icon(Icons.block, size: 20, color: md.err),
+                              const SizedBox(width: AppSpacing.md),
+                              Text(
+                                'Block ${friend.name}',
+                                style: TextStyle(color: md.err),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           if (users.blocked.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.lg),
+            gap,
             _Overline('Blocked'),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  for (final person in users.blocked)
-                    ListTile(
-                      leading: const Icon(Icons.block),
-                      title: Text(person.name),
-                      subtitle: person.username.isEmpty
-                          ? null
-                          : Text('@${person.username}'),
-                      trailing: TextButton(
-                        onPressed: idle ? () => _unblock(person) : null,
-                        child: const Text('Unblock'),
+            _Group(
+              children: [
+                for (final person in users.blocked)
+                  _PersonRow(
+                    avatar: Icon(Icons.block, color: md.muted),
+                    name: person.name,
+                    username: person.username.isEmpty
+                        ? null
+                        : '@${person.username}',
+                    trailing: TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
                       ),
+                      onPressed: idle ? () => _unblock(person) : null,
+                      child: const Text('Unblock'),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ],
         ],
@@ -242,7 +233,194 @@ class _FriendsScreenState extends State<FriendsScreen> {
   }
 }
 
-/// A section title such as "REQUESTS".
+/// A friend request on the scoreboard: who, @username, Decline (×) and an
+/// amber Accept.
+class _RequestRow extends StatelessWidget {
+  const _RequestRow({
+    required this.request,
+    required this.onDecline,
+    required this.onAccept,
+  });
+
+  final FriendRequest request;
+  final VoidCallback? onDecline;
+  final VoidCallback? onAccept;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          PersonAvatar(name: request.name, colorIndex: 1, size: 40),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  request.name.toUpperCase(),
+                  semanticsLabel: '${request.name} sent you a friend request',
+                  style: context
+                      .amountStyle(18, color: md.onScoreboard)
+                      .copyWith(height: 1.05),
+                ),
+                Text(
+                  '@${request.username}',
+                  style: context.text.bodySmall?.copyWith(
+                    color: md.scoreboardMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Decline ${request.name}',
+            style: IconButton.styleFrom(
+              backgroundColor: md.onScoreboard.withValues(alpha: .1),
+              foregroundColor: md.onScoreboard,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              minimumSize: const Size.square(48),
+            ),
+            onPressed: onDecline,
+            icon: const Icon(Icons.close),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: md.amber,
+              foregroundColor: MatchDayColors.ink,
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              textStyle: context.text.labelLarge?.copyWith(fontSize: 15),
+            ),
+            onPressed: onAccept,
+            child: const Text('Accept'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Looks like the design's search field; opens the Add a friend dialog,
+/// which searches by name or username.
+class _AddFriendField extends StatelessWidget {
+  const _AddFriendField({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = context.matchDay.muted;
+    return Material(
+      color: context.colors.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: context.colors.outline, width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                Icon(Icons.person_search_outlined, color: muted),
+                const SizedBox(width: AppSpacing.sm),
+                const Expanded(child: Text('Add a friend')),
+                Text(
+                  'Name or username',
+                  style: context.text.bodyMedium?.copyWith(color: muted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A card of people rows split by thin lines.
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) const Divider(),
+              children[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One person: avatar, name (and @username), then [trailing].
+class _PersonRow extends StatelessWidget {
+  const _PersonRow({
+    required this.avatar,
+    required this.name,
+    required this.trailing,
+    this.username,
+  });
+
+  final Widget avatar;
+  final String name;
+  final String? username;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final username = this.username;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Row(
+        children: [
+          avatar,
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(name, style: context.text.bodyLarge),
+                if (username != null)
+                  Text(
+                    username,
+                    style: context.amountStyle(
+                      12,
+                      color: context.matchDay.muted,
+                      weight: FontWeight.w500,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// A section title such as "SQUAD · 4".
 class _Overline extends StatelessWidget {
   const _Overline(this.text);
 
@@ -250,7 +428,14 @@ class _Overline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-    child: Text(text.toUpperCase(), style: context.text.labelSmall),
+    padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.sm),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text.toUpperCase(),
+        semanticsLabel: text,
+        style: context.overline(),
+      ),
+    ),
   );
 }

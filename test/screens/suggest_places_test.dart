@@ -79,14 +79,15 @@ void main() {
     );
 
     expect(find.text('Active, in Zamalek'), findsOneWidget);
+    expect(find.text('Add 2 to places'), findsOneWidget);
     expect(find.text('Cheap dinner after'), findsOneWidget);
     expect(find.text('Not ours'), findsNothing);
 
     // Untick Café Nile, keep the padel court.
     await tapText(tester, 'Cheap dinner after');
-    await tapText(tester, 'Add to places');
+    await tapText(tester, 'Add 1 to places');
 
-    expect(find.text('Add to places'), findsNothing);
+    expect(find.textContaining('to places'), findsNothing);
     expect(_picked(tester, 'Zamalek Smash Padel'), isTrue);
     expect(_picked(tester, 'Café Nile'), isFalse);
     expect(tester.takeException(), isNull);
@@ -107,7 +108,8 @@ void main() {
       find.text('The AI took too long to answer. Try again.'),
       findsOneWidget,
     );
-    expect(find.text('Add to places'), findsNothing);
+    expect(find.textContaining('to places'), findsNothing);
+    expect(find.text('Retry'), findsOneWidget);
 
     await tapText(tester, 'Pick places yourself');
     expect(find.text('What do you feel like?'), findsNothing);

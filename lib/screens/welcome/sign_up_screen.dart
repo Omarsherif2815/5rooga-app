@@ -8,7 +8,6 @@ import '../../providers/auth_provider.dart';
 import '../../router.dart';
 import '../../services/auth_api.dart';
 import '../../services/users_api.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import 'auth_widgets.dart';
 
@@ -162,57 +161,76 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    const gap = SizedBox(height: 13);
+    final available = _usernameNote != null && !_usernameTaken;
+    final ok = context.matchDay.ok;
     return Scaffold(
       body: SafeArea(
         child: Form(
           key: _formKey,
-          child: ListView(
-            padding: authPagePadding,
+          child: Column(
             children: [
-              const AuthBrand(compact: true),
-              const SizedBox(height: AppSpacing.xl),
-              Text('Create your account', style: context.text.headlineSmall),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'It takes a minute. Friends find you by your username.',
-                style: context.text.bodySmall,
+              // Back (to sign in) and the step.
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 20, 6),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Back',
+                      icon: const BackButtonIcon(),
+                      onPressed: _busy ? null : _toSignIn,
+                    ),
+                    const Spacer(),
+                    Text('STEP 1 OF 2', style: context.overline()),
+                  ],
+                ),
               ),
-              const SizedBox(height: AppSpacing.xl),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                    AppSpacing.sm,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextFormField(
+              Expanded(
+                child: ListView(
+                  padding: authPagePadding,
+                  children: [
+                    const AuthSteps(step: 1),
+                    gap,
+                    const AuthTitle('Join the squad'),
+                    const SizedBox(height: 6),
+                    Text(
+                      'It takes a minute. Friends find you by your username.',
+                      style: context.text.bodyMedium?.copyWith(
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                    ),
+                    gap,
+                    AuthField(
+                      label: 'Name',
+                      child: TextFormField(
                         key: const Key('name'),
                         controller: _name,
                         enabled: !_busy,
-                        decoration: const InputDecoration(
-                          labelText: 'Name',
-                          prefixIcon: Icon(Icons.person_outline),
-                        ),
                         textCapitalization: TextCapitalization.words,
                         textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.name],
                         validator: validateName,
                       ),
-                      const SizedBox(height: AppSpacing.lg),
-                      TextFormField(
+                    ),
+                    gap,
+                    AuthField(
+                      label: 'Username',
+                      child: TextFormField(
                         key: const Key('username'),
                         controller: _username,
                         enabled: !_busy,
                         decoration: InputDecoration(
-                          labelText: 'Username',
-                          prefixIcon: const Icon(Icons.alternate_email),
+                          prefixIcon: fieldPrefix(context, '@'),
+                          prefixIconConstraints: fieldPrefixConstraints,
+                          suffixIcon: available
+                              ? Icon(Icons.check_circle_outline, color: ok)
+                              : null,
                           helperText:
                               _usernameNote ??
                               'Lowercase letters, numbers and _ (3-20)',
+                          helperStyle: available
+                              ? context.text.bodyMedium?.copyWith(color: ok)
+                              : null,
                           errorText: _usernameTaken
                               ? 'That username is taken.'
                               : null,
@@ -224,15 +242,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         onChanged: _onUsernameChanged,
                         validator: _validateUsername,
                       ),
-                      const SizedBox(height: AppSpacing.lg),
-                      TextFormField(
+                    ),
+                    gap,
+                    AuthField(
+                      label: 'Email',
+                      child: TextFormField(
                         key: const Key('email'),
                         controller: _email,
                         enabled: !_busy,
-                        decoration: const InputDecoration(
-                          labelText: 'Email',
-                          prefixIcon: Icon(Icons.mail_outline),
-                        ),
                         keyboardType: TextInputType.emailAddress,
                         autocorrect: false,
                         textInputAction: TextInputAction.next,
@@ -240,47 +257,54 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         onChanged: (_) => _emailError = null,
                         validator: _validateEmail,
                       ),
-                      const SizedBox(height: AppSpacing.lg),
-                      PasswordField(
-                        key: const Key('password'),
-                        controller: _password,
-                        enabled: !_busy,
-                        validator: validatePassword,
-                        helperText: 'At least $minPassword characters',
-                        newPassword: true,
-                        done: false,
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      PasswordField(
-                        key: const Key('confirmPassword'),
-                        controller: _confirm,
-                        enabled: !_busy,
-                        validator: _validateConfirm,
-                        label: 'Confirm password',
-                        newPassword: true,
-                        onSubmitted: () {
-                          if (!_busy) _submit();
-                        },
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      if (_error != null) ...[
-                        AuthErrorBox(_error!),
-                        const SizedBox(height: AppSpacing.lg),
-                      ],
-                      AuthSubmitButton(
-                        label: _busy ? 'Creating account…' : 'Create account',
-                        busy: _busy,
-                        onPressed: _submit,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      const Divider(),
-                      AuthSwitchLink(
-                        question: 'Already have an account?',
-                        action: 'Sign in',
-                        onPressed: _busy ? null : _toSignIn,
-                      ),
+                    ),
+                    gap,
+                    PasswordField(
+                      key: const Key('password'),
+                      controller: _password,
+                      enabled: !_busy,
+                      validator: validatePassword,
+                      helperText: 'At least $minPassword characters',
+                      newPassword: true,
+                      done: false,
+                    ),
+                    gap,
+                    PasswordField(
+                      key: const Key('confirmPassword'),
+                      controller: _confirm,
+                      enabled: !_busy,
+                      validator: _validateConfirm,
+                      label: 'Confirm password',
+                      newPassword: true,
+                      onSubmitted: () {
+                        if (!_busy) _submit();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              // The bar: Create account, and the way back to sign in.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_error != null) ...[
+                      AuthErrorBox(_error!),
+                      const SizedBox(height: 10),
                     ],
-                  ),
+                    AuthSubmitButton(
+                      label: _busy ? 'Creating account…' : 'Create account',
+                      busy: _busy,
+                      onPressed: _submit,
+                    ),
+                    const SizedBox(height: 2),
+                    AuthSwitchLink(
+                      question: 'Already have an account?',
+                      action: 'Sign in',
+                      onPressed: _busy ? null : _toSignIn,
+                    ),
+                  ],
                 ),
               ),
             ],

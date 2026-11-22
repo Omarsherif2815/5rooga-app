@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5rooga bill and split</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../assets/5rooga-v4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600;700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#2E6A4F}a:hover{color:#22533D}.sum{width:42px;text-align:right;font:700 18px 'Barlow Condensed'}.stepn{width:24px;height:24px;border-radius:5px;background:var(--sb);color:var(--amb);display:grid;place-items:center;font:700 14px 'Barlow Condensed';flex:none}</style>
+</helmet>
+<div class="board" style="width:1800px;height:1920px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><div class="trow">
+
+<div class="col"><div class="lab"><b>16</b>Bill — full time <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="hdr" style="gap:8px;padding-bottom:18px">
+    <div class="rowf" style="margin-left:-16px;margin-right:-4px"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><span class="ttl grow" style="font-size:24px">Full time · the bill</span><span class="st" style="background:var(--amb);color:#15202B"><span class="ms" aria-hidden="true">receipt_long</span>Bill open</span></div>
+    <span class="ov" style="color:var(--sbmu)">Friday dinner · left to pay</span>
+    <span class="flip l" aria-label="2,333 EGP"><i>2</i><i class="c">,</i><i>3</i><i>3</i><i>3</i><span class="u">EGP</span></span>
+  </div>
+  <div class="body" style="padding-top:14px;gap:10px">
+    <div class="stack"><div class="rc" style="padding:12px 14px 10px;border:1px solid var(--line);border-bottom:0">
+      <div class="rl"><span>Subtotal · 14 items</span><span class="d"></span><span>2,140</span></div>
+      <div class="rl"><span>Service 12%</span><span class="d"></span><span>257</span></div>
+      <div class="rl"><span>VAT 14%</span><span class="d"></span><span>336</span></div>
+      <div class="rl"><span>Deposits paid</span><span class="d"></span><span>−400</span></div>
+      <div class="split" style="margin-top:6px" role="img" aria-label="Split: Ali 908, you 780, Sara 645"><div class="c-ali" style="flex:908"><span class="av">A</span>908</div><div class="c-you" style="flex:780"><span class="av">Y</span>780</div><div class="c-sara" style="flex:645"><span class="av">S</span>645</div></div>
+    </div><div class="zz"></div></div>
+    <div class="group">
+      <button class="row" style="min-height:46px"><span class="av s c-you">Y</span><span class="grow h3">You</span><span class="st k-tx"><span class="ms" aria-hidden="true">radio_button_unchecked</span>Not paid</span><span class="sum">780</span></button>
+      <button class="row" style="min-height:46px"><span class="av s c-sara">S</span><span class="grow">Sara</span><span class="st k-wa"><span class="ms" aria-hidden="true">schedule</span>Cash pending</span><span class="sum">645</span></button>
+      <button class="row" style="min-height:46px"><span class="av s c-omar">O</span><span class="grow">Omar</span><span class="st k-am"><span class="ms" aria-hidden="true">cake</span>Birthday</span><span class="sum">0</span></button>
+      <button class="row" style="min-height:46px"><span class="av s c-ali">A</span><span class="grow">Ali</span><span class="st k-ok"><span class="ms" aria-hidden="true">credit_card</span>Paid by card</span><span class="sum">908</span></button>
+    </div>
+    <div class="between"><span class="xs mu">EGP · tap a name to see how it splits</span><button class="btn bt sm" style="height:40px;padding:0">Who pays 0? · 1</button></div>
+  </div>
+  <div class="bar"><div class="grow stack"><span class="ov">Your share</span><span class="big" style="font-size:30px">780<small>EGP</small></span></div><button class="btn ba">Pay my share</button></div>
+</div></div>
+
+<div class="col"><div class="lab"><b>16</b>How it splits — your share <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><h1 class="ttl grow">The bill</h1></div>
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="How your share splits" style="top:52px;gap:10px">
+    <div class="grab"></div>
+    <div class="between"><div class="rowf"><span class="av l c-you">Y</span><div class="stack"><span class="ttl" style="font-size:24px">How your share splits</span><span class="xs mu">Added up in this order</span></div></div><button class="ib" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button></div>
+    <div class="stack g4">
+      <div class="rowf"><span class="stepn">1</span><span class="ov">Your dishes</span></div>
+      <div class="rl"><span class="mu">Koshary bowl</span><span class="d"></span><span>95</span></div>
+      <div class="rl"><span class="mu">Grilled kofta plate</span><span class="d"></span><span>240</span></div>
+      <div class="rl"><span class="mu">Turkish coffee</span><span class="d"></span><span>48</span></div>
+      <div class="rowf" style="margin-top:6px"><span class="stepn">2</span><span class="ov">Shared with the table</span></div>
+      <div class="rl"><span class="mu">Baba ghanoug + mixed grill</span><span class="d"></span><span>750 ÷ 4 = 188</span></div>
+      <div class="rowf" style="margin-top:6px"><span class="stepn">3</span><span class="ov">Exceptions</span></div>
+      <div class="rl"><span class="mu">Omar’s part (birthday)</span><span class="d"></span><span>353 ÷ 3 = 118</span></div>
+      <div class="hrd" style="margin:6px 0"></div>
+      <div class="rl"><span>Your part of the subtotal</span><span class="d"></span><span>689</span></div>
+      <div class="rl"><span class="mu">Service 12% of 689</span><span class="d"></span><span>83</span></div>
+      <div class="rl"><span class="mu">VAT 14% of 772</span><span class="d"></span><span>108</span></div>
+      <div class="rl"><span class="mu">Your deposit, already paid</span><span class="d"></span><span>−100</span></div>
+    </div>
+    <div class="sboard between" style="flex-direction:row;padding:12px 16px"><span class="ov" style="color:var(--sbmu)">Your share</span><span class="flip"><i>7</i><i>8</i><i>0</i><span class="u">EGP</span></span></div>
+    <p class="xs mu" style="margin:0">Shares are rounded to whole pounds; any leftover pound goes to the biggest share, so all shares add up to exactly 2,333 EGP.</p>
+    <button class="btn bs w" style="margin-top:auto">Got it</button>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>17</b>Who pays 0? — organizer <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><h1 class="ttl grow">The bill</h1></div>
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="Who pays 0?" style="top:28px;gap:12px">
+    <div class="grab"></div>
+    <div class="between"><div class="rowf"><span class="oi"><span class="ms s" aria-hidden="true">cake</span></span><span class="ttl" style="font-size:26px">Who pays 0?</span></div><button class="ib" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button></div>
+    <div class="in" style="align-items:flex-start"><textarea aria-label="Describe the exceptions" rows="2">It’s Omar’s birthday, he doesn’t pay. Ali covers Sara’s drinks.</textarea><button class="ib" aria-label="Read it again"><span class="ms" aria-hidden="true">arrow_upward</span></button></div>
+    <span class="sm">Here’s what I understood:</span>
+    <div class="card stack g8" style="padding:12px 14px;border:2px solid var(--br)">
+      <div class="between"><div class="rowf"><span class="av s c-omar">O</span><span class="h3">Omar pays 0</span></div><span class="st k-am"><span class="ms" aria-hidden="true">cake</span>Birthday</span></div>
+      <span class="sm mu">His 451 EGP is shared by you, Sara and Ali, in proportion to the rest of the bill.</span>
+      <button class="btn sm bp" style="align-self:flex-start"><span class="ms s" aria-hidden="true">check</span>Apply</button>
+    </div>
+    <div class="card stack g4" style="padding:12px 14px">
+      <div class="between"><span class="h3">Ali covers Sara’s drinks</span><span class="st k-mu"><span class="ms" aria-hidden="true">do_not_disturb_on</span>Not applied</span></div>
+      <span class="sm mu">I can only set someone to pay 0, not move single dishes between people.</span>
+    </div>
+    <div class="sect g4"><span class="ov">Or choose yourself</span>
+      <div class="group">
+        <label class="row" style="min-height:46px"><span class="chk"></span><span class="av s c-you">Y</span><span class="grow">You</span></label>
+        <label class="row" style="min-height:46px"><span class="chk"></span><span class="av s c-sara">S</span><span class="grow">Sara</span></label>
+        <label class="row" style="min-height:46px"><span class="chk on"><span class="ms s" aria-hidden="true">check</span></span><span class="av s c-omar">O</span><span class="grow">Omar</span><span class="sm am-t">Birthday</span></label>
+        <label class="row" style="min-height:46px"><span class="chk"></span><span class="av s c-ali">A</span><span class="grow">Ali</span></label>
+      </div></div>
+    <button class="btn bp w" style="margin-top:auto">Save · 1 person pays 0</button>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>16</b>Bill — not open yet · loading · error <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><h1 class="ttl grow">The bill</h1></div>
+  <div class="body" style="gap:12px">
+    <span class="ov">Empty · still playing</span>
+    <div class="sboard"><div class="sbh"><span>Friday dinner</span><b>Still playing</b></div><div style="padding:14px;display:flex;flex-direction:column;gap:10px"><span class="h2">You close the bill at the final whistle</span><span class="sm mu">The table so far is 2,140 EGP before service and VAT.</span><button class="btn sm ba" style="align-self:flex-start">Close the bill now</button></div></div>
+    <span class="ov">Loading</span>
+    <div class="sboard" aria-busy="true"><div class="sbh"><span>Left to pay</span><b>Counting…</b></div><div style="padding:14px"><span class="flip"><i>–</i><i>–</i><i>–</i><i>–</i></span></div></div>
+    <span class="ov">Error</span>
+    <div class="banner k-er" role="alert"><span class="ms s" aria-hidden="true">error</span><div class="stack g8" style="flex:1"><p>Couldn’t load the bill. Nothing has been charged.</p><button class="btn sm bs" style="align-self:flex-start"><span class="ms s" aria-hidden="true">refresh</span>Retry</button></div></div>
+  </div>
+</div></div>
+
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return { themes: [{ name: 'Light', cls: '' }, { name: 'Dark', cls: 'dark' }] }; }
+}
+</script>
+</body>
+</html>

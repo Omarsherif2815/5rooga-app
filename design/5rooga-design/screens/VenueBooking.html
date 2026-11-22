@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5rooga venue booking on the day</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../assets/5rooga-v4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600;700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#2E6A4F}a:hover{color:#22533D}.kt{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;min-height:42px;border-bottom:1px dashed #D3CEC4;font:600 15px/1.2 'Barlow Condensed';letter-spacing:.02em}.kt>span:first-child{font-weight:700;font-size:17px}.kb{height:40px;padding:0 12px;border-radius:8px;border:0;background:#18232F;color:#F0B94A;font:700 13px 'Barlow Condensed';letter-spacing:.08em;text-transform:uppercase}.done{color:#2B7A4B;font:700 13px 'Barlow Condensed';letter-spacing:.08em;text-transform:uppercase;display:inline-flex;gap:3px;align-items:center}.gc{display:flex;align-items:center;gap:8px;background:var(--sbl);border-radius:10px;padding:4px 4px 4px 8px}.pr{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}.pr:last-child{border-bottom:0}</style>
+</helmet>
+<div class="board" style="width:1362px;height:1920px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><div class="trow">
+
+<div class="col"><div class="lab"><b>25</b>Booked — guests + kitchen ticket <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="hdr" style="gap:8px">
+    <div class="rowf" style="margin-left:-16px;margin-right:-4px"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><div class="grow stack"><span class="ttl" style="font-size:24px">Friday dinner · T7</span><span class="num sm mu">THU 12 NOV · 8:00 PM · 4 PEOPLE</span></div><span class="st k-sb" style="color:#7FD3A3"><span class="ms" aria-hidden="true">event_available</span>Booked</span></div>
+    <span class="ov" style="color:var(--sbmu)">Guests · call on the day</span>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <div class="gc"><span class="av s c-you">Y</span><div class="grow stack"><span class="xs">Youssef</span><span class="num xs mu">0101 234 5678</span></div><button class="ib sbb" aria-label="Call Youssef" style="width:40px;height:40px"><span class="ms s" aria-hidden="true">call</span></button></div>
+      <div class="gc"><span class="av s c-sara">S</span><div class="grow stack"><span class="xs">Sara</span><span class="num xs mu">0122 870 4413</span></div><button class="ib sbb" aria-label="Call Sara" style="width:40px;height:40px"><span class="ms s" aria-hidden="true">call</span></button></div>
+      <div class="gc"><span class="av s c-omar">O</span><div class="grow stack"><span class="xs">Omar</span><span class="num xs mu">0115 602 9187</span></div><button class="ib sbb" aria-label="Call Omar" style="width:40px;height:40px"><span class="ms s" aria-hidden="true">call</span></button></div>
+      <div class="gc"><span class="av s c-ali">A</span><div class="grow stack"><span class="xs">Ali</span><span class="num xs mu">0100 455 3029</span></div><button class="ib sbb" aria-label="Call Ali" style="width:40px;height:40px"><span class="ms s" aria-hidden="true">call</span></button></div>
+    </div>
+  </div>
+  <div class="body" style="padding-top:14px;gap:0">
+    <div class="rc" style="padding:12px 14px 6px;gap:0;border:1px solid var(--line);border-bottom:0">
+      <div class="between" style="padding-bottom:6px;border-bottom:2px solid #15202B"><span class="cd" style="font-weight:700;font-size:18px;letter-spacing:.08em">Kitchen · T7</span><span class="cd pm" style="font-weight:600">6 of 9 served</span></div>
+      <div class="kt"><span>1</span><span>Baba ghanoug <span class="pm">· table</span></span><span class="done"><span class="ms xs" aria-hidden="true">check_circle</span>Served</span></div>
+      <div class="kt"><span>1</span><span>Mixed grill <span class="pm">· table · well done</span></span><button class="kb">Mark served</button></div>
+      <div class="kt"><span>1</span><span>Koshary bowl <span class="pm">· Y</span></span><span class="done"><span class="ms xs" aria-hidden="true">check_circle</span>Served</span></div>
+      <div class="kt"><span>1</span><span>Grilled kofta <span class="pm">· Y · extra</span><br><span style="color:#A9382D">! No peanuts (Youssef)</span></span><button class="kb">Mark served</button></div>
+      <div class="kt"><span>1</span><span>Hawawshi <span class="pm">· S · spicy</span></span><span class="done"><span class="ms xs" aria-hidden="true">check_circle</span>Served</span></div>
+      <div class="kt"><span>2</span><span>Mint lemonade <span class="pm">· S</span></span><span class="done"><span class="ms xs" aria-hidden="true">check_circle</span>Served</span></div>
+      <div class="kt"><span>1</span><span>Feteer meshaltet <span class="pm">· O</span></span><span class="done"><span class="ms xs" aria-hidden="true">check_circle</span>Served</span></div>
+      <div class="kt" style="border-bottom:0"><span>1</span><span>Om Ali <span class="pm">· A</span></span><button class="kb">Mark served</button></div>
+    </div><div class="zz"></div>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>25</b>Bill open — confirm payments <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><div class="grow stack"><span class="ttl" style="font-size:24px">Friday dinner · T7</span><span class="num sm mu">THU 12 NOV · 4 PEOPLE</span></div><span class="st k-am" style="margin-right:12px"><span class="ms" aria-hidden="true">receipt_long</span>Bill open</span></div>
+  <div class="body" style="gap:12px">
+    <div class="sboard">
+      <div class="sbh"><span>Bill 2,733 · deposits 400</span><b>Still due</b></div>
+      <div style="padding:10px 14px 14px"><span class="flip"><i>1</i><i class="c">,</i><i>4</i><i>0</i><i>5</i><span class="u">EGP</span></span></div>
+    </div>
+    <div class="rowf"><span class="ov">To confirm</span><span class="st" style="background:var(--amb);color:#15202B">2</span></div>
+    <div class="group">
+      <div class="pr">
+        <div class="rowf"><span class="av s c-you">Y</span><span class="grow h3">Youssef</span><span class="amt">760 EGP</span></div>
+        <div class="between"><span class="st k-wa"><span class="ms" aria-hidden="true">payments</span>Cash pending</span><span class="xs mu">chose cash 10:52 PM</span></div>
+        <div class="rowf"><button class="btn sm bs" style="flex:1">Not received</button><button class="btn sm bp" style="flex:1">Yes, received</button></div>
+      </div>
+      <div class="pr">
+        <div class="rowf"><span class="av s c-sara">S</span><span class="grow h3">Sara</span><span class="amt">645 EGP</span></div>
+        <div class="between"><span class="st k-wa"><span class="ms" aria-hidden="true">schedule</span>InstaPay pending</span><span class="xs mu">sent 10:55 PM</span></div>
+        <span class="xs mu">Check cafenile@instapay for 645 EGP from Sara Adel.</span>
+        <div class="rowf"><button class="btn sm bs" style="flex:1">Not received</button><button class="btn sm bp" style="flex:1">Yes, received</button></div>
+      </div>
+    </div>
+    <div class="group">
+      <div class="row" style="min-height:46px"><span class="av s c-ali">A</span><span class="grow">Ali</span><span class="amt">908</span><span class="st k-ok"><span class="ms" aria-hidden="true">credit_card</span>Paid by card</span></div>
+      <div class="row" style="min-height:46px"><span class="av s c-omar">O</span><span class="grow">Omar</span><span class="amt">0</span><span class="st k-am"><span class="ms" aria-hidden="true">cake</span>Birthday</span></div>
+    </div>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>25</b>Everyone has paid — settled <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><div class="grow stack"><span class="ttl" style="font-size:24px">Friday dinner · T7</span><span class="num sm mu">THU 12 NOV · 4 PEOPLE</span></div><span class="st k-ok" style="margin-right:12px"><span class="ms" aria-hidden="true">done_all</span>Settled</span></div>
+  <div class="body" style="gap:12px">
+    <div class="sboard">
+      <div class="sbh"><span>Final score</span><b>Settled 11:06 PM</b></div>
+      <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px"><span class="ttl" style="font-size:30px;color:#7FD3A3">Everyone has paid. Settled.</span><span class="flip"><i>2</i><i class="c">,</i><i>7</i><i>3</i><i>3</i><span class="u">EGP IN</span></span></div>
+      <div class="sbr"><span class="av s c-you">Y</span><span class="nm grow" style="font-size:17px">Youssef · cash</span><span class="num" style="font-weight:700">760</span></div>
+      <div class="sbr"><span class="av s c-sara">S</span><span class="nm grow" style="font-size:17px">Sara · InstaPay</span><span class="num" style="font-weight:700">645</span></div>
+      <div class="sbr"><span class="av s c-ali">A</span><span class="nm grow" style="font-size:17px">Ali · card</span><span class="num" style="font-weight:700">908</span></div>
+      <div class="sbr"><span class="av s c-omar">O</span><span class="nm grow" style="font-size:17px">Omar · birthday</span><span class="num" style="font-weight:700">0</span></div>
+    </div>
+    <div class="card stack g4">
+      <div class="rl"><span>Deposits · 4 × 100</span><span class="d"></span><span>400</span></div>
+      <div class="rl"><span>Points · paid by 5rooga</span><span class="d"></span><span>20</span></div>
+      <div class="rl"><span>Guests above</span><span class="d"></span><span>2,313</span></div>
+      <div class="hrd" style="margin:6px 0"></div>
+      <div class="between"><span class="h3">Total</span><span class="big" style="font-size:30px">2,733<small>EGP</small></span></div>
+    </div>
+  </div>
+</div></div>
+
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1362,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return { themes: [{ name: 'Light', cls: '' }, { name: 'Dark', cls: 'dark' }] }; }
+}
+</script>
+</body>
+</html>

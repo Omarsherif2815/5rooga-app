@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Direction D Departures</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700;800&amp;family=Overpass+Mono:wght@500;600;700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>
+body{margin:0}a{color:inherit}
+.dp{--bg:#EEF0EE;--s1:#FFFFFF;--tx:#14202A;--mu:#56616B;--line:#DADFDD;--board:#101820;--onb:#EEF0EE;--bmu:#9AA7B3;--bl:rgba(238,240,238,.09);--flap:#F2C230;--tile:#1B2630;--br:#1F4E8C;--onbr:#FFFFFF;--brt:#DCE6F3;--ok:#2B7A4B;--okt:#DDEFE3;--wa:#915A0C;--wat:#F6E6CC;--er:#A93A2E;--ert:#F5DEDA;--paper:#FFFFFF}
+.dp.dark{--bg:#0C1218;--s1:#151D25;--tx:#ECEFF2;--mu:#A1ACB7;--line:#26313B;--board:#05090D;--onb:#ECEFF2;--bmu:#8E9BA8;--bl:rgba(236,239,242,.08);--tile:#141D26;--br:#7FA8E0;--onbr:#0B1626;--brt:#18273B;--ok:#7CC795;--okt:#16301F;--wa:#E6AA57;--wat:#352918;--er:#EF8B7E;--ert:#3A211E;--paper:#F1F2F0}
+*{box-sizing:border-box}
+.board{width:1800px;height:1920px;background:#D5D9D6;padding:48px;display:flex;flex-direction:column;gap:56px;font-family:'Overpass',sans-serif}
+.trow{display:flex;gap:48px}
+.col{display:flex;flex-direction:column;gap:12px;width:390px}
+.lab{font:700 13px 'Overpass';letter-spacing:.08em;text-transform:uppercase;color:#14202A;height:28px;display:flex;align-items:center;gap:10px}
+.lab b{background:#101820;color:#F2C230;padding:2px 8px;border-radius:4px}.lab i{font-style:normal;background:#fff;padding:2px 8px;border-radius:4px}
+.ph{width:390px;height:844px;border-radius:34px;overflow:hidden;position:relative;display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:400 15px/1.45 'Overpass',sans-serif;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.top{display:flex;align-items:center;gap:6px;padding:12px 8px 6px 20px;min-height:64px;flex:none}.top.b{padding-left:4px}
+.ttl{font:800 28px/1.05 'Overpass';letter-spacing:-.4px;margin:0}
+.ov{font:700 11px 'Overpass';letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.mono{font-family:'Overpass Mono',monospace;font-variant-numeric:tabular-nums}
+.body{flex:1;min-height:0;overflow:hidden;padding:0 20px 14px;display:flex;flex-direction:column;gap:14px}
+.mu{color:var(--mu)}.sm{font-size:13px}.xs{font-size:12px}
+.ms{font-family:'Material Symbols Rounded';font-size:24px;line-height:1;font-feature-settings:'liga';font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;display:inline-block;flex:none;font-style:normal}
+.ms.s{font-size:20px}
+.ib{width:48px;height:48px;display:grid;place-items:center;border:0;background:none;color:inherit;border-radius:12px;flex:none}
+.btn{height:52px;padding:0 20px;border:0;border-radius:12px;font:800 15px 'Overpass';letter-spacing:.04em;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none}
+.bb{background:var(--br);color:var(--onbr)}.by{background:var(--flap);color:#14202A}.bo{background:var(--s1);color:var(--tx);box-shadow:inset 0 0 0 1.5px var(--tx)}.bbo{background:var(--bl);color:var(--onb);box-shadow:inset 0 0 0 1px rgba(238,240,238,.25)}
+.w{width:100%}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:800 14px 'Overpass';color:#14202A;flex:none;position:relative}
+.av.s{width:28px;height:28px;font-size:11px}
+.c-y{background:#6E9BE0}.c-s{background:#E07A82}.c-o{background:#A98BDD}.c-a{background:#5FB07E}.c-m{background:#E5AE4E}
+.stk{display:flex}.stk .av{margin-left:-7px;box-shadow:0 0 0 2px var(--ring,var(--s1))}.stk .av:first-child{margin-left:0}
+.brd{background:var(--board);color:var(--onb);border-radius:16px;overflow:hidden}
+.brd .mu{color:var(--bmu)}
+.bh{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:rgba(255,255,255,.05);font:700 12px 'Overpass';letter-spacing:.14em;text-transform:uppercase;color:var(--bmu)}
+.bh b{color:var(--flap)}
+.drow{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;padding:11px 14px;border-top:1px solid var(--bl);text-decoration:none;color:var(--onb)}
+.drow .tm{font:700 18px 'Overpass Mono';color:var(--flap)}
+.drow .ds{font:800 17px/1.1 'Overpass';text-transform:uppercase;letter-spacing:.02em}
+.flap{display:inline-flex;gap:3px}
+.flap i{font-style:normal;background:var(--tile);color:var(--flap);width:24px;height:36px;border-radius:4px;display:grid;place-items:center;font:700 24px 'Overpass Mono';position:relative}
+.flap i::after{content:"";position:absolute;left:0;right:0;top:50%;height:1.5px;background:rgba(0,0,0,.6)}
+.flap i.c{background:none;width:auto;color:var(--bmu)}.flap i.c::after{display:none}
+.flap.l i{width:32px;height:48px;font-size:34px}
+.st{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:4px;font:800 11px 'Overpass';letter-spacing:.1em;text-transform:uppercase;flex:none}
+.st .ms{font-size:15px}
+.k-y{background:var(--flap);color:#14202A}.k-b{background:rgba(255,255,255,.12);color:var(--onb)}.k-ok{background:var(--okt);color:var(--ok)}.k-wa{background:var(--wat);color:var(--wa)}.k-er{background:var(--ert);color:var(--er)}.k-mu{box-shadow:inset 0 0 0 1.5px var(--tx);color:var(--tx)}.k-br{background:var(--brt);color:var(--br)}
+.card{background:var(--s1);border-radius:16px;padding:14px;border:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);height:70px;background:var(--board);flex:none;margin-top:auto}
+.nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:700 11px 'Overpass';letter-spacing:.1em;text-transform:uppercase;text-decoration:none;color:var(--bmu)}
+.nav a.on{color:var(--flap)}
+.lmap{position:relative;padding-left:46px;display:flex;flex-direction:column}
+.lmap::before{content:"";position:absolute;left:17px;top:16px;bottom:16px;width:8px;border-radius:4px;background:var(--line)}
+.lmap .done-line{position:absolute;left:17px;top:16px;height:70px;width:8px;border-radius:4px;background:var(--br)}
+.stn{position:relative;min-height:58px;display:flex;flex-direction:column;justify-content:center}
+.stn::before{content:"";position:absolute;left:-38px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;background:var(--s1);border:4px solid var(--line);box-sizing:border-box}
+.stn.d::before{border-color:var(--br);background:var(--br)}
+.stn.n::before{width:34px;height:34px;margin-top:-17px;left:-44px;border:6px solid var(--flap);background:var(--board)}
+.stn .nm{font:800 17px 'Overpass';text-transform:uppercase;letter-spacing:.02em}
+.rc{background:var(--paper);color:#14202A;border-radius:12px 12px 0 0;padding:14px}
+.rl{display:flex;justify-content:space-between;padding:5px 0;font:600 15px 'Overpass Mono';border-bottom:1px dotted #C9CFCC}
+.zz{height:12px;background:radial-gradient(circle at 8px 12px,var(--bg) 6px,var(--paper) 6.5px) 0 0/16px 12px repeat-x}
+.split{display:flex;height:36px;gap:3px}.split div{display:flex;align-items:center;padding:0 8px;font:800 12px 'Overpass Mono';color:#14202A;border-radius:4px;white-space:nowrap}
+</style>
+</helmet>
+<div class="board">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><div class="trow">
+
+<div class="col"><div class="lab"><b>D</b>Home — departure board <i>{{t.name}}</i></div>
+<div class="ph dp {{t.cls}}">
+  <div class="top"><div style="flex:1"><span class="ov">Mon 9 Nov · Good evening</span><h1 class="ttl">Youssef</h1></div><button class="ib" aria-label="Notifications, 3 new" style="background:var(--s1);border:1px solid var(--line)"><span class="ms">notifications</span></button></div>
+  <div class="body">
+    <div class="brd">
+      <div class="bh"><span>Departures · <span lang="ar" dir="rtl">المغادرة</span></span><b>Your outings</b></div>
+      <a href="#" class="drow" style="background:rgba(242,194,48,.08)"><span class="tm">THU<br>8:00</span><div><div class="ds">Friday dinner</div><div class="xs mu">Café Nile · Platform T7</div></div><span class="st k-y">Ordering</span></a>
+      <a href="#" class="drow"><span class="tm">SAT<br>6:00</span><div><div class="ds">Bowling night</div><div class="xs mu">Strike Alley Maadi · invite</div></div><span class="st k-b">Invited</span></a>
+      <a href="#" class="drow"><span class="tm">SUN<br>9:00</span><div><div class="ds">Padel doubles</div><div class="xs mu">Route not chosen · 3–1</div></div><span class="st k-b">Voting</span></a>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="ov">Next stop · your turn</span><span class="st k-br">Ordering</span></div>
+      <span style="font:800 20px 'Overpass'">Pick your dishes for Friday dinner</span>
+      <div style="display:flex;justify-content:space-between;align-items:center"><div class="stk"><span class="av s c-y">Y</span><span class="av s c-s">S</span><span class="av s c-o">O</span><span class="av s c-a">A</span></div><button class="btn bb" style="height:46px">Open menu</button></div>
+    </div>
+    <div class="card" style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(90deg,var(--board) 0 8px,var(--s1) 8px)"><span style="width:8px"></span><div style="flex:1"><div class="ov">Metro card · points</div><div class="mono" style="font-size:20px;font-weight:700">240 PTS <span class="sm mu" style="font-family:'Overpass'">· 20 EGP off ready</span></div></div><span class="ms mu">chevron_right</span></div>
+  </div>
+  <nav class="nav"><a class="on" href="#"><span class="ms">home</span>Home</a><a href="#"><span class="ms">explore</span>Explore</a><a href="#"><span class="ms">train</span>Outings</a><a href="#"><span class="ms">person</span>Profile</a></nav>
+</div></div>
+
+<div class="col"><div class="lab"><b>D</b>Vote — choose the route <i>{{t.name}}</i></div>
+<div class="ph dp {{t.cls}}">
+  <div class="top b"><button class="ib" aria-label="Back"><span class="ms">arrow_back</span></button><div style="flex:1"><span class="ov">Padel doubles · Sun 9:00 PM</span><h1 class="ttl">Choose the route</h1></div></div>
+  <div class="body">
+    <div class="brd">
+      <div class="bh"><span>4 of 4 voted</span><b>Closes Fri 6:00 PM</b></div>
+      <div style="padding:14px;border-top:1px solid var(--bl);background:rgba(242,194,48,.08);display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div><div class="drow" style="padding:0;border:0;display:block"><div class="ds" style="color:var(--flap)">Zamalek Smash Padel</div></div><div class="xs mu">Padel · 0.8 km · ≈ 150 EGP each</div></div><span class="flap l"><i>3</i></span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;align-items:center;gap:8px"><div class="stk" style="--ring:var(--board)"><span class="av s c-s">S</span><span class="av s c-a">A</span><span class="av s c-y">Y</span></div><span class="xs mu">Sara, Ali, you</span></div><button class="btn by" style="height:44px"><span class="ms s">check</span>Your vote</button></div>
+      </div>
+      <div style="padding:14px;border-top:1px solid var(--bl);display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div><div class="ds" style="font:800 17px 'Overpass';text-transform:uppercase">Puzzle Box</div><div class="xs mu">Escape room · Dokki · ≈ 250 EGP</div></div><span class="flap"><i>1</i></span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span class="av s c-o">O</span><button class="btn bbo" style="height:44px">Vote here</button></div>
+      </div>
+      <div style="padding:14px;border-top:1px solid var(--bl);display:flex;justify-content:space-between;align-items:center">
+        <div><div style="font:800 17px 'Overpass';text-transform:uppercase">Strike Alley Maadi</div><div class="xs mu">Bowling · 11 km · no votes</div></div><button class="btn bbo" style="height:44px">Vote</button>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>D</b>Outing details — line map <i>{{t.name}}</i></div>
+<div class="ph dp {{t.cls}}">
+  <div class="brd" style="border-radius:0;padding:4px 20px 18px;display:flex;flex-direction:column;gap:6px">
+    <div style="display:flex;align-items:center;margin-left:-16px;margin-right:-12px"><button class="ib" aria-label="Back"><span class="ms">arrow_back</span></button><span style="flex:1"></span><span class="st k-y">Ordering</span><button class="ib" aria-label="Share"><span class="ms">ios_share</span></button></div>
+    <span class="xs mu mono">CAFÉ NILE · PLATFORM T7 · THU 12 NOV</span>
+    <h1 class="ttl" style="font-size:38px;color:var(--onb)">Friday dinner</h1>
+    <div style="display:flex;align-items:center;gap:10px"><span class="ov" style="color:var(--bmu)">Departs</span><span class="flap"><i>8</i><i class="c">:</i><i>0</i><i>0</i></span><span class="mono" style="color:var(--bmu)">PM</span></div>
+  </div>
+  <div class="body" style="padding-top:12px;gap:10px">
+    <div class="lmap"><span class="done-line"></span>
+      <div class="stn d"><span class="nm mu">Vote</span><span class="xs mu">Café Nile won 3–1</span></div>
+      <div class="stn n"><span class="nm">Order · you are here</span><span class="xs mu">3 of 4 passengers have ordered</span></div>
+      <div class="stn"><span class="nm mu">Deposit</span><span class="xs mu">100 EGP each</span></div>
+      <div class="stn"><span class="nm mu">Booked</span></div>
+      <div class="stn"><span class="nm mu">Bill</span></div>
+    </div>
+    <div class="card" style="padding:4px 14px">
+      <div class="row"><span class="av s c-y">Y</span><span style="flex:1">You · organizer</span><span class="st k-wa"><span class="ms">schedule</span>Not ordered</span></div>
+      <div class="row"><span class="av s c-s">S</span><span style="flex:1">Sara</span><span class="st k-ok"><span class="ms">check</span>Ordered</span></div>
+      <div class="row"><span class="av s c-o">O</span><span style="flex:1">Omar</span><span class="st k-ok"><span class="ms">check</span>Ordered</span></div>
+    </div>
+    <button class="btn bb w" style="margin-top:auto">Open the menu</button>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>D</b>Bill — ticket machine <i>{{t.name}}</i></div>
+<div class="ph dp {{t.cls}}">
+  <div class="top b"><button class="ib" aria-label="Back"><span class="ms">arrow_back</span></button><div style="flex:1"><span class="ov">Friday dinner · Café Nile</span><h1 class="ttl">The bill</h1></div><span class="st k-wa" style="margin-right:12px">Bill open</span></div>
+  <div class="body" style="gap:0">
+    <div class="brd" style="border-radius:16px 16px 0 0"><div class="bh"><span>Left to pay</span><b>4 passengers</b></div><div style="padding:12px 14px 16px"><span class="flap l"><i>2</i><i class="c">,</i><i>3</i><i>3</i><i>3</i></span><span class="mono" style="color:var(--bmu);margin-left:6px">EGP</span></div></div>
+    <div class="rc" style="border-radius:0">
+      <div class="rl"><span>SUBTOTAL · 14</span><span>2,140</span></div>
+      <div class="rl"><span>SERVICE 12%</span><span>257</span></div>
+      <div class="rl"><span>VAT 14%</span><span>336</span></div>
+      <div class="rl"><span>DEPOSITS PAID</span><span>−400</span></div>
+      <div class="split" style="margin-top:10px"><div class="c-a" style="flex:908">A 908</div><div class="c-y" style="flex:780">Y 780</div><div class="c-s" style="flex:645">S 645</div></div>
+    </div><div class="zz"></div>
+    <div class="card" style="padding:2px 14px;margin-top:10px">
+      <div class="row" style="min-height:46px"><span class="av s c-y">Y</span><span style="flex:1;font-weight:700">You</span><span class="st k-mu">Not paid</span><span class="mono" style="width:40px;text-align:right;font-weight:700">780</span></div>
+      <div class="row" style="min-height:46px"><span class="av s c-s">S</span><span style="flex:1">Sara</span><span class="st k-wa">Cash pending</span><span class="mono" style="width:40px;text-align:right;font-weight:700">645</span></div>
+      <div class="row" style="min-height:46px"><span class="av s c-o">O</span><span style="flex:1">Omar</span><span class="st k-y">Birthday</span><span class="mono" style="width:40px;text-align:right;font-weight:700">0</span></div>
+      <div class="row" style="min-height:46px"><span class="av s c-a">A</span><span style="flex:1">Ali</span><span class="st k-ok">Paid by card</span><span class="mono" style="width:40px;text-align:right;font-weight:700">908</span></div>
+    </div>
+    <button class="btn by w" style="margin-top:auto">Pay my share · 780 EGP</button>
+  </div>
+</div></div>
+
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return { themes: [{ name: 'Light', cls: '' }, { name: 'Dark', cls: 'dark' }] }; }
+}
+</script>
+</body>
+</html>

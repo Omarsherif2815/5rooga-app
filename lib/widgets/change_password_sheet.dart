@@ -59,6 +59,9 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   String? _error;
   var _busy = false;
 
+  /// Whether the passwords are shown as text.
+  var _show = false;
+
   @override
   void dispose() {
     _current.dispose();
@@ -96,6 +99,8 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   @override
   Widget build(BuildContext context) {
     const gap = SizedBox(height: AppSpacing.lg);
+    final md = context.matchDay;
+    final newText = _new.text;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -111,46 +116,68 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Change password', style: context.text.titleMedium),
+              Semantics(
+                header: true,
+                child: Text(
+                  'CHANGE PASSWORD',
+                  semanticsLabel: 'Change password',
+                  style: context.text.headlineMedium,
+                ),
+              ),
               gap,
               TextFormField(
                 controller: _current,
                 enabled: !_busy,
-                obscureText: true,
+                obscureText: !_show,
                 autofillHints: const [AutofillHints.password],
                 textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
                 validator: (value) => (value ?? '').isEmpty
                     ? 'Enter your current password.'
                     : null,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Current password',
+                  suffixIcon: _showButton(),
                 ),
               ),
               gap,
               TextFormField(
                 controller: _new,
                 enabled: !_busy,
-                obscureText: true,
+                obscureText: !_show,
                 autofillHints: const [AutofillHints.newPassword],
                 textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
                 validator: (value) => validateNewPassword(value, _current.text),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'New password',
-                  helperText: 'At least 6 characters.',
+                  suffixIcon: _showButton(),
                 ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              _Check(
+                'At least 6 characters',
+                met: newText.length >= 6,
+                color: md.ok,
+              ),
+              _Check(
+                'Different from your current one',
+                met: newText.isNotEmpty && newText != _current.text,
+                color: md.ok,
               ),
               gap,
               TextFormField(
                 controller: _confirm,
                 enabled: !_busy,
-                obscureText: true,
+                obscureText: !_show,
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _save(),
                 validator: (value) => value != _new.text
-                    ? "The two new passwords don't match."
+                    ? 'Doesn’t match the new password'
                     : null,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Confirm new password',
+                  suffixIcon: _showButton(),
                 ),
               ),
               if (_error case final error?) ...[
@@ -159,22 +186,67 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
                   liveRegion: true,
                   child: Text(
                     error,
-                    style: context.text.bodyMedium?.copyWith(
-                      color: context.colors.error,
-                    ),
+                    style: context.text.bodyMedium?.copyWith(color: md.err),
                   ),
                 ),
               ],
-              const SizedBox(height: AppSpacing.xl),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'You’ll stay signed in here. Other devices will be signed out.',
+                style: context.text.bodySmall?.copyWith(color: md.muted),
+              ),
+              const SizedBox(height: AppSpacing.lg),
               FilledButton(
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
                 ),
                 onPressed: _busy ? null : _save,
-                child: Text(_busy ? 'Changing…' : 'Change password'),
+                child: Text(_busy ? 'Updating…' : 'Update password'),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// The eye button that shows or hides the passwords.
+  Widget _showButton() => IconButton(
+    tooltip: _show ? 'Hide password' : 'Show password',
+    onPressed: () => setState(() => _show = !_show),
+    icon: Icon(
+      _show ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+    ),
+  );
+}
+
+/// One rule under the new password: a check when it is met, an empty
+/// circle when not (the words say it either way).
+class _Check extends StatelessWidget {
+  const _Check(this.text, {required this.met, required this.color});
+
+  final String text;
+  final bool met;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = met ? color : context.matchDay.muted;
+    return Semantics(
+      label: '$text: ${met ? 'done' : 'not yet'}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.xs),
+        child: Row(
+          children: [
+            Icon(
+              met ? Icons.check_circle : Icons.radio_button_unchecked,
+              size: 16,
+              color: shown,
+            ),
+            const SizedBox(width: 6),
+            Text(text, style: context.text.bodySmall?.copyWith(color: shown)),
+          ],
         ),
       ),
     );

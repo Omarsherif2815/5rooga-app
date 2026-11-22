@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5rooga explore and venue</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../assets/5rooga-v4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600;700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#2E6A4F}a:hover{color:#22533D}.lg{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--sbl);text-decoration:none;color:var(--onsb)}.lg .rk{font:700 18px 'Barlow Condensed';color:var(--sbmu)}.lg .nm{font:700 19px/1.05 'Barlow Condensed';text-transform:uppercase}.lg .r{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.open{font:600 12px 'Barlow Condensed';letter-spacing:.1em;color:#7FD3A3}.closed{font:600 12px 'Barlow Condensed';letter-spacing:.1em;color:#F2A094}.pol{font:500 12px 'Barlow';color:var(--sbmu)}.mf{display:grid;grid-template-columns:1fr 1fr}.mf div{padding:12px 14px;border-top:1px solid var(--sbl);display:flex;flex-direction:column;gap:2px}.mf div:nth-child(odd){border-right:1px solid var(--sbl)}.mf b{font:700 20px 'Barlow Condensed';text-transform:uppercase}</style>
+</helmet>
+<div class="board" style="width:1800px;height:1920px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><div class="trow">
+
+<div class="col"><div class="lab"><b>05</b>Explore — near me <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top"><h1 class="ttl l grow">Explore</h1><button class="ib fill" aria-label="Search"><span class="ms" aria-hidden="true">search</span></button></div>
+  <div class="body" style="gap:12px">
+    <div class="cats"><button class="cat on"><span class="ms" aria-hidden="true">near_me</span>Near me</button><button class="cat"><span class="ms" aria-hidden="true">restaurant</span>Food</button><button class="cat"><span class="ms" aria-hidden="true">local_cafe</span>Café</button><button class="cat"><span class="ms" aria-hidden="true">sports_tennis</span>Padel</button><button class="cat"><span class="ms" aria-hidden="true">sports_score</span>Bowling</button></div>
+    <div class="sboard">
+      <div class="sbh"><span>Nearest to you</span><b>Zamalek · 5 within 15 km</b></div>
+      <a href="#" class="lg"><span class="rk">1</span><div class="stack g4"><span class="nm">Zamalek Smash Padel</span><span class="pol">Padel · pay in full before · ≈ 150 EGP</span></div><div class="r"><span class="num" style="font-size:17px;font-weight:600">0.8 KM</span><span class="open">OPEN · TILL 2 AM</span></div></a>
+      <a href="#" class="lg"><span class="rk">2</span><div class="stack g4"><span class="nm">Café Nile</span><span class="pol">Café · 100 EGP deposit · ≈ 350 EGP</span></div><div class="r"><span class="num" style="font-size:17px;font-weight:600">1.1 KM</span><span class="open">OPEN · TILL 1 AM</span></div></a>
+      <a href="#" class="lg"><span class="rk">3</span><div class="stack g4"><span class="nm">Sakia Rooftop</span><span class="pol">Restaurant · pay at the venue · ≈ 420 EGP</span></div><div class="r"><span class="num" style="font-size:17px;font-weight:600">1.6 KM</span><span class="open">OPEN · TILL 2 AM</span></div></a>
+      <a href="#" class="lg"><span class="rk">4</span><div class="stack g4"><span class="nm">Puzzle Box</span><span class="pol">Escape room · pay at venue · ≈ 250 EGP</span></div><div class="r"><span class="num" style="font-size:17px;font-weight:600">3.4 KM</span><span class="closed">CLOSED · 2 PM TMRW</span></div></a>
+      <a href="#" class="lg"><span class="rk">5</span><div class="stack g4"><span class="nm">Strike Alley Maadi</span><span class="pol">Bowling · pay at the venue · ≈ 220 EGP</span></div><div class="r"><span class="num" style="font-size:17px;font-weight:600">11.2 KM</span><span class="open">OPEN · TILL 1 AM</span></div></a>
+    </div>
+    <span class="xs mu">Prices are the average per person.</span>
+  </div>
+  <nav class="nav" aria-label="Main"><a href="#"><span class="ms" aria-hidden="true">home</span>Home</a><a class="on" href="#"><span class="ms f" aria-hidden="true">explore</span>Explore</a><a href="#"><span class="ms" aria-hidden="true">stadium</span>Outings</a><a href="#"><span class="ms" aria-hidden="true">person</span>Profile</a></nav>
+</div></div>
+
+<div class="col"><div class="lab"><b>05</b>Explore — offline, from cache <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top"><h1 class="ttl l grow">Explore</h1><span class="st k-mu" style="margin-right:12px"><span class="ms" aria-hidden="true">cloud_off</span>Offline</span></div>
+  <div class="body" style="gap:12px">
+    <div class="in"><span class="ms mu" aria-hidden="true">search</span><input aria-label="Search places or areas" value="padel"></div>
+    <div class="sboard">
+      <div class="sbh"><span>Saved 2 hours ago</span><b>Offline</b></div>
+      <a href="#" class="lg"><span class="rk">1</span><div class="stack g4"><span class="nm">Zamalek Smash Padel</span><span class="pol">Padel · pay in full · ≈ 150 EGP</span></div><div class="r"><span class="pol">usually</span><span class="num" style="font-size:15px">TILL 2 AM</span></div></a>
+      <a href="#" class="lg"><span class="rk">2</span><div class="stack g4"><span class="nm">New Cairo Padel Yard</span><span class="pol">Padel · 100 EGP deposit · ≈ 175 EGP</span></div><div class="r"><span class="pol">usually</span><span class="num" style="font-size:15px">TILL 12 AM</span></div></a>
+    </div>
+    <div class="banner k-mu"><span class="ms s" aria-hidden="true">history</span><p class="sm">Hours and distances may be out of date. Booking needs a connection; you can still browse.</p></div>
+  </div>
+  <nav class="nav" aria-label="Main"><a href="#"><span class="ms" aria-hidden="true">home</span>Home</a><a class="on" href="#"><span class="ms f" aria-hidden="true">explore</span>Explore</a><a href="#"><span class="ms" aria-hidden="true">stadium</span>Outings</a><a href="#"><span class="ms" aria-hidden="true">person</span>Profile</a></nav>
+</div></div>
+
+<div class="col"><div class="lab"><b>05</b>Explore — no results · location off · error <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top"><h1 class="ttl l grow">Explore</h1></div>
+  <div class="body" style="gap:12px">
+    <div class="in on"><span class="ms mu" aria-hidden="true">search</span><input aria-label="Search places or areas" value="sushi"><button class="ib" aria-label="Clear search"><span class="ms" aria-hidden="true">close</span></button></div>
+    <div class="banner k-wa"><span class="ms s" aria-hidden="true">location_off</span><div class="stack g8" style="flex:1"><p>Location is off, so we can’t sort by distance.</p><button class="btn sm bs" style="align-self:flex-start">Allow location</button></div></div>
+    <div class="sboard"><div class="sbh"><span>Bowling · “sushi”</span><b>0 results</b></div><div style="padding:16px 14px;display:flex;flex-direction:column;gap:10px"><span class="flip"><i>0</i><i>0</i></span><span class="h2">No bowling places match “sushi”</span><span class="sm mu">Try another word or clear the filter.</span><button class="btn sm ba" style="align-self:flex-start">Clear filters</button></div></div>
+    <div class="banner k-er" role="alert"><span class="ms s" aria-hidden="true">error</span><div class="stack g8" style="flex:1"><p>Error state: couldn’t load places. Something went wrong on our side.</p><button class="btn sm bs" style="align-self:flex-start"><span class="ms s" aria-hidden="true">refresh</span>Retry</button></div></div>
+  </div>
+  <nav class="nav" aria-label="Main"><a href="#"><span class="ms" aria-hidden="true">home</span>Home</a><a class="on" href="#"><span class="ms f" aria-hidden="true">explore</span>Explore</a><a href="#"><span class="ms" aria-hidden="true">stadium</span>Outings</a><a href="#"><span class="ms" aria-hidden="true">person</span>Profile</a></nav>
+</div></div>
+
+<div class="col"><div class="lab"><b>06</b>Venue details <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="img" style="height:250px;width:100%;position:relative">Cover photo · Café Nile terrace<span class="shade"></span>
+    <div style="position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between"><button class="ib" aria-label="Back" style="background:rgba(255,255,255,.92);color:#15202B"><span class="ms" aria-hidden="true">arrow_back</span></button><button class="ib" aria-label="Save place" style="background:rgba(255,255,255,.92);color:#15202B"><span class="ms" aria-hidden="true">bookmark</span></button></div>
+    <div style="position:absolute;left:20px;right:20px;bottom:16px;color:#fff;text-align:left" class="stack g4"><span class="st" style="background:#7FD3A3;color:#0B1A12;align-self:flex-start"><span class="ms" aria-hidden="true">schedule</span>Open now</span><span class="ttl xl" style="color:#fff">Café Nile</span><span class="sm" style="color:rgba(255,255,255,.9)">Café · Zamalek · 1.1 km</span></div>
+  </div>
+  <div class="body" style="padding-top:14px;gap:12px">
+    <div class="sboard">
+      <div class="sbh"><span>Match facts</span><b>Abu El Feda St</b></div>
+      <div class="mf"><div><span class="ov" style="color:var(--sbmu)">Today</span><b>9 AM – 1 AM</b></div><div><span class="ov" style="color:var(--sbmu)">Before booking</span><b style="color:var(--amb)">100 EGP</b><span class="pol">deposit per person</span></div><div><span class="ov" style="color:var(--sbmu)">Average</span><b>≈ 350 EGP</b></div><div><span class="ov" style="color:var(--sbmu)">Menu</span><b>42 dishes</b></div></div>
+    </div>
+    <div class="sect g4"><div class="between"><span class="ov">From the menu</span><a class="btn bt" href="#" style="height:36px">Full menu</a></div>
+      <div class="group">
+        <div class="row" style="min-height:46px"><span class="grow sm">Feteer meshaltet, honey &amp; cream</span><span class="amt">165 EGP</span></div>
+        <div class="row" style="min-height:46px"><span class="grow sm">Mixed grill for the table</span><span class="amt">650 EGP</span></div>
+      </div></div>
+  </div>
+  <div class="bar"><button class="btn bp w">Plan an outing here</button></div>
+</div></div>
+
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return { themes: [{ name: 'Light', cls: '' }, { name: 'Dark', cls: 'dark' }] }; }
+}
+</script>
+</body>
+</html>

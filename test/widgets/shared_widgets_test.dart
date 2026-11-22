@@ -42,16 +42,18 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(Expanded), findsNWidgets(2));
-    expect(tester.getSize(find.byType(SplitBar)).height, 12);
+    expect(tester.getSize(find.byType(SplitBar)).height, 40);
   });
 
-  testWidgets('StatusChip shows its label and is 28 dp high', (tester) async {
+  testWidgets('StatusChip shows its label in capitals and is 26 dp high', (
+    tester,
+  ) async {
     await pumpThemed(
       tester,
       const Scaffold(body: Center(child: StatusChip(ChipStatus.cashPending))),
     );
-    expect(find.text('Cash pending'), findsOneWidget);
-    expect(tester.getSize(find.byType(StatusChip)).height, 28);
+    expect(find.text('CASH PENDING'), findsOneWidget);
+    expect(tester.getSize(find.byType(StatusChip)).height, 26);
     // As wide as its label, not the whole screen.
     expect(tester.getSize(find.byType(StatusChip)).width, lessThan(200));
   });

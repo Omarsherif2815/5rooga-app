@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
@@ -8,7 +9,6 @@ import '../../providers/auth_provider.dart';
 import '../../router.dart';
 import '../../services/auth_api.dart';
 import '../../services/users_api.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import 'auth_widgets.dart';
 
@@ -209,160 +209,166 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
     return PopScope(
       canPop: !_profileStep,
       child: Scaffold(
-        body: SafeArea(
-          child: demo
-              ? const _DemoChoices()
-              : _profileStep
-              ? _buildProfileStep(context)
-              : _buildSignIn(context),
-        ),
+        body: demo
+            ? const _DemoChoices()
+            : _profileStep
+            ? SafeArea(child: _buildProfileStep(context))
+            : _buildSignIn(context),
       ),
     );
   }
 
   Widget _buildSignIn(BuildContext context) {
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: authPagePadding,
-        children: [
-          const AuthBrand(),
-          const SizedBox(height: AppSpacing.xl),
-          Text('Welcome back', style: context.text.headlineSmall),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Venue managers: sign in with the account the 5rooga team '
-            'gave you.',
-            style: context.text.bodySmall,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.sm,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    key: const Key('email'),
-                    controller: _email,
-                    enabled: !_busy,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: Icon(Icons.mail_outline),
-                    ),
-                    keyboardType: TextInputType.emailAddress,
-                    autocorrect: false,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.email],
-                    onChanged: (_) => _emailError = null,
-                    validator: _validateEmail,
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  PasswordField(
-                    key: const Key('password'),
-                    controller: _password,
-                    enabled: !_busy,
-                    validator: validatePassword,
-                    onSubmitted: () {
-                      if (!_busy) _submit();
-                    },
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(
-                          AppSizes.minTouchTarget,
-                          AppSizes.minTouchTarget,
-                        ),
+    const gap = SizedBox(height: 14);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Light status bar icons on the navy header.
+      value: SystemUiOverlayStyle.light,
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            const AuthHeader(),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(authEdge, 22, authEdge, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_error != null) ...[AuthErrorBox(_error!), gap],
+                    AuthField(
+                      label: 'Email',
+                      child: TextFormField(
+                        key: const Key('email'),
+                        controller: _email,
+                        enabled: !_busy,
+                        keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.email],
+                        onChanged: (_) => _emailError = null,
+                        validator: _validateEmail,
                       ),
-                      onPressed: _busy ? null : _forgotPassword,
-                      child: const Text('Forgot password?'),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  if (_error != null) ...[
-                    AuthErrorBox(_error!),
-                    const SizedBox(height: AppSpacing.lg),
+                    gap,
+                    PasswordField(
+                      key: const Key('password'),
+                      controller: _password,
+                      enabled: !_busy,
+                      validator: validatePassword,
+                      onSubmitted: () {
+                        if (!_busy) _submit();
+                      },
+                    ),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: AuthLinkButton(
+                        label: 'Forgot password?',
+                        fontSize: 15,
+                        onPressed: _busy ? null : _forgotPassword,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    AuthSubmitButton(
+                      label: _busy ? 'Signing in…' : 'Sign in',
+                      busy: _busy,
+                      onPressed: _submit,
+                    ),
+                    gap,
+                    Text(
+                      'Venue managers: sign in with the account the 5rooga '
+                      'team gave you.',
+                      style: context.text.bodySmall?.copyWith(
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    AuthSwitchLink(
+                      question: "Don't have an account?",
+                      action: 'Create new account',
+                      onPressed: _busy
+                          ? null
+                          : () => Navigator.pushNamed(context, Routes.signUp),
+                    ),
                   ],
-                  AuthSubmitButton(
-                    label: _busy ? 'Signing in…' : 'Sign in',
-                    busy: _busy,
-                    onPressed: _submit,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  const Divider(),
-                  AuthSwitchLink(
-                    question: "Don't have an account?",
-                    action: 'Create new account',
-                    onPressed: _busy
-                        ? null
-                        : () => Navigator.pushNamed(context, Routes.signUp),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildProfileStep(BuildContext context) {
     final asksName = _asksName;
+    const gap = SizedBox(height: 14);
+    final available = _usernameNote != null && !_usernameTaken;
+    final ok = context.matchDay.ok;
     return Form(
       key: _formKey,
-      child: ListView(
-        padding: authPagePadding,
+      child: Column(
         children: [
-          Text('Finish your profile', style: context.text.headlineSmall),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            asksName
-                ? 'Your account is ready, but your profile was not saved. '
-                      'Add your name and a username to continue.'
-                : 'Pick a username, so friends can find you and send you '
-                      'friend requests.',
-            style: context.text.bodySmall,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (asksName) ...[
-                    TextFormField(
+          Expanded(
+            child: ListView(
+              padding: authPagePadding,
+              children: [
+                SizedBox(
+                  height: 48,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text('STEP 1 OF 2', style: context.overline()),
+                  ),
+                ),
+                const AuthSteps(step: 1),
+                gap,
+                const AuthTitle('Finish your profile'),
+                const SizedBox(height: 8),
+                Text(
+                  asksName
+                      ? 'Your account is ready, but your profile was not '
+                            'saved. Add your name and a username to continue.'
+                      : 'Pick a username, so friends can find you and send '
+                            'you friend requests.',
+                  style: context.text.bodyMedium?.copyWith(
+                    color: context.colors.onSurfaceVariant,
+                  ),
+                ),
+                gap,
+                if (asksName) ...[
+                  AuthField(
+                    label: 'Name',
+                    child: TextFormField(
                       key: const Key('name'),
                       controller: _name,
                       enabled: !_busy,
-                      decoration: const InputDecoration(
-                        labelText: 'Name',
-                        prefixIcon: Icon(Icons.person_outline),
-                      ),
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.name],
                       validator: validateName,
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-                  ],
-                  TextFormField(
+                  ),
+                  gap,
+                ],
+                AuthField(
+                  label: 'Username',
+                  child: TextFormField(
                     key: const Key('username'),
                     controller: _username,
                     enabled: !_busy,
                     decoration: InputDecoration(
-                      labelText: 'Username',
-                      prefixIcon: const Icon(Icons.alternate_email),
+                      prefixIcon: fieldPrefix(context, '@'),
+                      prefixIconConstraints: fieldPrefixConstraints,
+                      suffixIcon: available
+                          ? Icon(Icons.check_circle_outline, color: ok)
+                          : null,
                       helperText:
                           _usernameNote ??
                           'Lowercase letters, numbers and _ (3-20)',
+                      helperStyle: available
+                          ? context.text.bodyMedium?.copyWith(color: ok)
+                          : null,
                       errorText: _usernameTaken
                           ? 'That username is taken.'
                           : null,
@@ -374,27 +380,29 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
                     onChanged: _onUsernameChanged,
                     validator: _validateUsername,
                   ),
-                ],
-              ),
+                ),
+                if (_error != null) ...[gap, AuthErrorBox(_error!)],
+              ],
             ),
           ),
-          const SizedBox(height: AppSpacing.xl),
-          if (_error != null) ...[
-            AuthErrorBox(_error!),
-            const SizedBox(height: AppSpacing.lg),
-          ],
-          AuthSubmitButton(
-            label: _busy ? 'Saving…' : 'Save and continue',
-            busy: _busy,
-            onPressed: _submit,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size.fromHeight(AppSizes.minTouchTarget),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AuthSubmitButton(
+                  label: _busy ? 'Saving…' : 'Save and continue',
+                  busy: _busy,
+                  onPressed: _submit,
+                ),
+                Center(
+                  child: AuthLinkButton(
+                    label: 'Sign out',
+                    onPressed: _busy ? null : () => signOutAndLeave(context),
+                  ),
+                ),
+              ],
             ),
-            onPressed: _busy ? null : () => signOutAndLeave(context),
-            child: const Text('Sign out'),
           ),
         ],
       ),
@@ -467,7 +475,7 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
             "We'll email you a link to choose a new password.",
             style: context.text.bodyMedium,
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: 16),
           TextField(
             key: const Key('resetEmail'),
             controller: _email,
@@ -510,28 +518,47 @@ class _DemoChoices extends StatelessWidget {
   Widget build(BuildContext context) {
     void open(String route) => Navigator.pushReplacementNamed(context, route);
 
-    return ListView(
-      padding: authPagePadding,
-      children: [
-        const AuthBrand(),
-        const SizedBox(height: AppSpacing.xl),
-        Text(
-          'Demo version: nothing is saved online.',
-          style: context.text.bodySmall,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        FilledButton.icon(
-          onPressed: () => open(Routes.home),
-          icon: const Icon(Icons.groups_outlined),
-          label: const Text('Try the demo as Youssef'),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        OutlinedButton.icon(
-          onPressed: () => open(Routes.manage),
-          icon: const Icon(Icons.storefront_outlined),
-          label: const Text('Try the demo as Café Nile'),
-        ),
-      ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          const AuthHeader(),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(authEdge, 22, authEdge, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Demo version: nothing is saved online.',
+                    style: context.text.bodyMedium?.copyWith(
+                      color: context.colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: () => open(Routes.home),
+                    icon: const Icon(Icons.groups_outlined),
+                    label: const Text('Try the demo as Youssef'),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: context.colors.surfaceContainerLowest,
+                      foregroundColor: context.colors.onSurface,
+                    ),
+                    onPressed: () => open(Routes.manage),
+                    icon: const Icon(Icons.storefront_outlined),
+                    label: const Text('Try the demo as Café Nile'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

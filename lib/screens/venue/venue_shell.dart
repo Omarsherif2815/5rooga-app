@@ -55,10 +55,12 @@ class _VenueShellState extends State<VenueShell> {
       onSelect: (index) => setState(() => _tab = VenueTab.values[index]),
       body: IndexedStack(
         index: _tab.index,
-        children: const [
-          BookingsScreen(),
-          VenueMenuScreen(),
-          VenueSettingsScreen(),
+        children: [
+          BookingsScreen(
+            onFinishMenu: () => setState(() => _tab = VenueTab.menu),
+          ),
+          const VenueMenuScreen(),
+          const VenueSettingsScreen(),
         ],
       ),
       items: [

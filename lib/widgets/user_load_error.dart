@@ -16,34 +16,37 @@ class UserLoadError extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = context.watch<UserProvider>();
     if (user.loadError == null || user.loading) return const SizedBox.shrink();
-    final colors = context.appColors;
+    final md = context.matchDay;
+    // The design's warning banner: tinted, radius 12, no border.
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Card(
-        color: colors.warningContainer,
+        margin: EdgeInsets.zero,
+        color: md.warnTint,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.sm,
-            AppSpacing.sm,
-            AppSpacing.sm,
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            14,
+            AppSpacing.xs,
+            AppSpacing.xs,
+            AppSpacing.xs,
           ),
           child: Row(
             children: [
-              Icon(Icons.cloud_off_outlined, color: colors.onWarningContainer),
+              Icon(Icons.cloud_off_outlined, color: md.warn),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
                   "Couldn't load your profile and points. Check your "
                   'connection.',
                   style: context.text.bodyMedium?.copyWith(
-                    color: colors.onWarningContainer,
+                    color: context.colors.onSurface,
                   ),
                 ),
               ),
               TextButton(
                 style: TextButton.styleFrom(
-                  foregroundColor: colors.onWarningContainer,
+                  foregroundColor: md.warn,
                   minimumSize: const Size(
                     AppSizes.minTouchTarget,
                     AppSizes.minTouchTarget,

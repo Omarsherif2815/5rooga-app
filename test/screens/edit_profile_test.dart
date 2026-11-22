@@ -141,7 +141,7 @@ void main() {
 
     await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
-    final field = find.widgetWithText(TextFormField, 'Your name');
+    final field = find.widgetWithText(TextFormField, 'Name');
     final sheet = find.byType(BottomSheet);
     expect(
       find.descendant(of: sheet, matching: find.text('@youssef')),
@@ -154,31 +154,31 @@ void main() {
 
     // Validation messages.
     await tester.enterText(field, '   ');
-    await tester.ensureVisible(find.text('Save'));
-    await tester.tap(find.text('Save'));
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
     expect(find.text('Enter your name.'), findsOneWidget);
 
     await tester.enterText(field, 'Y');
-    await tester.ensureVisible(find.text('Save'));
-    await tester.tap(find.text('Save'));
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
     expect(find.text('Your name needs at least 2 characters.'), findsOneWidget);
 
     await tester.enterText(field, '  Yousef Adel ');
-    await tester.tap(find.text('Padel court'));
+    await tester.tap(find.text('PADEL COURT'));
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Dietary notes (optional)'),
+      find.widgetWithText(TextFormField, 'Dietary notes'),
       'No pork',
     );
-    await tester.ensureVisible(find.text('Save'));
-    await tester.tap(find.text('Save'));
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
     expect(find.text('Profile saved.'), findsOneWidget);
-    expect(find.text('Yousef Adel'), findsOneWidget);
+    expect(find.text('YOUSEF ADEL'), findsOneWidget);
 
-    await tester.tap(find.text('Home'));
+    await tester.tap(find.text('HOME'));
     await tester.pumpAndSettle();
-    expect(find.text('Yousef'), findsOneWidget);
+    expect(find.text('YOUSEF'), findsOneWidget);
   });
 }

@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// Extra colours of the "Ledger" design that ColorScheme has no slot for.
+import 'app_theme.dart';
+
+/// The older colour names used by screens that haven't been redesigned yet.
 ///
-/// Read them with `context.appColors` (see app_theme.dart).
+/// The values now come from the "Match Day" design (see app_theme.dart and
+/// design/5rooga-design/HANDOFF.md), in a light and a dark version. New code
+/// reads `context.matchDay` instead; this extension goes away once every
+/// screen has been redesigned.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -19,12 +24,6 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.pointsCard,
     required this.onPointsCard,
     required this.pointsCardMuted,
-    required this.person1,
-    required this.onPerson1,
-    required this.person2,
-    required this.onPerson2,
-    required this.person3,
-    required this.onPerson3,
   });
 
   /// Behind the cards. Also used for the ticket notches.
@@ -38,119 +37,60 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color warningContainer;
   final Color onWarningContainer;
 
-  /// Points (the "brass coin").
+  /// Points (amber in the Match Day design).
   final Color brassContainer;
   final Color onBrassContainer;
   final Color brassAccent;
 
+  /// The points card is a scoreboard panel now.
   final Color pointsCard;
   final Color onPointsCard;
   final Color pointsCardMuted;
 
-  final Color person1;
-  final Color onPerson1;
-  final Color person2;
-  final Color onPerson2;
-  final Color person3;
-  final Color onPerson3;
-
-  static const dark = AppColors(
-    scaffoldBackground: Color(0xFF0D1418),
-    success: Color(0xFF7FD6A0),
-    successContainer: Color(0xFF1D4A31),
-    onSuccessContainer: Color(0xFFC4F0D3),
-    warning: Color(0xFFFFB95C),
-    warningContainer: Color(0xFF4A3410),
-    onWarningContainer: Color(0xFFFFDDB0),
-    brassContainer: Color(0xFF4A3A10),
-    onBrassContainer: Color(0xFFFBE7B0),
-    brassAccent: Color(0xFFF2C46D),
-    pointsCard: Color(0xFF004E5C),
-    onPointsCard: Color(0xFFE6F7FA),
-    pointsCardMuted: Color(0xFFA8DCE7),
-    person1: Color(0xFF84D2E4),
-    onPerson1: Color(0xFF00363F),
-    person2: Color(0xFFF2C46D),
-    onPerson2: Color(0xFF3D2C00),
-    person3: Color(0xFF4FA3B4),
-    onPerson3: Color(0xFF00242B),
+  static const light = AppColors(
+    scaffoldBackground: Color(0xFFF3F1EC),
+    success: Color(0xFF2B7A4B),
+    successContainer: Color(0xFFE0EFE5),
+    onSuccessContainer: Color(0xFF2B7A4B),
+    warning: Color(0xFF93590E),
+    warningContainer: Color(0xFFF6E7D0),
+    onWarningContainer: Color(0xFF93590E),
+    brassContainer: Color(0xFFF7EACB),
+    onBrassContainer: Color(0xFF8A5B0B),
+    brassAccent: Color(0xFFF0B94A),
+    pointsCard: Color(0xFF18232F),
+    onPointsCard: Color(0xFFF3F1EC),
+    pointsCardMuted: Color(0xFFA9B4C0),
   );
 
-  /// Person colours are given out in order and repeat after 3.
-  Color person(int index) => [person1, person2, person3][index % 3];
+  static const dark = AppColors(
+    scaffoldBackground: Color(0xFF0E141A),
+    success: Color(0xFF79C695),
+    successContainer: Color(0xFF173023),
+    onSuccessContainer: Color(0xFF79C695),
+    warning: Color(0xFFE6A955),
+    warningContainer: Color(0xFF36291A),
+    onWarningContainer: Color(0xFFE6A955),
+    brassContainer: Color(0xFF33291A),
+    onBrassContainer: Color(0xFFF0B94A),
+    brassAccent: Color(0xFFF0B94A),
+    pointsCard: Color(0xFF0A0F14),
+    onPointsCard: Color(0xFFEDF0F3),
+    pointsCardMuted: Color(0xFF9AA6B2),
+  );
 
-  /// Text/icon colour to use on top of [person].
-  Color onPerson(int index) => [onPerson1, onPerson2, onPerson3][index % 3];
+  /// Person colours: You, Sara, Omar, Ali, Mariam, then extras for big
+  /// groups. They are the same in both themes and repeat after 12.
+  Color person(int index) =>
+      MatchDayColors.light.people[index % MatchDayColors.light.people.length];
 
-  @override
-  AppColors copyWith({
-    Color? scaffoldBackground,
-    Color? success,
-    Color? successContainer,
-    Color? onSuccessContainer,
-    Color? warning,
-    Color? warningContainer,
-    Color? onWarningContainer,
-    Color? brassContainer,
-    Color? onBrassContainer,
-    Color? brassAccent,
-    Color? pointsCard,
-    Color? onPointsCard,
-    Color? pointsCardMuted,
-    Color? person1,
-    Color? onPerson1,
-    Color? person2,
-    Color? onPerson2,
-    Color? person3,
-    Color? onPerson3,
-  }) {
-    return AppColors(
-      scaffoldBackground: scaffoldBackground ?? this.scaffoldBackground,
-      success: success ?? this.success,
-      successContainer: successContainer ?? this.successContainer,
-      onSuccessContainer: onSuccessContainer ?? this.onSuccessContainer,
-      warning: warning ?? this.warning,
-      warningContainer: warningContainer ?? this.warningContainer,
-      onWarningContainer: onWarningContainer ?? this.onWarningContainer,
-      brassContainer: brassContainer ?? this.brassContainer,
-      onBrassContainer: onBrassContainer ?? this.onBrassContainer,
-      brassAccent: brassAccent ?? this.brassAccent,
-      pointsCard: pointsCard ?? this.pointsCard,
-      onPointsCard: onPointsCard ?? this.onPointsCard,
-      pointsCardMuted: pointsCardMuted ?? this.pointsCardMuted,
-      person1: person1 ?? this.person1,
-      onPerson1: onPerson1 ?? this.onPerson1,
-      person2: person2 ?? this.person2,
-      onPerson2: onPerson2 ?? this.onPerson2,
-      person3: person3 ?? this.person3,
-      onPerson3: onPerson3 ?? this.onPerson3,
-    );
-  }
+  /// Text on a person colour: always the dark ink, in both themes.
+  Color onPerson(int index) => MatchDayColors.ink;
 
   @override
-  AppColors lerp(ThemeExtension<AppColors>? other, double t) {
-    if (other is! AppColors) return this;
-    Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
-    return AppColors(
-      scaffoldBackground: mix(scaffoldBackground, other.scaffoldBackground),
-      success: mix(success, other.success),
-      successContainer: mix(successContainer, other.successContainer),
-      onSuccessContainer: mix(onSuccessContainer, other.onSuccessContainer),
-      warning: mix(warning, other.warning),
-      warningContainer: mix(warningContainer, other.warningContainer),
-      onWarningContainer: mix(onWarningContainer, other.onWarningContainer),
-      brassContainer: mix(brassContainer, other.brassContainer),
-      onBrassContainer: mix(onBrassContainer, other.onBrassContainer),
-      brassAccent: mix(brassAccent, other.brassAccent),
-      pointsCard: mix(pointsCard, other.pointsCard),
-      onPointsCard: mix(onPointsCard, other.onPointsCard),
-      pointsCardMuted: mix(pointsCardMuted, other.pointsCardMuted),
-      person1: mix(person1, other.person1),
-      onPerson1: mix(onPerson1, other.onPerson1),
-      person2: mix(person2, other.person2),
-      onPerson2: mix(onPerson2, other.onPerson2),
-      person3: mix(person3, other.person3),
-      onPerson3: mix(onPerson3, other.onPerson3),
-    );
-  }
+  AppColors copyWith() => this;
+
+  @override
+  AppColors lerp(ThemeExtension<AppColors>? other, double t) =>
+      t < .5 || other is! AppColors ? this : other;
 }

@@ -1,15 +1,24 @@
 // Asks Gemini for JSON that follows `schema`. Used by the AI endpoints.
 // Env vars: GEMINI_API_KEY (required), GEMINI_MODEL (optional; tried first).
-// Without GEMINI_MODEL the server starts with DEFAULT_MODEL. When Google says a
-// model doesn't exist (404), the server asks Google which models this key can
-// use (models.list), picks the newest "flash" one, remembers it while the
-// server runs and tries once more.
+//
+// Speed: these are short JSON answers, so "thinking" is turned off (2.5
+// models) or set to minimal (newer models). Thinking is what made answers
+// slow enough to time out.
+//
+// Models: GEMINI_MODEL if set, then the model remembered from earlier, then
+// DEFAULT_MODEL ("gemini-flash-latest", which Google keeps pointing at a
+// current Flash model), then gemini-2.5-flash. When Google says every one of
+// them doesn't exist (404), the server asks Google which models this key can
+// use (models.list), picks one, remembers it while the server runs and tries
+// once more.
 import { GoogleGenAI } from '@google/genai';
 import { HttpError } from './http.js';
 
-// The app waits 20 s, so the server gives up a little earlier.
-const TIMEOUT_MS = 15000;
-export const DEFAULT_MODEL = 'gemini-2.5-flash';
+// The app waits 30 s and Vercel allows 30 s (vercel.json), so the server
+// gives up a little earlier and can still answer with a clear error.
+const TIMEOUT_MS = 25000;
+export const DEFAULT_MODEL = 'gemini-flash-latest';
+const FALLBACK_MODEL = 'gemini-2.5-flash';
 
 // The model found with models.list, kept in memory while the server runs.
 let pickedModel = null;
@@ -24,12 +33,28 @@ export function geminiConfigured() {
   return Boolean(process.env.GEMINI_API_KEY);
 }
 
-// The models to try first, in order: GEMINI_MODEL (if set), then the
-// remembered model (or DEFAULT_MODEL when none is remembered yet).
+// The models to try, in order (no repeats).
 export function modelsToTry() {
-  const models = [pickedModel ?? DEFAULT_MODEL];
-  if (process.env.GEMINI_MODEL) models.unshift(process.env.GEMINI_MODEL);
+  const models = [
+    process.env.GEMINI_MODEL,
+    pickedModel,
+    DEFAULT_MODEL,
+    FALLBACK_MODEL,
+  ].filter(Boolean);
   return [...new Set(models)];
+}
+
+// The thinking setting for `model`: as little thinking as the model allows.
+// - 2.0 / 1.5 models don't think: nothing to set.
+// - 2.5 Flash and Flash-Lite: budget 0 turns thinking off (2.5 Pro can't).
+// - Newer models (3.x, the "latest" aliases): the lowest thinking level.
+// Returns undefined when there is nothing to set.
+export function thinkingFor(model) {
+  if (/gemini-(1\.|2\.0)/.test(model)) return undefined;
+  if (/gemini-2\.5/.test(model)) {
+    return /pro/.test(model) ? undefined : { thinkingBudget: 0 };
+  }
+  return { thinkingLevel: /pro/.test(model) ? 'LOW' : 'MINIMAL' };
 }
 
 // The version number in a name like "gemini-2.5-flash" (2.5); 0 when none.
@@ -38,19 +63,26 @@ function versionOf(name) {
   return match ? Number(match[1]) : 0;
 }
 
-// Picks the newest "flash" model that can generateContent from `models`
-// (Google's list: { name: 'models/gemini-2.5-flash', supportedActions: [...] }).
-// Text-only: skips speech, image and live models. Newest = highest version;
-// on a tie the shorter name wins (plain "flash" before "flash-lite-preview").
+// Picks a "flash" model that can generateContent from `models` (Google's
+// list: { name: 'models/gemini-2.5-flash', supportedActions: [...] }).
+// Text-only: skips speech, image and live models. Stable models come before
+// previews (they are faster and less limited); then the newest version; on a
+// tie the shorter name wins (plain "flash" before "flash-lite").
 // Returns the name without "models/", or null when nothing fits.
 export function pickNewestFlash(models, skip = []) {
+  const isPreview = (name) => /preview|exp/.test(name);
   const names = models
     .filter((m) => (m.supportedActions ?? []).includes('generateContent'))
     .map((m) => (m.name ?? '').replace(/^models\//, ''))
     .filter((name) => name.includes('flash'))
     .filter((name) => !/tts|image|live|audio/.test(name))
     .filter((name) => !skip.includes(name));
-  names.sort((a, b) => versionOf(b) - versionOf(a) || a.length - b.length);
+  names.sort(
+    (a, b) =>
+      isPreview(a) - isPreview(b) ||
+      versionOf(b) - versionOf(a) ||
+      a.length - b.length,
+  );
   return names[0] ?? null;
 }
 
@@ -62,23 +94,39 @@ async function findModel(ai, skip) {
   return pickNewestFlash(models, skip);
 }
 
+// Asks one model. If Google refuses the thinking setting (400), asks the same
+// model once more without it.
+async function ask(ai, model, prompt, schema, signal) {
+  const config = {
+    responseMimeType: 'application/json',
+    responseSchema: schema,
+    temperature: 0,
+    abortSignal: signal,
+  };
+  const thinking = thinkingFor(model);
+  if (!thinking) return ai.models.generateContent({ model, contents: prompt, config });
+  try {
+    return await ai.models.generateContent({
+      model,
+      contents: prompt,
+      config: { ...config, thinkingConfig: thinking },
+    });
+  } catch (e) {
+    if (e?.status !== 400) throw e;
+    console.error('Gemini refused the thinking setting', model, e?.message);
+    return ai.models.generateContent({ model, contents: prompt, config });
+  }
+}
+
 // Tries each model in order. Returns { response } or { error } (the last
 // Google error). Moves on to the next model only on a 404.
 async function tryModels(ai, models, prompt, schema, signal) {
   let error;
   for (const model of models) {
     try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: schema,
-          temperature: 0,
-          abortSignal: signal,
-        },
-      });
-      console.log('Gemini answered with', model);
+      const started = Date.now();
+      const response = await ask(ai, model, prompt, schema, signal);
+      console.log('Gemini answered with', model, 'in', Date.now() - started, 'ms');
       return { response };
     } catch (e) {
       if (e?.name === 'TimeoutError' || e?.name === 'AbortError') {

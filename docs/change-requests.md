@@ -39,6 +39,7 @@ Status: 📝 to do · 🔨 in progress · ✅ done.
 | 30 | Sign-in first, with "Don't have an account? Create new account" opening a separate sign-up screen | ✅ |
 | 31 | First sign-in after sign-up: fill your profile, mobile number required | ✅ |
 | 32 | Notifications: "Mark all as read" instead of "Send test notification" | ✅ |
+| 33 | AI suggestions: "The AI took too long to answer" | 📝 |
 
 ---
 
@@ -396,6 +397,27 @@ at `users/{uid}/phone` and readable by the manager of a venue the member booked.
 **What changes:** the Notifications screen's top-bar action marks every update as read (the
 unread badge goes to 0). The test-push endpoint stays in the backend for debugging, without a
 button.
+
+---
+
+## Findings from testing on Nov 14, after round 3 (#33-)
+
+Testing continues; more findings will be added here. Sign-in, the managers and the new database
+work.
+
+## 33. AI suggestions: "took too long to answer"
+
+**Seen:** "Suggest places" now shows "The AI took too long to answer" (the 404 from #26 is gone,
+so a model is found).
+**Likely causes, to check in the Vercel logs (`Gemini answered with` / `Gemini picked model`):**
+1. The model picked is a "thinking" model (e.g. gemini-2.5-flash thinks by default), which can
+   take longer than the server's 15 s limit.
+2. The first request after a deploy wastes time: one 404, then `models.list`, then the retry,
+   all inside the same 15 s.
+3. The Vercel function's own time limit (10 s on the free plan by default) cuts it off first.
+**Fix:** turn thinking off for these short JSON answers (`thinkingConfig: { thinkingBudget: 0 }`),
+make sure the picked model is remembered, set the function's `maxDuration` so Vercel doesn't stop
+it early, and keep the app's wait a little longer than the server's.
 
 ---
 

@@ -11,6 +11,7 @@ import '../../providers/venues_provider.dart';
 import '../../services/backend_api.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/amount_text.dart';
 import '../../widgets/confirm_sheet.dart';
 import '../../widgets/pay_method_sheet.dart';
 import '../../providers/payments_provider.dart';
@@ -57,23 +58,14 @@ class _PaymentPanelState extends State<PaymentPanel> {
       balance: points,
     );
 
+    final md = context.matchDay;
     Widget shell(Widget child) => Material(
-      color: context.colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppRadius.sheet),
-        ),
-        side: BorderSide(color: context.colors.outlineVariant),
-      ),
+      color: context.colors.surfaceContainerLowest,
+      shape: Border(top: BorderSide(color: md.line)),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.xl,
-            AppSpacing.lg,
-            AppSpacing.lg,
-          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: child,
         ),
       ),
@@ -84,62 +76,82 @@ class _PaymentPanelState extends State<PaymentPanel> {
       return shell(_WaitingForBill(outing: outing));
     }
 
+    final showPoints =
+        !waiting && !hasPaid && onlineAvailable && quote.share.isPositive;
     return shell(
       Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (waiting)
-            _WaitingForCard(onCancel: () => payments.stopWaiting(outingId))
-          else if (!hasPaid && onlineAvailable && quote.share.isPositive)
+          if (waiting) ...[
+            _WaitingForCard(onCancel: () => payments.stopWaiting(outingId)),
+            const SizedBox(height: AppSpacing.md),
+          ] else if (showPoints) ...[
             // Points work with a card only; how to pay is asked next.
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: const _PointsCoin(),
-              title: Text(
-                redeemable > 0
-                    ? 'Use $redeemable points '
-                          '(${(-PointsRules.discountFor(redeemable)).format()})'
-                    : 'Use points',
-              ),
-              subtitle: Text(
-                _pointsSubtitle(balance: points, redeemable: redeemable),
-              ),
-              value: redeemable > 0 && state.usePoints,
+            _PointsCard(
+              balance: points,
+              redeemable: redeemable,
+              on: redeemable > 0 && state.usePoints,
               onChanged: redeemable > 0 && !busy
                   ? (v) => payments.setUsePoints(outingId, v)
                   : null,
             ),
-          const SizedBox(height: AppSpacing.md),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(AppSizes.payButtonHeight),
-            ),
-            onPressed: hasPaid || busy || !quote.share.isPositive
-                ? null
-                : () => _pay(context, payments, instapay),
-            child: Text(
-              waiting
-                  ? 'Waiting for the payment…'
-                  : busy
-                  ? 'Opening the card page…'
-                  : _payLabel(quote, myStatus),
-            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          Row(
+            children: [
+              MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'YOUR SHARE',
+                      semanticsLabel: 'Your share',
+                      style: context.overline(),
+                    ),
+                    AmountText(quote.share, size: 30),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    backgroundColor: md.amber,
+                    foregroundColor: MatchDayColors.ink,
+                  ),
+                  onPressed: hasPaid || busy || !quote.share.isPositive
+                      ? null
+                      : () => _pay(context, payments, instapay),
+                  child: Text(
+                    waiting
+                        ? 'Waiting for the payment…'
+                        : busy
+                        ? 'Opening the card page…'
+                        : _payLabel(quote, myStatus),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  static String _pointsSubtitle({
+  static String pointsSubtitle({
     required int balance,
     required int redeemable,
   }) {
     if (redeemable == 0 && balance < PointsRules.pointsPerBlock) {
-      return 'Card only · balance $balance points · use them from '
-          '${PointsRules.pointsPerBlock}';
+      return '$balance pts · use them from ${PointsRules.pointsPerBlock} · '
+          'card only';
     }
-    return 'Card only · balance $balance points';
+    return '$balance pts · blocks of ${PointsRules.pointsPerBlock} = '
+        '${PointsRules.blockValue.format()} · card only';
   }
 
   static String _payLabel(PaymentQuote quote, PaymentStatus status) {
@@ -158,7 +170,7 @@ class _PaymentPanelState extends State<PaymentPanel> {
         break;
     }
     if (!quote.share.isPositive) return 'Nothing to pay';
-    return 'Pay ${quote.share.format()}';
+    return 'Pay my share';
   }
 
   /// Change #29: first "How do you want to pay?", then the matching step
@@ -314,25 +326,128 @@ class _WaitingForBill extends StatelessWidget {
   }
 }
 
-/// The brass coin next to the points switch.
-class _PointsCoin extends StatelessWidget {
-  const _PointsCoin();
+/// "Use points": the balance, the 100-point blocks, what they take off
+/// (card only), and the switch.
+class _PointsCard extends StatelessWidget {
+  const _PointsCard({
+    required this.balance,
+    required this.redeemable,
+    required this.on,
+    required this.onChanged,
+  });
+
+  final int balance;
+  final int redeemable;
+  final bool on;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final used = on ? redeemable : 0;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: md.amberTint,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Use points',
+                          style: context.text.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      if (used > 0)
+                        Text(
+                          (-PointsRules.discountFor(used)).format(),
+                          style: context.amountStyle(20, color: md.amberText),
+                        ),
+                    ],
+                  ),
+                  Text(
+                    _PaymentPanelState.pointsSubtitle(
+                      balance: balance,
+                      redeemable: redeemable,
+                    ),
+                    style: context.text.bodyMedium?.copyWith(
+                      color: md.amberText,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  _PointBlocks(balance: balance, used: used),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Switch(value: on, onChanged: onChanged),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The balance drawn as blocks of 100 (the used ones filled amber) and the
+/// rest. Decorative: the text next to it says the same.
+class _PointBlocks extends StatelessWidget {
+  const _PointBlocks({required this.balance, required this.used});
+
+  final int balance;
+  final int used;
+
+  // More blocks than this are summed up as "+N".
+  static const _maxBlocks = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    const block = PointsRules.pointsPerBlock;
+    final full = balance ~/ block;
+    final rest = balance % block;
+    final usedBlocks = used ~/ block;
+    final shown = full.clamp(0, _maxBlocks);
+
+    Widget tile(String text, {required bool filled}) => Container(
+      width: 46,
+      height: 32,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: filled ? md.amber : null,
+        borderRadius: BorderRadius.circular(6),
+        border: filled ? null : Border.all(color: md.amberText, width: 1.5),
+      ),
+      child: Text(
+        text,
+        style: context.amountStyle(
+          14,
+          color: filled ? MatchDayColors.ink : md.amberText,
+        ),
+      ),
+    );
+
     return ExcludeSemantics(
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: context.appColors.brassContainer,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.toll_outlined,
-          size: 20,
-          color: context.appColors.onBrassContainer,
-        ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (var i = 0; i < shown; i++)
+            tile('$block', filled: i < usedBlocks),
+          if (full > _maxBlocks)
+            tile('+${full - _maxBlocks}', filled: false)
+          else if (rest > 0)
+            tile('$rest', filled: false),
+        ],
       ),
     );
   }

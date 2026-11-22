@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5rooga accounts</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../assets/5rooga-v4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600;700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#2E6A4F}a:hover{color:#22533D}.ticker{display:flex;gap:6px;flex-wrap:wrap}.ticker span{border:1px solid rgba(243,241,236,.25);border-radius:6px;padding:4px 8px;font:600 13px 'Barlow Condensed';letter-spacing:.1em;text-transform:uppercase;color:var(--sbmu)}.ticker span b{color:var(--amb);font-weight:600;margin-right:4px}.prog{display:flex;gap:6px}.prog i{flex:1;height:6px;border-radius:2px;background:var(--s2)}.prog i.on{background:var(--amb)}</style>
+</helmet>
+<div class="board" style="width:2238px;height:1920px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><div class="trow">
+
+<div class="col"><div class="lab"><b>01</b>Sign in <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="hdr" style="padding:44px 20px 26px;gap:14px">
+    <span class="flip l" aria-label="5rooga"><i>5</i><i>R</i><i>O</i><i>O</i><i>G</i><i>A</i></span>
+    <span class="ttl" style="font-size:26px;line-height:1.1">Plan the outing.<br>Split the bill to the pound.</span>
+    <div class="ticker"><span><b>1</b>Vote</span><span><b>2</b>Order</span><span><b>3</b>Book</span><span><b>4</b>Split</span></div>
+  </div>
+  <div class="body" style="padding-top:22px;gap:14px">
+    <div class="fld"><label for="a1">Email</label><div class="in"><input id="a1" type="email" value="youssef.kamal@mail.com"></div></div>
+    <div class="fld"><label for="a2">Password</label><div class="in on"><input id="a2" type="password" value="nightout26"><button class="ib" aria-label="Show password"><span class="ms" aria-hidden="true">visibility</span></button></div></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:-10px"><a class="btn bt" href="#" style="margin-right:-8px;text-transform:none;letter-spacing:0;font:600 15px 'Barlow'">Forgot password?</a></div>
+    <button class="btn bp w">Sign in</button>
+    <div class="sm" style="display:flex;align-items:center;justify-content:center;gap:2px;margin-top:auto"><span class="mu">Don’t have an account?</span><a class="btn bt" href="#" style="text-transform:none;letter-spacing:0;font:600 14px 'Barlow'">Create new account</a></div>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>01</b>Sign in — error + loading <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="hdr" style="padding:44px 20px 22px;gap:10px"><span class="flip" aria-label="5rooga"><i>5</i><i>R</i><i>O</i><i>O</i><i>G</i><i>A</i></span><span class="mu">Good to see you again.</span></div>
+  <div class="body" style="padding-top:22px;gap:14px">
+    <div class="banner k-er" role="alert"><span class="ms s" aria-hidden="true">error</span><p>That email and password don’t match. Check them, or reset your password.</p></div>
+    <div class="fld"><label for="b1">Email</label><div class="in"><input id="b1" type="email" value="youssef.kamal@mail.com"></div></div>
+    <div class="fld"><label for="b2">Password</label><div class="in bad"><input id="b2" value="nightout62"><button class="ib" aria-label="Hide password"><span class="ms" aria-hidden="true">visibility_off</span></button></div></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:-10px"><a class="btn bt" href="#" style="margin-right:-8px;text-transform:none;letter-spacing:0;font:600 15px 'Barlow'">Forgot password?</a></div>
+    <button class="btn bp w" disabled="disabled" style="opacity:.85"><span class="ms s" aria-hidden="true">progress_activity</span>Signing in…</button>
+    <span class="xs mu">Shown: the error after a failed try, and the button while the next try loads.</span>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>02</b>Sign up — live username check <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><span class="grow"></span><span class="ov" style="margin-right:16px">Step 1 of 2</span></div>
+  <div class="body" style="gap:13px">
+    <div class="prog"><i class="on"></i><i></i></div>
+    <h1 class="ttl l">Join the squad</h1>
+    <div class="fld"><label for="c1">Name</label><div class="in"><input id="c1" value="Youssef Kamal"></div></div>
+    <div class="fld"><label for="c2">Username</label><div class="in on"><span class="mu">@</span><input id="c2" value="youssef.k"><span class="ms s ok-t" aria-hidden="true" style="margin-right:10px">check_circle</span></div><span class="sm ok-t">Available</span></div>
+    <div class="fld"><label for="c3">Email</label><div class="in"><input id="c3" type="email" value="youssef.kamal@mail.com"></div></div>
+    <div class="fld"><label for="c4">Password</label><div class="in"><input id="c4" type="password" value="nightout26"><button class="ib" aria-label="Show password"><span class="ms" aria-hidden="true">visibility</span></button></div><span class="xs mu">At least 8 characters</span></div>
+    <div class="fld"><label for="c5">Confirm password</label><div class="in"><input id="c5" type="password" value="nightout26"><span class="ms s ok-t" aria-hidden="true" style="margin-right:10px">check</span></div></div>
+  </div>
+  <div class="bar" style="flex-direction:column;align-items:stretch;gap:2px">
+    <button class="btn bp w">Create account</button>
+    <div class="sm" style="display:flex;align-items:center;justify-content:center;gap:2px"><span class="mu">Already have an account?</span><a class="btn bt" href="#" style="text-transform:none;letter-spacing:0;font:600 14px 'Barlow'">Sign in</a></div>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>03</b>Complete your profile <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top"><span class="ov grow">Step 2 of 2</span><a class="btn bt" href="#" style="text-transform:none;letter-spacing:0;font:600 15px 'Barlow'">Skip extras</a></div>
+  <div class="body" style="gap:14px">
+    <div class="prog"><i class="on"></i><i class="on"></i></div>
+    <div class="sboard" style="flex-direction:row;align-items:center;gap:14px;padding:14px"><span class="av xl c-you" style="box-shadow:0 0 0 3px var(--amb)">Y<button class="badge" aria-label="Add a photo" style="width:34px;height:34px;background:var(--amb);color:#15202B;border:0;--bb:var(--sb)"><span class="ms s" aria-hidden="true">photo_camera</span></button></span><div class="stack g4"><span class="ov" style="color:var(--sbmu)">Your kit colour · blue</span><span class="ttl">Youssef</span><span class="xs mu">Photo is optional</span></div></div>
+    <div class="fld"><label for="d1">Mobile number <span class="er-t">*</span></label><div class="in on"><span class="num mu">+20</span><input id="d1" class="num" inputmode="tel" value="0101 234 5678"></div><span class="xs mu">Venues you book with call this on the day. Nobody else sees it.</span></div>
+    <div class="sect"><span class="flab">Favourite places <span class="mu" style="font-weight:400">· optional</span></span>
+      <div class="rowf" style="flex-wrap:wrap"><button class="fc on"><span class="ms s" aria-hidden="true">check</span>Café Nile</button><button class="fc on"><span class="ms s" aria-hidden="true">check</span>Smash Padel</button><button class="fc"><span class="ms s" aria-hidden="true">add</span>Add</button></div></div>
+    <div class="fld"><label for="d2">Dietary notes <span class="mu" style="font-weight:400">· optional</span></label><div class="in"><textarea id="d2" rows="2">Allergic to peanuts. No spicy food, please.</textarea></div></div>
+  </div>
+  <div class="bar"><button class="btn bp w">Save and continue</button></div>
+</div></div>
+
+<div class="col"><div class="lab"><b>03</b>Mobile error + photo sheet <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top"><span class="ov grow">Step 2 of 2</span></div>
+  <div class="body" style="gap:14px">
+    <div class="prog"><i class="on"></i><i class="on"></i></div>
+    <h1 class="ttl l">One more thing</h1>
+    <div class="fld"><label for="e1">Mobile number <span class="er-t">*</span></label><div class="in bad"><span class="num mu">+20</span><input id="e1" class="num" value="0155 123 45"><span class="ms s er-t" aria-hidden="true" style="margin-right:10px">error</span></div><span class="sm er-t">Use 11 digits starting with 01, like 0101 234 5678.</span></div>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="Profile photo">
+    <div class="grab"></div>
+    <span class="ttl">Profile photo</span>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <button class="card stack g8" style="align-items:flex-start;font:inherit;color:inherit;text-align:left"><span class="oi"><span class="ms" aria-hidden="true">photo_camera</span></span><span class="h3">Take a photo</span></button>
+      <button class="card stack g8" style="align-items:flex-start;font:inherit;color:inherit;text-align:left"><span class="oi"><span class="ms" aria-hidden="true">photo_library</span></span><span class="h3">From gallery</span></button>
+    </div>
+    <button class="btn bs w">Cancel</button>
+  </div>
+</div></div>
+
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2238,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return { themes: [{ name: 'Light', cls: '' }, { name: 'Dark', cls: 'dark' }] }; }
+}
+</script>
+</body>
+</html>

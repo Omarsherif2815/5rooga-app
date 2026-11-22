@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5rooga design system</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../assets/5rooga-v4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600;700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#2E6A4F}a:hover{color:#22533D}.p{margin:0;font-size:14px;line-height:1.55;color:#3A4550}.swg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}</style>
+</helmet>
+<div style="width:1800px;height:1700px;background:#F3F1EC;color:#15202B;font-family:'Barlow',sans-serif;padding:60px;display:grid;grid-template-columns:560px 1fr;gap:56px">
+
+<div style="display:flex;flex-direction:column;gap:24px">
+  <div class="sboard">
+    <div class="sbh"><span>Brand · v4</span><b>Match day</b></div>
+    <div style="padding:22px 22px 8px;display:flex;align-items:baseline;gap:14px"><span style="font:700 104px/0.85 'Barlow Condensed';letter-spacing:-1px;text-transform:uppercase">5rooga</span><span lang="ar" dir="rtl" style="font:700 40px 'Cairo','Barlow Condensed';color:var(--amb)">خروجة</span></div>
+    <p style="margin:0;padding:6px 22px 16px;font-size:16px;line-height:1.5;color:var(--sbmu)">Every outing is a fixture. Friends are the line-up, the vote is the scoreboard, the booking is your ticket, and the bill is called like a final score — exact, to the pound.</p>
+    <div class="sbr lead"><span class="nm grow">Zamalek Smash Padel</span><span class="flip"><i>3</i></span></div>
+    <div class="sbr"><span class="nm grow">Puzzle Box</span><span class="flip w"><i>1</i></span></div>
+    <div class="sbr"><span class="nm grow">Left to pay</span><span class="flip"><i>2</i><i class="c">,</i><i>3</i><i>3</i><i>3</i><span class="u">EGP</span></span></div>
+  </div>
+
+  <div class="sect g8">
+    <span class="ov">Five signatures (each has a job)</span>
+    <div class="card stack g8" style="font-size:14px;line-height:1.45">
+      <div class="rowf" style="gap:12px;align-items:flex-start"><span class="oi"><span class="ms s" aria-hidden="true">scoreboard</span></span><span><b>Scoreboard panel.</b> Navy panel with a header strip and rows. Vote results, the bill total, venue “tonight” stats.</span></div>
+      <div class="rowf" style="gap:12px;align-items:flex-start"><span class="oi"><span class="ms s" aria-hidden="true">pin</span></span><span><b>Flip-board digits.</b> Amber digits on split tiles, only for the one number that matters on a screen.</span></div>
+      <div class="rowf" style="gap:12px;align-items:flex-start"><span class="oi"><span class="ms s" aria-hidden="true">sports_soccer</span></span><span><b>Pitch line-up.</b> Friends placed on a pitch with status badges: who ordered, who paid.</span></div>
+      <div class="rowf" style="gap:12px;align-items:flex-start"><span class="oi"><span class="ms s" aria-hidden="true">confirmation_number</span></span><span><b>Stadium ticket.</b> Invite, booking and paid stub: TABLE · ADMIT · KICK-OFF fields, perforated stub.</span></div>
+      <div class="rowf" style="gap:12px;align-items:flex-start"><span class="oi"><span class="ms s" aria-hidden="true">sensors</span></span><span><b>Live feed.</b> The table on the night reads like match commentary: “8:41 — Sara’s hawawshi served”.</span></div>
+    </div>
+  </div>
+
+  <div class="tix"><div class="tm"><div class="strip"><span>5rooga · Fixture</span><span>Booked</span></div><div class="tb"><span class="ttl">Friday dinner</span><span class="sm mu">Café Nile · Zamalek</span><div class="fields"><div><span class="ov">Table</span><b>T7</b></div><div><span class="ov">Admit</span><b>4</b></div><div><span class="ov">Kick-off</span><b>8:00 PM</b></div></div></div></div><div class="stub"><span class="ov">Thu</span><span class="big" style="font-size:40px">12</span><span class="code" aria-hidden="true"></span></div></div>
+
+  <p class="p">Spacing on a 4 dp grid, screen edge 20, rows ≥ 58, taps ≥ 48. Radius: 6 chips · 12 controls · 16 cards · 18 scoreboards · 26 sheets · round = people. Flat: no shadows except the amber button and sheets.</p>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:24px">
+  <div class="sect g8"><span class="ov">Light (default)</span>
+    <div class="swg">
+      <div class="sw" style="background:#F3F1EC;color:#15202B;box-shadow:inset 0 0 0 1px #DEDAD1">Chalk base<br>#F3F1EC</div>
+      <div class="sw" style="background:#FFFFFF;color:#15202B;box-shadow:inset 0 0 0 1px #DEDAD1">Card<br>#FFFFFF</div>
+      <div class="sw" style="background:#15202B;color:#fff">Ink<br>#15202B · 15:1</div>
+      <div class="sw" style="background:#58636E;color:#fff">Muted<br>#58636E · 5.3:1</div>
+      <div class="sw" style="background:#2E6A4F;color:#fff">Pitch green<br>#2E6A4F · 6.4:1</div>
+      <div class="sw" style="background:#18232F;color:#F0B94A">Scoreboard<br>#18232F</div>
+      <div class="sw" style="background:#F0B94A;color:#15202B">Floodlight<br>#F0B94A</div>
+    </div></div>
+  <div class="sect g8"><span class="ov">Dark (optional · Profile › Theme)</span>
+    <div class="swg">
+      <div class="sw" style="background:#0E141A;color:#EDF0F3">Night base<br>#0E141A</div>
+      <div class="sw" style="background:#161F28;color:#EDF0F3">Card<br>#161F28</div>
+      <div class="sw" style="background:#EDF0F3;color:#0E141A">Ink<br>#EDF0F3 · 16:1</div>
+      <div class="sw" style="background:#A2AEBA;color:#0E141A">Muted<br>#A2AEBA · 8:1</div>
+      <div class="sw" style="background:#6FC29A;color:#0B1A12">Pitch green<br>#6FC29A · 9:1</div>
+      <div class="sw" style="background:#0A0F14;color:#F0B94A;box-shadow:inset 0 0 0 1px #2A3540">Scoreboard<br>#0A0F14</div>
+      <div class="sw" style="background:#F0B94A;color:#15202B">Floodlight<br>#F0B94A</div>
+    </div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="card rowf" style="flex-wrap:wrap;gap:8px"><span class="st k-ok"><span class="ms" aria-hidden="true">credit_card</span>Paid by card</span><span class="st k-wa"><span class="ms" aria-hidden="true">schedule</span>Cash pending</span><span class="st k-er"><span class="ms" aria-hidden="true">block</span>Not accepted</span><span class="st k-am"><span class="ms" aria-hidden="true">cake</span>Birthday</span><span class="st live"><span class="ms" aria-hidden="true">sensors</span>Live</span></div>
+    <div class="card dark rowf" style="flex-wrap:wrap;gap:8px;background:#161F28;border-color:#2A3540"><span class="st k-ok"><span class="ms" aria-hidden="true">credit_card</span>Paid by card</span><span class="st k-wa"><span class="ms" aria-hidden="true">schedule</span>Cash pending</span><span class="st k-er"><span class="ms" aria-hidden="true">block</span>Not accepted</span><span class="st k-am"><span class="ms" aria-hidden="true">cake</span>Birthday</span><span class="st live"><span class="ms" aria-hidden="true">sensors</span>Live</span></div>
+  </div>
+  <div class="sect g8"><span class="ov">Person colours = team kits (same in both themes, always with the initial)</span>
+    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px">
+      <div class="card rowf" style="padding:12px;gap:10px"><span class="av c-you">Y</span><span class="sm">You<br><span class="num xs mu">#79A9E0</span></span></div>
+      <div class="card rowf" style="padding:12px;gap:10px"><span class="av c-sara">S</span><span class="sm">Sara<br><span class="num xs mu">#E896A8</span></span></div>
+      <div class="card rowf" style="padding:12px;gap:10px"><span class="av c-omar">O</span><span class="sm">Omar<br><span class="num xs mu">#AE9BE0</span></span></div>
+      <div class="card rowf" style="padding:12px;gap:10px"><span class="av c-ali">A</span><span class="sm">Ali<br><span class="num xs mu">#93C98B</span></span></div>
+      <div class="card rowf" style="padding:12px;gap:10px"><span class="av c-mariam">M</span><span class="sm">Mariam<br><span class="num xs mu">#E7BE84</span></span></div>
+    </div></div>
+  <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:24px">
+    <div class="sect g8"><span class="ov">Type · Barlow Condensed for the call, Barlow for the words</span>
+      <div class="card stack g12">
+        <div class="between"><span class="ttl xl">Friday dinner</span><span class="num xs mu">display · Condensed 700 50</span></div>
+        <div class="between"><span class="ttl">Your fixtures</span><span class="num xs mu">headline · Condensed 700 30</span></div>
+        <div class="between"><span class="h1">Café Nile, Zamalek</span><span class="num xs mu">title · Barlow 600 20</span></div>
+        <div class="between"><span>Sara voted for Sakia Rooftop</span><span class="num xs mu">body · Barlow 400 15</span></div>
+        <div class="between"><span class="ov">Left to pay</span><span class="num xs mu">label · Condensed 600 12 +12%</span></div>
+        <div class="between"><span class="big">2,333<small>EGP</small></span><span class="num xs mu">amount · Condensed 700 tabular</span></div>
+        <div class="between" style="background:#18232F;border-radius:10px;padding:8px 10px"><span class="flip s"><i>7</i><i>8</i><i>0</i></span><span class="num xs" style="color:#A9B4C0">flip digits · one per screen</span></div>
+      </div>
+      <p class="p" style="font-size:13px">Headlines are uppercase condensed, like a stadium board; everything you read in sentences stays in normal-case Barlow at 15. In Arabic, headlines switch to Cairo Bold and body to IBM Plex Sans Arabic; digits keep the tabular face.</p>
+    </div>
+    <div class="sect g8"><span class="ov">Icons · Material Symbols Rounded 24</span>
+      <div class="card" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;justify-items:center">
+        <span class="ms" aria-hidden="true">home</span><span class="ms" aria-hidden="true">explore</span><span class="ms" aria-hidden="true">stadium</span><span class="ms" aria-hidden="true">person</span><span class="ms" aria-hidden="true">notifications</span><span class="ms" aria-hidden="true">scoreboard</span>
+        <span class="ms" aria-hidden="true">restaurant_menu</span><span class="ms" aria-hidden="true">receipt_long</span><span class="ms" aria-hidden="true">credit_card</span><span class="ms" aria-hidden="true">payments</span><span class="ms" aria-hidden="true">cake</span><span class="ms" aria-hidden="true">lightbulb</span>
+      </div>
+      <span class="ov" style="margin-top:6px">Money format</span>
+      <div class="stack"><div class="rc" style="border:1px solid #DEDAD1;border-bottom:0">
+        <div class="rl"><span>Number · space · EGP</span><span class="d"></span><b>780 EGP</b></div>
+        <div class="rl"><span>Thousands comma</span><span class="d"></span><b>2,333 EGP</b></div>
+        <div class="rl"><span>True minus</span><span class="d"></span><b>−400 EGP</b></div>
+      </div><div class="zz"></div></div>
+      <p class="p" style="font-size:13px">Money screens keep the drama to one flip total; the lines underneath are calm, tabular and complete.</p>
+    </div>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

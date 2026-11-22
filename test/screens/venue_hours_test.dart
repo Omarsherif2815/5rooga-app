@@ -17,14 +17,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// A day in the manager's hours grid, read as "Saturday, 12:00 PM – …".
+  Finder day(String name) => find.bySemanticsLabel(RegExp('^$name, '));
+
+  Future<void> tapDay(WidgetTester tester, String name) async {
+    await tester.ensureVisible(day(name));
+    await tester.pumpAndSettle();
+    await tester.tap(day(name));
+    await tester.pumpAndSettle();
+  }
+
+  Finder hours(String label) => find.bySemanticsLabel(RegExp(', $label\$'));
+
   testWidgets('the manager closes Saturdays', (tester) async {
     final venues = VenuesProvider(null, null, null, null);
     await pumpRoute(tester, Routes.manageSettings, venues: venues);
 
-    expect(find.text('Working hours'), findsOneWidget);
-    expect(find.text('12:00 PM – 1:00 AM'), findsNWidgets(7));
+    expect(find.text('WORKING HOURS'), findsOneWidget);
+    expect(hours('12:00 PM – 1:00 AM'), findsNWidgets(7));
 
-    await tapText(tester, 'Saturday');
+    await tapDay(tester, 'Saturday');
     expect(find.text('Opens'), findsOneWidget);
     expect(find.text('The next morning'), findsOneWidget);
     await tester.tap(find.byType(Switch).last);
@@ -34,7 +46,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Closed'), findsOneWidget);
-    expect(find.text('12:00 PM – 1:00 AM'), findsNWidgets(6));
+    expect(hours('Closed'), findsOneWidget);
+    expect(hours('12:00 PM – 1:00 AM'), findsNWidgets(6));
     expect(venues.byId(managedVenueId).hours!['sat'], isNull);
     expect(tester.takeException(), isNull);
   });
@@ -52,12 +65,12 @@ void main() {
     await pumpRoute(tester, Routes.manageSettings, venues: venues);
     expect(find.text('Not set'), findsNWidgets(7));
 
-    await tapText(tester, 'Monday');
+    await tapDay(tester, 'Monday');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
     expect(venues.byId(managedVenueId).hours, hasLength(7));
-    expect(find.text('12:00 PM – 12:00 AM'), findsNWidgets(7));
+    expect(hours('12:00 PM – 12:00 AM'), findsNWidgets(7));
   });
 
   testWidgets('closing every day is refused (no hours means always open)', (
@@ -68,8 +81,8 @@ void main() {
     tester.view.physicalSize = const Size(390 * 3, 3000 * 3);
     await tester.pumpAndSettle();
 
-    for (final day in Dates.weekdays) {
-      await tapText(tester, day);
+    for (final name in Dates.weekdays) {
+      await tapDay(tester, name);
       await tester.tap(find.byType(Switch).last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save'));
@@ -87,12 +100,12 @@ void main() {
     tester.view.physicalSize = const Size(390 * 3, 3000 * 3);
     await tester.pumpAndSettle();
 
-    expect(find.text('Working hours'), findsOneWidget);
+    expect(find.text('WORKING HOURS'), findsOneWidget);
     expect(find.text('Monday'), findsOneWidget);
     expect(find.text('12:00 PM – 1:00 AM'), findsNWidgets(7));
     final status =
-        find.text('Open now').evaluate().length +
-        find.text('Closed').evaluate().length;
+        find.text('OPEN NOW').evaluate().length +
+        find.text('CLOSED').evaluate().length;
     expect(status, 1);
   });
 
@@ -106,10 +119,10 @@ void main() {
     await tester.pumpAndSettle();
     await tapText(tester, 'Café Nile');
     await tapText(tester, 'Sara');
-    expect(find.text('Create outing'), findsOneWidget);
+    expect(find.text('Create and invite 1'), findsOneWidget);
 
     // Pick a day, then 8:00 AM (the picker starts at 8:00 PM).
-    await tapText(tester, 'Pick a day and time');
+    await tapText(tester, 'Pick a day');
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('AM'));
@@ -122,6 +135,6 @@ void main() {
     expect(find.textContaining('Closed then'), findsNWidgets(5));
     await tapText(tester, 'Café Nile');
     await tapText(tester, 'Zamalek Smash Padel');
-    expect(find.text('Create outing'), findsOneWidget);
+    expect(find.text('Create and invite 1'), findsOneWidget);
   });
 }

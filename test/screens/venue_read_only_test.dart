@@ -56,7 +56,10 @@ void main() {
 
     expect(find.text(offlineNote), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
-    expect(find.text(FakeData.cafeNile.menu.first.name), findsOneWidget);
+    expect(
+      find.text(FakeData.cafeNile.menu.first.name.toUpperCase()),
+      findsOneWidget,
+    );
     expect(find.text('Add dish'), findsNothing);
     final switches = tester.widgetList<Switch>(find.byType(Switch));
     expect(switches, isNotEmpty);

@@ -75,10 +75,17 @@ Future<String?> choosePhoto(BuildContext context, PhotoPicker pickPhoto) async {
 /// uploading, a short note when Cloudinary isn't set up in a live build,
 /// and nothing in demo mode.
 class ProfilePhotoButton extends StatelessWidget {
-  const ProfilePhotoButton({super.key, this.pickPhoto = pickWithImagePicker});
+  const ProfilePhotoButton({
+    super.key,
+    this.pickPhoto = pickWithImagePicker,
+    this.color,
+  });
 
   /// How a photo is picked; tests pass a fake.
   final PhotoPicker pickPhoto;
+
+  /// Text colour instead of the theme's (amber on Profile's scoreboard).
+  final Color? color;
 
   /// Asks camera or gallery, then uploads the picked photo.
   Future<void> _changePhoto(BuildContext context) async {
@@ -111,7 +118,7 @@ class ProfilePhotoButton extends StatelessWidget {
       if (!live) return const SizedBox.shrink();
       return Text(
         'Profile photos aren\'t set up yet.',
-        style: context.text.bodySmall,
+        style: context.text.bodySmall?.copyWith(color: color),
       );
     }
     if (userProvider.uploadingPhoto) {
@@ -121,12 +128,15 @@ class ProfilePhotoButton extends StatelessWidget {
           height: 48,
           child: Row(
             children: [
-              const SizedBox.square(
+              SizedBox.square(
                 dimension: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: CircularProgressIndicator(strokeWidth: 2, color: color),
               ),
               const SizedBox(width: AppSpacing.sm),
-              Text('Uploading photo…', style: context.text.bodyMedium),
+              Text(
+                'Uploading photo…',
+                style: context.text.bodyMedium?.copyWith(color: color),
+              ),
             ],
           ),
         ),
@@ -134,6 +144,7 @@ class ProfilePhotoButton extends StatelessWidget {
     }
     return TextButton.icon(
       style: TextButton.styleFrom(
+        foregroundColor: color,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       ),

@@ -60,7 +60,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(payLabel(tester), 'InstaPay pending · venue to confirm');
-    expect(find.text('InstaPay · venue to confirm'), findsOneWidget);
+    expect(find.text('INSTAPAY PENDING'), findsOneWidget);
     expect(tester.widget<FilledButton>(payButton()).onPressed, isNull);
   });
 

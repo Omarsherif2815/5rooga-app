@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5rooga outings and planning</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../assets/5rooga-v4.css">
+<link rel="stylesheet" href="../assets/5rooga-scenes.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600;700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#2E6A4F}a:hover{color:#22533D}.fx{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:center;padding:12px;border-radius:16px;background:var(--s1);border:1px solid var(--line);text-decoration:none;color:var(--tx)}.fx .d{background:var(--sb);color:var(--onsb);border-radius:10px;display:flex;flex-direction:column;align-items:center;padding:6px 0}.fx .d b{font:700 24px/1 'Barlow Condensed';color:var(--amb)}.fx .d span{font:600 11px 'Barlow Condensed';letter-spacing:.1em;color:var(--sbmu)}.fx .nm{font:700 20px/1.05 'Barlow Condensed';text-transform:uppercase}.pst{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);text-decoration:none;color:var(--tx)}.pst:last-child{border-bottom:0}.pst .dd{font:700 15px 'Barlow Condensed';color:var(--mu);text-transform:uppercase}.pick{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--s1)}.pick.on{border:2px solid var(--br);padding:11.5px 13.5px}.pick .nm{font:700 19px/1.05 'Barlow Condensed';text-transform:uppercase}.bub{background:var(--sb);color:var(--onsb);padding:10px 14px;border-radius:14px 14px 4px 14px;font-size:14px;align-self:flex-end;max-width:85%}</style>
+</helmet>
+<div class="board" style="width:1800px;height:1920px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><div class="trow">
+
+<div class="col"><div class="lab"><b>07</b>Outings tab <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top"><h1 class="ttl l grow">Your outings</h1></div>
+  <div class="body" style="gap:10px">
+    <span class="ov">Active · 3</span>
+    <a href="#" class="fx"><div class="d"><span>THU</span><b>12</b><span>8 PM</span></div><div class="stack g4"><div class="between"><span class="nm">Friday dinner</span><span class="st k-br"><span class="ms" aria-hidden="true">restaurant_menu</span>Ordering</span></div><span class="xs mu">Café Nile · you organize</span><div class="stackav"><span class="av s c-you">Y</span><span class="av s c-sara">S</span><span class="av s c-omar">O</span><span class="av s c-ali">A</span></div></div></a>
+    <a href="#" class="fx"><div class="d"><span>SAT</span><b>14</b><span>6 PM</span></div><div class="stack g4"><div class="between"><span class="nm">Bowling night</span><span class="st k-mu"><span class="ms" aria-hidden="true">hourglass_top</span>Waiting</span></div><span class="xs mu">Strike Alley Maadi · Mariam</span><div class="stackav"><span class="av s c-mariam">M</span><span class="av s c-you">Y</span><span class="av s c-ali">A</span><span class="av s c-sara">S</span></div></div></a>
+    <a href="#" class="fx"><div class="d"><span>SUN</span><b>15</b><span>9 PM</span></div><div class="stack g4"><div class="between"><span class="nm">Padel doubles</span><span class="st k-br"><span class="ms" aria-hidden="true">how_to_vote</span>Voting</span></div><span class="xs mu">3 places · it’s 3–1 · Sara</span><div class="stackav"><span class="av s c-sara">S</span><span class="av s c-you">Y</span><span class="av s c-ali">A</span><span class="av s c-omar">O</span></div></div></a>
+    <span class="ov" style="margin-top:6px">Past results</span>
+    <div class="group">
+      <a href="#" class="pst"><span class="dd">02 Nov</span><div class="stack"><span class="h3">Study break</span><span class="xs mu">Sakia Rooftop · paid <span class="num">540 EGP</span></span></div><span class="st k-ok"><span class="ms" aria-hidden="true">done_all</span>Settled</span></a>
+      <a href="#" class="pst"><span class="dd">29 Oct</span><div class="stack"><span class="h3">Escape Thursday</span><span class="xs mu">Puzzle Box</span></div><span class="st k-er"><span class="ms" aria-hidden="true">block</span>Not accepted</span></a>
+      <a href="#" class="pst"><span class="dd">16 Oct</span><div class="stack"><span class="h3">Ali’s farewell</span><span class="xs mu">The Locked Room</span></div><span class="st k-mu"><span class="ms" aria-hidden="true">cancel</span>Cancelled</span></a>
+    </div>
+  </div>
+  <button class="fab" style="bottom:88px"><span class="ms" aria-hidden="true">add</span>New outing</button>
+  <nav class="nav" aria-label="Main"><a href="#"><span class="ms" aria-hidden="true">home</span>Home</a><a href="#"><span class="ms" aria-hidden="true">explore</span>Explore</a><a class="on" href="#"><span class="ms f" aria-hidden="true">stadium</span>Outings</a><a href="#"><span class="ms" aria-hidden="true">person</span>Profile</a></nav>
+</div></div>
+
+<div class="col"><div class="lab"><b>08</b>New outing — pick your squad <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button><h1 class="ttl grow">New outing</h1></div>
+  <div class="body" style="gap:12px">
+    <div class="fld"><label for="n1">Name</label><div class="in"><input id="n1" value="Padel doubles"></div></div>
+    <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:10px">
+      <div class="fld"><label for="n2">Date</label><div class="in"><span class="ms s mu" aria-hidden="true">calendar_today</span><input id="n2" class="num" value="Sun 15 Nov"></div></div>
+      <div class="fld"><label for="n3">Time</label><div class="in"><span class="ms s mu" aria-hidden="true">schedule</span><input id="n3" class="num" value="9:00 PM"></div></div>
+    </div>
+    <div class="sect g8"><div class="between"><span class="flab">Your squad · 4</span><button class="btn sm btint" style="height:40px"><span class="ms s" aria-hidden="true">person_add</span>Invite</button></div>
+      <div class="scene padel" style="height:150px"><span class="svc l"></span><span class="svc r"></span><span class="ctr l"></span><span class="ctr r"></span><span class="net"></span>
+        <div class="p" style="left:24%;top:30%"><span class="av s c-you">Y</span><span class="n">You</span></div>
+        <div class="p" style="left:24%;top:72%"><span class="av s c-sara">S</span><span class="n">Sara</span></div>
+        <div class="p" style="left:76%;top:30%"><span class="av s c-omar">O</span><span class="n">Omar</span></div>
+        <div class="p" style="left:76%;top:72%"><span class="av s c-ali">A</span><span class="n">Ali</span></div>
+        <span class="cap">Padel court · 2 v 2</span>
+      </div></div>
+    <div class="sect g8"><span class="flab">Where? · the squad votes</span>
+      <div class="group"><div class="row" style="min-height:52px"><span class="oi"><span class="ms s" aria-hidden="true">sports_tennis</span></span><div class="grow stack"><span class="h3">Zamalek Smash Padel</span><span class="xs mu">0.8 km · ≈ 150 EGP</span></div><button class="ib" aria-label="Remove Zamalek Smash Padel"><span class="ms" aria-hidden="true">close</span></button></div></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"><button class="btn sm btint"><span class="ms s" aria-hidden="true">lightbulb</span>Suggest</button><button class="btn sm bs"><span class="ms s" aria-hidden="true">add</span>Add place</button></div>
+    </div>
+  </div>
+  <div class="bar"><button class="btn bp w">Create and invite 3</button></div>
+</div></div>
+
+<div class="col"><div class="lab"><b>09</b>Suggest places — answer <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button><h1 class="ttl grow">New outing</h1></div>
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="Suggest places" style="top:40px;gap:12px">
+    <div class="grab"></div>
+    <div class="between"><div class="rowf"><span class="oi"><span class="ms s" aria-hidden="true">lightbulb</span></span><span class="ttl" style="font-size:26px">Suggest places</span></div><button class="ib" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button></div>
+    <span class="bub">something active and cheap near Zamalek</span>
+    <p style="margin:0" class="sm">For 4 of you, Sun at 9:00 PM. I skipped places that close before 11.</p>
+    <label class="pick on"><span class="chk on"><span class="ms s" aria-hidden="true">check</span></span><div class="grow stack g4"><div class="between"><span class="nm">Zamalek Smash Padel</span><span class="num am-t" style="font-weight:700">≈ 150</span></div><span class="sm">One court split four ways is the cheapest active thing around, 0.8 km away.</span></div></label>
+    <label class="pick on"><span class="chk on"><span class="ms s" aria-hidden="true">check</span></span><div class="grow stack g4"><div class="between"><span class="nm">Puzzle Box</span><span class="num am-t" style="font-weight:700">≈ 250</span></div><span class="sm">An hour on your feet solving things; good if not everyone plays padel.</span></div></label>
+    <label class="pick"><span class="chk"></span><div class="grow stack g4"><div class="between"><span class="nm">Strike Alley Maadi</span><span class="num am-t" style="font-weight:700">≈ 220</span></div><span class="sm">Easy for mixed skill, but a 25-minute drive.</span></div></label>
+    <span class="xs mu">Prices in EGP per person.</span>
+    <div class="stack g4" style="margin-top:auto"><button class="btn bp w">Add 2 to places</button><button class="btn bt w">Pick places yourself</button></div>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>09</b>Suggest places — thinking · no match <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button><h1 class="ttl grow">New outing</h1></div>
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="Suggest places" style="top:40px;gap:12px">
+    <div class="grab"></div>
+    <div class="between"><div class="rowf"><span class="oi"><span class="ms s" aria-hidden="true">lightbulb</span></span><span class="ttl" style="font-size:26px">Suggest places</span></div><button class="ib" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button></div>
+    <span class="ov">Loading</span>
+    <p style="margin:0" class="sm mu" aria-live="polite">Checking 38 places near Zamalek open Sun at 9:00 PM…</p>
+    <div class="stack g8" aria-busy="true"><div class="sk" style="height:58px;border-radius:14px"></div><div class="sk" style="height:58px;border-radius:14px"></div></div>
+    <div class="hrd"></div>
+    <span class="ov">No match</span>
+    <span class="bub">karaoke under 50 EGP in Zamalek</span>
+    <p class="sm" style="margin:0">Nothing fits that, honestly. No karaoke near Zamalek, and nothing open Sun at 9:00 PM is under 50 EGP. Try a bigger budget or another area.</p>
+    <div class="banner k-er" role="alert"><span class="ms s" aria-hidden="true">cloud_off</span><div class="stack g8" style="flex:1"><p>If the connection fails: “Couldn’t reach suggestions.”</p><button class="btn sm bs" style="align-self:flex-start">Retry</button></div></div>
+    <button class="btn bp w" style="margin-top:auto">Pick places yourself</button>
+  </div>
+</div></div>
+
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return { themes: [{ name: 'Light', cls: '' }, { name: 'Dark', cls: 'dark' }] }; }
+}
+</script>
+</body>
+</html>

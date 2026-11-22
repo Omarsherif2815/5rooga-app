@@ -41,7 +41,7 @@ void main() {
       ),
     );
     for (final label in ['Waiting', 'Not accepted', 'Settled', 'Cancelled']) {
-      expect(find.text(label), findsOneWidget);
+      expect(find.text(label.toUpperCase()), findsOneWidget);
     }
     expect(tester.takeException(), isNull);
   });

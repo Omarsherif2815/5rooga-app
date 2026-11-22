@@ -268,7 +268,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(message), findsNothing);
-    expect(find.text('Sara Hassan'), findsOneWidget);
+    expect(find.text('SARA HASSAN'), findsOneWidget);
     expect(find.textContaining('316'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -313,8 +313,8 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
 
-    expect(find.text('Sara Hassan'), findsOneWidget);
-    expect(find.text('Youssef'), findsNothing);
+    expect(find.text('SARA HASSAN'), findsOneWidget);
+    expect(find.text('YOUSSEF'), findsNothing);
     expect(find.textContaining('316'), findsWidgets);
   });
 }

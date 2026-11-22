@@ -153,19 +153,19 @@ void main() {
     testWidgets('a manager adds a profile photo', (tester) async {
       final cloudinary = FakeCloudinary();
       final patches = await pumpSettings(tester, cloudinary: cloudinary);
-      expect(find.text('Your account'), findsOneWidget);
+      expect(find.text('YOUR ACCOUNT'), findsOneWidget);
       expect(find.text('Mariam Adel'), findsOneWidget);
 
       // The account card is at the top of the page (change #25), above the
       // venue's name and its rules.
-      final accountTop = tester.getTopLeft(find.text('Your account')).dy;
+      final accountTop = tester.getTopLeft(find.text('YOUR ACCOUNT')).dy;
       expect(
         accountTop,
         lessThan(tester.getTopLeft(find.text('Café Nile')).dy),
       );
       expect(
         accountTop,
-        lessThan(tester.getTopLeft(find.text('Rules for guests')).dy),
+        lessThan(tester.getTopLeft(find.text('RULES FOR GUESTS')).dy),
       );
 
       await tester.tap(find.text('Add photo'));
@@ -188,7 +188,7 @@ void main() {
       await tester.tap(find.text('Edit profile'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField), ' Mariam Fawzy ');
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
 
       expect(patches.single.url.path, '/users/uid-mariam.json');
@@ -214,8 +214,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Rules for guests'), findsOneWidget);
-      expect(find.text('Your account'), findsNothing);
+      expect(find.text('RULES FOR GUESTS'), findsOneWidget);
+      expect(find.text('YOUR ACCOUNT'), findsNothing);
       expect(find.text('Add photo'), findsNothing);
     });
   });
@@ -383,7 +383,7 @@ void main() {
           return '/tmp/picked.jpg';
         },
       );
-      expect(find.text('Sara Hassan'), findsOneWidget);
+      expect(find.text('SARA HASSAN'), findsOneWidget);
 
       await chooseFromGallery(tester);
 
@@ -454,7 +454,7 @@ void main() {
 
     testWidgets('demo Profile has no photo button or note', (tester) async {
       await pumpRoute(tester, '/profile');
-      expect(find.text('Youssef'), findsOneWidget);
+      expect(find.text('YOUSSEF'), findsOneWidget);
       expect(find.text('Add photo'), findsNothing);
       expect(find.text('Profile photos aren\'t set up yet.'), findsNothing);
     });

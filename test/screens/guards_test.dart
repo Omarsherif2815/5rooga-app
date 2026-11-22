@@ -195,11 +195,8 @@ void main() {
     ) async {
       final auth = await open(tester, Routes.profile, member);
       // Sign out is at the bottom of Profile (change #22).
-      await tester.scrollUntilVisible(
-        find.text('Signed in as youssef@5rooga.test'),
-        200,
-      );
-      expect(find.text('Signed in as youssef@5rooga.test'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Sign out'), 200);
+      expect(find.text('@YOUSSEF'), findsOneWidget);
       await tapText(tester, 'Sign out');
 
       expect(auth.isSignedIn, isFalse);

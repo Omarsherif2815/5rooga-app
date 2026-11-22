@@ -57,7 +57,7 @@ class PersonAvatar extends StatelessWidget {
           ? Icon(icon, size: size * 0.5, color: foreground)
           : Text(
               name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-              style: context.text.titleMedium?.copyWith(color: foreground),
+              style: context.amountStyle(size * .4, color: foreground),
             ),
     );
 

@@ -6,15 +6,15 @@ import '../../logic/hours.dart';
 import '../../models/models.dart';
 import '../../providers/venues_provider.dart';
 import '../../router.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/amount_text.dart';
-import '../../widgets/dish_photo.dart';
+import '../../widgets/scoreboard_panel.dart';
 import '../../widgets/venue_icon.dart';
 import 'explore_screen.dart';
 
-/// One place in detail: what it is, how far it is, its booking rules and
-/// its menu by section, with "Plan an outing here" at the bottom.
+/// One place in detail: a cover with its name and whether it's open, the
+/// "match facts" (today's hours, what to pay before booking, the average
+/// dish, the menu size), how booking works, the week's hours and the menu
+/// by section, with "Plan an outing here" at the bottom.
 ///
 /// The venue id comes as the route's arguments (String). An id that isn't
 /// among the venues shows a "not found" message; while the first load is
@@ -44,72 +44,74 @@ class VenueScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(venue.name)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screen,
-          AppSpacing.sm,
-          AppSpacing.screen,
-          AppSpacing.xl,
-        ),
+        padding: EdgeInsets.zero,
         children: [
-          _InfoCard(venue: venue, km: km),
-          const SizedBox(height: AppSpacing.cardGap),
-          _RulesCard(venue: venue),
-          if (venue.hours != null) ...[
-            const SizedBox(height: AppSpacing.cardGap),
-            _HoursCard(venue: venue),
-          ],
-          const SizedBox(height: AppSpacing.xl),
-          Text('Menu', style: context.text.titleLarge),
-          if (sections.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: Text(
-                'This place has no menu in the app.',
-                style: context.text.bodyMedium?.copyWith(
-                  color: context.colors.onSurfaceVariant,
-                ),
-              ),
+          _Cover(venue: venue, km: km),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _MatchFacts(venue: venue),
+                const SizedBox(height: 16),
+                _Overline('How booking works'),
+                _RulesGroup(venue: venue),
+                if (venue.hours != null) ...[
+                  const SizedBox(height: 16),
+                  _Overline('Working hours'),
+                  _HoursGroup(venue: venue),
+                ],
+                const SizedBox(height: 16),
+                _Overline('From the menu'),
+                if (sections.isEmpty)
+                  Text(
+                    'This place has no menu in the app.',
+                    style: context.text.bodyMedium?.copyWith(
+                      color: context.colors.onSurfaceVariant,
+                    ),
+                  ),
+                for (final s in sections) ...[
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      top: 8,
+                      bottom: 6,
+                    ),
+                    child: Semantics(
+                      header: true,
+                      child: Text(s.label, style: context.text.titleMedium),
+                    ),
+                  ),
+                  _Group(
+                    children: [
+                      for (final item in venue.menu.where(
+                        (m) => m.section == s,
+                      ))
+                        _DishRow(item: item),
+                    ],
+                  ),
+                ],
+              ],
             ),
-          for (final s in sections) ...[
-            Padding(
-              padding: const EdgeInsets.only(
-                top: AppSpacing.lg,
-                bottom: AppSpacing.xs,
-              ),
-              child: Semantics(
-                header: true,
-                child: Text(s.label, style: context.text.titleMedium),
-              ),
-            ),
-            for (final item in venue.menu.where((m) => m.section == s))
-              _DishRow(item: item),
-          ],
+          ),
         ],
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          color: context.colors.surface,
-          border: Border(top: BorderSide(color: context.colors.outlineVariant)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
-              ),
-              onPressed: () => Navigator.pushNamed(
-                context,
-                Routes.newOuting,
-                arguments: venue.id,
-              ),
-              child: Text(
-                'Plan an outing here',
-                semanticsLabel: 'Plan an outing at ${venue.name}',
-              ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 16),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            onPressed: () => Navigator.pushNamed(
+              context,
+              Routes.newOuting,
+              arguments: venue.id,
+            ),
+            child: Text(
+              'Plan an outing here',
+              semanticsLabel: 'Plan an outing at ${venue.name}',
             ),
           ),
         ),
@@ -118,9 +120,19 @@ class VenueScreen extends StatelessWidget {
   }
 }
 
-/// What the place is, where, how pricey, and how far (once known).
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.venue, this.km});
+/// The 250 dp cover: the photo (or a plain placeholder), a dark shade, the
+/// back button, and on top of it whether it's open, the name in big caps
+/// and what/where it is.
+class _Cover extends StatelessWidget {
+  const _Cover({required this.venue, this.km});
+
+  // Fixed colours from the design: white text on the shaded photo, the
+  // "Open now" chip, the placeholder gradients and the light back button.
+  static const _white = Color(0xFFFFFFFF);
+  static const _openBg = Color(0xFF7FD3A3);
+  static const _openFg = Color(0xFF0B1A12);
+  static const _closedBg = Color(0xFFF2A094);
+  static const _shade = Color(0xFF0A0F14);
 
   final Venue venue;
   final double? km;
@@ -128,55 +140,140 @@ class _InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final photo = venue.photoUrl;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final km = this.km;
+    final open = venue.hours == null ? null : venue.isOpen(DateTime.now());
+    final top = MediaQuery.paddingOf(context).top;
+
+    final placeholder = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: dark
+              ? const [Color(0xFF25313C), Color(0xFF1D2730)]
+              : const [Color(0xFFD6D1C7), Color(0xFFC8C1B4)],
+        ),
+      ),
+      child: Align(
+        alignment: const Alignment(0, -.3),
+        child: Icon(
+          venueIcon(venue.kind),
+          size: 56,
+          color: context.colors.onSurfaceVariant,
+        ),
+      ),
+    );
+
+    return SizedBox(
+      height: 250 + top,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          if (photo != null && photo.startsWith('https://'))
-            ExcludeSemantics(
-              child: Image.network(
-                photo,
-                height: 160,
-                fit: BoxFit.cover,
-                // No cover photo when it can't be loaded (e.g. offline).
-                errorBuilder: (context, error, stack) =>
-                    const SizedBox.shrink(),
+          ExcludeSemantics(
+            child: photo != null && photo.startsWith('https://')
+                ? Image.network(
+                    photo,
+                    fit: BoxFit.cover,
+                    // The placeholder when it can't be loaded (e.g. offline).
+                    errorBuilder: (context, error, stack) => placeholder,
+                  )
+                : placeholder,
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [.35, 1],
+                colors: [
+                  _shade.withValues(alpha: 0),
+                  _shade.withValues(alpha: .78),
+                ],
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: context.colors.surfaceContainer,
-                  foregroundColor: context.colors.onSurfaceVariant,
-                  child: Icon(venueIcon(venue.kind)),
+          ),
+          PositionedDirectional(
+            top: top + 10,
+            start: 10,
+            child: IconButton(
+              tooltip: 'Back',
+              style: IconButton.styleFrom(
+                backgroundColor: _white.withValues(alpha: .92),
+                foregroundColor: MatchDayColors.ink,
+                minimumSize: const Size(48, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(venue.name, style: context.text.headlineSmall),
-                      Text(
-                        '${venue.kind.label} · ${venue.area}'
-                        ' · ${priceLabels[venue.priceLevel]}',
-                        style: context.text.bodyMedium?.copyWith(
-                          color: context.colors.onSurfaceVariant,
+              ),
+              icon: const BackButtonIcon(),
+              onPressed: () => Navigator.maybePop(context),
+            ),
+          ),
+          PositionedDirectional(
+            start: 20,
+            end: 20,
+            bottom: 16,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (open != null)
+                  Container(
+                    height: 26,
+                    padding: const EdgeInsetsDirectional.fromSTEB(6, 0, 9, 0),
+                    decoration: BoxDecoration(
+                      color: open ? _openBg : _closedBg,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.schedule,
+                          size: 16,
+                          color: open ? _openFg : MatchDayColors.ink,
                         ),
-                      ),
-                      if (km != null)
+                        const SizedBox(width: 4),
                         Text(
-                          '${formatKm(km!)} away',
-                          style: context.text.bodyMedium?.copyWith(
-                            color: context.colors.onSurfaceVariant,
-                          ),
+                          open ? 'OPEN NOW' : 'CLOSED',
+                          semanticsLabel: open ? 'Open now' : 'Closed',
+                          style: context
+                              .amountStyle(
+                                13,
+                                weight: FontWeight.w600,
+                                color: open ? _openFg : MatchDayColors.ink,
+                              )
+                              .copyWith(letterSpacing: .8),
                         ),
-                    ],
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    venue.name.toUpperCase(),
+                    semanticsLabel: venue.name,
+                    style: context
+                        .amountStyle(50, color: _white)
+                        .copyWith(height: .92),
                   ),
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  '${venue.kind.label} · ${venue.area}'
+                  ' · ${priceLabels[venue.priceLevel]}',
+                  style: context.text.bodyMedium?.copyWith(
+                    color: _white.withValues(alpha: .9),
+                  ),
+                ),
+                if (km != null)
+                  Text(
+                    '${formatKm(km)} away',
+                    style: context.text.bodyMedium?.copyWith(
+                      color: _white.withValues(alpha: .9),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -186,63 +283,212 @@ class _InfoCard extends StatelessWidget {
   }
 }
 
-/// The working hours for each day, and whether the place is open now.
-class _HoursCard extends StatelessWidget {
-  const _HoursCard({required this.venue});
+/// "Match facts": today's hours, what to pay before booking, the average
+/// dish and the menu size, on a navy board in a 2 × 2 grid.
+class _MatchFacts extends StatelessWidget {
+  const _MatchFacts({required this.venue});
 
   final Venue venue;
 
   @override
   Widget build(BuildContext context) {
-    final open = venue.isOpen(DateTime.now());
-    final secondary = context.text.bodyMedium?.copyWith(
-      color: context.colors.onSurfaceVariant,
+    final md = context.matchDay;
+    final now = DateTime.now();
+    final hours = venue.hours;
+    final today = hours?[dayKey(now)];
+    final average = averageDish(venue);
+    final count = venue.menu.length;
+
+    final (beforeValue, beforeNote) = venue.needsDeposit
+        ? (venue.deposit.format(), 'deposit per person')
+        : venue.paysInFull
+        ? ('Full', 'your pre-order share')
+        : ('Nothing', 'pay at the venue');
+
+    final facts = [
+      _Fact(
+        'Today',
+        hours == null
+            ? 'Not set'
+            : today == null
+            ? 'Closed'
+            : '${shortTime(today.open)} – ${shortTime(today.close)}',
+      ),
+      _Fact(
+        'Before booking',
+        beforeValue,
+        note: beforeNote,
+        amber: venue.paysBefore,
+      ),
+      _Fact('Average', average == null ? '—' : '≈ ${average.format()}'),
+      _Fact('Menu', count == 0 ? 'No menu' : '$count dishes'),
+    ];
+
+    Widget cell(int i) => Expanded(
+      child: Container(
+        decoration: BoxDecoration(
+          border: BorderDirectional(
+            end: i.isEven
+                ? BorderSide(color: md.onScoreboard.withValues(alpha: .1))
+                : BorderSide.none,
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: facts[i],
+      ),
     );
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text('Working hours', style: context.text.titleMedium),
-                ),
-                Text(
-                  open ? 'Open now' : 'Closed',
-                  style: context.text.labelLarge?.copyWith(
-                    color: open
-                        ? context.appColors.success
-                        : context.appColors.warning,
-                  ),
-                ),
-              ],
+
+    return ScoreboardPanel(
+      label: 'Match facts',
+      value: venue.area,
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [cell(0), cell(1)],
+          ),
+        ),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [cell(2), cell(3)],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One fact on the [_MatchFacts] board: a caps label and a big value.
+class _Fact extends StatelessWidget {
+  const _Fact(this.label, this.value, {this.note, this.amber = false});
+
+  final String label;
+  final String value;
+  final String? note;
+  final bool amber;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final note = this.note;
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            semanticsLabel: label,
+            style: context.overline(color: md.scoreboardMuted),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value.toUpperCase(),
+            semanticsLabel: value,
+            style: context.amountStyle(
+              20,
+              color: amber ? md.amber : md.onScoreboard,
             ),
-            const SizedBox(height: AppSpacing.sm),
-            for (final (i, day) in weekdayKeys.indexed)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(Dates.weekdays[i], style: secondary)),
-                    Text(
-                      venue.hours![day]?.label ?? 'Closed',
-                      style: context.text.bodyMedium,
-                    ),
-                  ],
-                ),
+          ),
+          if (note != null)
+            Text(
+              note,
+              style: context.text.bodySmall?.copyWith(
+                color: md.scoreboardMuted,
+                fontSize: 12,
               ),
-          ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A caps section label ("FROM THE MENU").
+class _Overline extends StatelessWidget {
+  const _Overline(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: 8),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text.toUpperCase(),
+          semanticsLabel: text,
+          style: context.overline(),
         ),
       ),
     );
   }
 }
 
+/// A white group card with 1 dp lines between its rows (the design's
+/// .group / .row).
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: context.colors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, child) in children.indexed) ...[
+            if (i > 0) const Divider(),
+            child,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The working hours for each day.
+class _HoursGroup extends StatelessWidget {
+  const _HoursGroup({required this.venue});
+
+  final Venue venue;
+
+  @override
+  Widget build(BuildContext context) {
+    final secondary = context.text.bodyLarge?.copyWith(
+      color: context.colors.onSurfaceVariant,
+    );
+    return _Group(
+      children: [
+        for (final (i, day) in weekdayKeys.indexed)
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 46),
+            child: Row(
+              children: [
+                Expanded(child: Text(Dates.weekdays[i], style: secondary)),
+                Text(
+                  venue.hours![day]?.label ?? 'Closed',
+                  style: context.amountStyle(17, weight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// How booking works at this place: ordering ahead, the deposit, prices.
-class _RulesCard extends StatelessWidget {
-  const _RulesCard({required this.venue});
+class _RulesGroup extends StatelessWidget {
+  const _RulesGroup({required this.venue});
 
   final Venue venue;
 
@@ -272,35 +518,20 @@ class _RulesCard extends StatelessWidget {
       (Icons.percent, 'Bills add 12% service and 14% VAT'),
     ];
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'How booking works'.toUpperCase(),
-              style: context.text.labelSmall,
+    return _Group(
+      children: [
+        for (final (icon, text) in rules)
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 46),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: context.colors.onSurfaceVariant),
+                const SizedBox(width: 12),
+                Expanded(child: Text(text, style: context.text.bodyMedium)),
+              ],
             ),
-            const SizedBox(height: AppSpacing.sm),
-            for (final (icon, text) in rules)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                child: Row(
-                  children: [
-                    Icon(
-                      icon,
-                      size: 20,
-                      color: context.colors.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(child: Text(text, style: context.text.bodyMedium)),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
 }
@@ -314,52 +545,57 @@ class _DishRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final details = [for (final t in item.tags) t.label].join(' · ');
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: MergeSemantics(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            DishPhoto(item: item, width: 72, height: 72),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final muted = context.colors.onSurfaceVariant;
+    return MergeSemantics(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 46),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.name, style: context.text.bodyLarge),
+                    if (item.description.isNotEmpty)
+                      Text(
+                        item.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.bodyMedium?.copyWith(color: muted),
+                      ),
+                    if (details.isNotEmpty)
+                      Text(
+                        details,
+                        style: context.text.bodyMedium?.copyWith(
+                          color: muted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(item.name, style: context.text.bodyLarge),
-                  if (item.description.isNotEmpty)
+                  Text(
+                    item.price.format(),
+                    style: context.amountStyle(17, weight: FontWeight.w600),
+                  ),
+                  if (!item.available)
                     Text(
-                      item.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.bodySmall,
-                    ),
-                  if (details.isNotEmpty)
-                    Text(
-                      details,
-                      style: context.text.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w500,
+                      'Sold out today',
+                      style: context.text.bodyMedium?.copyWith(
+                        color: context.matchDay.warn,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Row(
-                    children: [
-                      AmountText(item.price),
-                      const Spacer(),
-                      if (!item.available)
-                        Text(
-                          'Sold out today',
-                          style: context.text.bodySmall?.copyWith(
-                            color: context.appColors.warning,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                    ],
-                  ),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -376,7 +612,7 @@ class _Loading extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const CircularProgressIndicator(),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: 16),
           Text(
             'Loading the place…',
             style: context.text.bodyLarge?.copyWith(
@@ -404,33 +640,40 @@ class _NotFound extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              Icons.wrong_location_outlined,
-              size: 48,
-              color: context.colors.onSurfaceVariant,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              "We couldn't find this place",
-              textAlign: TextAlign.center,
-              style: context.text.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'It may have been removed. Pick another place in Explore.',
-              textAlign: TextAlign.center,
-              style: context.text.bodyMedium?.copyWith(
-                color: context.colors.onSurfaceVariant,
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                Icons.wrong_location_outlined,
+                color: colors.onPrimaryContainer,
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton.tonal(
+            const SizedBox(height: 12),
+            Text(
+              "We couldn't find this place",
+              style: context.text.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'It may have been removed. Pick another place in Explore.',
+              style: context.text.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
               onPressed: () => _back(context),
               child: const Text('Back to Explore'),
             ),

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../logic/money.dart';
 import '../theme/app_theme.dart';
 
-/// Money written as "780 EGP" in IBM Plex Mono.
+/// Money written as "780 EGP" in Barlow Condensed with tabular figures.
 class AmountText extends StatelessWidget {
   const AmountText(this.amount, {super.key, this.size = 15, this.color});
 

@@ -25,12 +25,12 @@ void main() {
 
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
-    expect(find.text('Outings'), findsOneWidget);
+    expect(find.text('OUTINGS'), findsOneWidget);
 
     // The rail switches tabs.
-    await tester.tap(find.text('Explore'));
+    await tester.tap(find.text('EXPLORE'));
     await tester.pumpAndSettle();
-    expect(find.text('Café Nile'), findsOneWidget);
+    expect(find.text('CAFÉ NILE'), findsOneWidget);
   });
 
   testWidgets('the venue manager gets the rail on a tablet too (dark)', (
@@ -40,7 +40,7 @@ void main() {
     await resize(tester, 900, 700);
 
     expect(find.byType(NavigationRail), findsOneWidget);
-    await tester.tap(find.text('Menu'));
+    await tester.tap(find.text('MENU'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

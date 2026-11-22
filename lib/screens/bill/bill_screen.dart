@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../logic/dates.dart';
-import '../../logic/money.dart';
 import '../../logic/split.dart';
 import '../../models/models.dart';
 import '../../providers/outings_provider.dart';
@@ -10,10 +9,13 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/confirm_sheet.dart';
+import '../../widgets/flip_digits.dart';
 import '../../widgets/live_outing.dart';
 import '../../widgets/person_avatar.dart';
+import '../../widgets/receipt.dart';
+import '../../widgets/scoreboard_panel.dart';
 import '../../widgets/split_bar.dart';
-import '../../widgets/ticket_card.dart';
+import '../../widgets/status_chip.dart';
 import 'exceptions_sheet.dart';
 import 'payment_panel.dart';
 import 'share_breakdown_sheet.dart';
@@ -38,6 +40,7 @@ class BillScreen extends StatelessWidget {
   Widget _page(BuildContext context, String outingId) {
     final outings = context.watch<OutingsProvider>();
     final outing = outings.byId(outingId);
+    final md = context.matchDay;
     // Once the bill is closed, everything here comes from its snapshot,
     // like what everyone pays (the live orders could still change).
     final closed = outing.closedBill;
@@ -55,17 +58,32 @@ class BillScreen extends StatelessWidget {
         outing.isOrganizer &&
         outing.status == OutingStatus.confirmed &&
         !outings.paymentsOpen(outing);
+    // "Full time" once the bill is closed.
+    final fullTime =
+        outing.status == OutingStatus.billClosed ||
+        outing.status == OutingStatus.settled;
+    final title = fullTime ? 'Full time · the bill' : 'The bill';
 
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 64,
+        backgroundColor: md.scoreboard,
+        foregroundColor: md.onScoreboard,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('The bill'),
+            Text(
+              title.toUpperCase(),
+              semanticsLabel: title,
+              style: context.amountStyle(24, color: md.onScoreboard),
+              overflow: TextOverflow.ellipsis,
+            ),
             Text(
               '${outing.name} · ${outing.venueName}',
-              style: context.text.bodySmall,
+              style: context.text.bodyMedium?.copyWith(
+                color: md.scoreboardMuted,
+              ),
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -79,25 +97,35 @@ class BillScreen extends StatelessWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screen,
-          AppSpacing.sm,
-          AppSpacing.screen,
-          AppSpacing.xl,
-        ),
+        padding: const EdgeInsets.only(bottom: AppSpacing.xl),
         children: [
-          if (showClose) ...[
-            _CloseBillCard(outing: outing, split: split),
-            const SizedBox(height: AppSpacing.cardGap),
-          ],
-          _SummaryTicket(outing: outing, split: split),
-          if (outing.exceptionReasons.isNotEmpty ||
-              outing.canEditExceptions) ...[
-            const SizedBox(height: AppSpacing.cardGap),
-            _ExceptionsCard(outing: outing),
-          ],
-          const SizedBox(height: AppSpacing.cardGap),
-          _HowItSplitsCard(outing: outing, split: split),
+          _Header(outing: outing, split: split),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AppSpacing.screen,
+              14,
+              AppSpacing.screen,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (showClose) ...[
+                  _CloseBillCard(outing: outing, split: split),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                _BillReceipt(outing: outing, split: split),
+                const SizedBox(height: 10),
+                _PeopleList(outing: outing, split: split),
+                const SizedBox(height: AppSpacing.xs),
+                _ListFooter(outing: outing),
+                if (outing.exceptionsNote case final note?) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  _AiNote(note: note),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
       // Only people going have a share to pay.
@@ -112,6 +140,7 @@ class BillScreen extends StatelessWidget {
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      backgroundColor: context.colors.surfaceContainerLowest,
       builder: (context) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -121,22 +150,83 @@ class BillScreen extends StatelessWidget {
             shrinkWrap: true,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                child: Text('Itemised bill', style: context.text.titleMedium),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Text(
+                  'ITEMISED BILL',
+                  semanticsLabel: 'Itemised bill',
+                  style: context.amountStyle(26),
+                ),
               ),
               for (final item in outing.items)
                 ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                   title: Text(item.name),
                   subtitle: Text(
                     item.isShared
                         ? 'Shared by everyone'
                         : outing.displayName(item.ownerId!),
                   ),
-                  trailing: AmountText(item.price),
+                  trailing: AmountText(item.price, size: 17),
                 ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The navy header under the app bar: the big "left to pay" on flip
+/// digits, the outing's status, and who is at the table.
+class _Header extends StatelessWidget {
+  const _Header({required this.outing, required this.split});
+
+  final Outing outing;
+  final BillSplit split;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final left = split.leftToPay.format();
+    return Container(
+      color: md.scoreboard,
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'LEFT TO PAY',
+                  semanticsLabel: 'Left to pay',
+                  style: context.overline(color: md.scoreboardMuted),
+                ),
+              ),
+              StatusChip(ChipStatus.forOuting(outing.status)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: FlipDigits(
+              left.replaceAll(' EGP', ''),
+              size: FlipSize.l,
+              unit: 'EGP',
+              semanticsLabel: 'Left to pay $left',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            [
+              '${split.shares.length} people',
+              if (outing.date != null) Dates.short(outing.date!),
+              ?outing.tableLabel,
+            ].join(' · '),
+            style: context.text.bodyMedium?.copyWith(color: md.scoreboardMuted),
+          ),
+        ],
       ),
     );
   }
@@ -152,34 +242,49 @@ class _CloseBillCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final md = context.matchDay;
     final nothingOrdered = outing.items.isEmpty;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Close the bill', style: context.text.titleMedium),
-            const SizedBox(height: 2),
-            Text(
-              nothingOrdered
-                  ? 'Nothing has been ordered yet.'
-                  : 'When everything is ordered, close the bill. The shares '
-                        "below are saved and can't change, and everyone can "
-                        'pay their part.',
-              style: context.text.bodySmall,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+    return ScoreboardPanel(
+      label: outing.name,
+      value: 'Still playing',
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'You close the bill at the final whistle',
+                style: context.text.titleMedium?.copyWith(
+                  color: md.onScoreboard,
+                ),
               ),
-              onPressed: nothingOrdered ? null : () => _close(context),
-              child: const Text('Close the bill'),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                nothingOrdered
+                    ? 'Nothing has been ordered yet.'
+                    : 'The table so far is ${split.subtotal.format()} '
+                          "before service and VAT. After closing, the shares "
+                          "can't change and everyone can pay their part.",
+                style: context.text.bodyMedium?.copyWith(
+                  color: md.scoreboardMuted,
+                ),
+              ),
+              const SizedBox(height: 10),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  backgroundColor: md.amber,
+                  foregroundColor: MatchDayColors.ink,
+                  textStyle: context.amountStyle(15),
+                ),
+                onPressed: nothingOrdered ? null : () => _close(context),
+                child: const Text('Close the bill now'),
+              ),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -207,9 +312,10 @@ class _CloseBillCard extends StatelessWidget {
   }
 }
 
-/// The ticket at the top: "Left to pay" above the cut, totals below.
-class _SummaryTicket extends StatelessWidget {
-  const _SummaryTicket({required this.outing, required this.split});
+/// The printed receipt: subtotal, service, VAT and deposits, with the split
+/// bar under them.
+class _BillReceipt extends StatelessWidget {
+  const _BillReceipt({required this.outing, required this.split});
 
   final Outing outing;
   final BillSplit split;
@@ -217,157 +323,162 @@ class _SummaryTicket extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bill = outing.bill;
-    return TicketCard(
-      first: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg + 2,
-          AppSpacing.xl,
-          AppSpacing.lg,
-          AppSpacing.sm,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Left to pay'.toUpperCase(), style: context.text.labelSmall),
-            const SizedBox(height: AppSpacing.xs),
-            Semantics(
-              label: 'Left to pay ${split.leftToPay.format()}',
-              excludeSemantics: true,
-              child: AmountText(
-                split.leftToPay,
-                size: 34,
-                color: context.colors.primary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              [
-                '${split.shares.length} people',
-                if (outing.date != null) Dates.short(outing.date!),
-                ?outing.tableLabel,
-              ].join(' · '),
-              style: context.text.bodySmall,
-            ),
-          ],
-        ),
-      ),
-      second: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg + 2,
-          AppSpacing.sm,
-          AppSpacing.lg + 2,
-          AppSpacing.lg,
-        ),
-        child: Column(
-          children: [
-            _TotalRow(label: 'Subtotal', amount: split.subtotal),
-            _TotalRow(
-              label: 'Service ${bill.servicePercent}%',
-              amount: split.service,
-            ),
-            _TotalRow(label: 'VAT ${bill.vatPercent}%', amount: split.vat),
-            if (split.depositsPaid.isPositive)
-              _TotalRow(
-                label: outing.paysInFull ? 'Paid before' : 'Deposits paid',
-                amount: -split.depositsPaid,
-                color: context.appColors.success,
+    return Receipt(
+      lines: [
+        ReceiptLine('Subtotal', split.subtotal.format()),
+        ReceiptLine('Service ${bill.servicePercent}%', split.service.format()),
+        ReceiptLine('VAT ${bill.vatPercent}%', split.vat.format()),
+        if (split.depositsPaid.isPositive)
+          ReceiptLine(
+            outing.paysInFull ? 'Paid before' : 'Deposits paid',
+            (-split.depositsPaid).format(),
+          ),
+      ],
+      children: [
+        const SizedBox(height: 6),
+        SplitBar(
+          segments: [
+            for (final share in split.shares)
+              SplitBarSegment(
+                label: outing.displayName(share.personId),
+                avatarName: outing.member(share.personId).name,
+                amount: share.toPay,
+                colorIndex: outing.member(share.personId).colorIndex,
               ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
 
-class _TotalRow extends StatelessWidget {
-  const _TotalRow({required this.label, required this.amount, this.color});
-
-  final String label;
-  final Money amount;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: MergeSemantics(
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: context.text.bodyMedium?.copyWith(
-                  color: context.colors.onSurfaceVariant,
-                ),
-              ),
-            ),
-            AmountText(amount, color: color),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The highlighted card about people who pay 0.
-class _ExceptionsCard extends StatelessWidget {
-  const _ExceptionsCard({required this.outing});
+/// One row per person: avatar, name, payment status and what they pay.
+class _PeopleList extends StatelessWidget {
+  const _PeopleList({required this.outing, required this.split});
 
   final Outing outing;
+  final BillSplit split;
 
   @override
   Widget build(BuildContext context) {
-    final reasons = outing.exceptionReasons;
-    final note =
-        outing.exceptionsNote ??
-        (reasons.isEmpty
-            ? 'Nobody pays 0. Everyone pays their part.'
-            : [
-                for (final e in reasons.entries)
-                  '${outing.displayName(e.key)} pays 0 · ${e.value}',
-              ].join('\n'));
-    final onContainer = context.colors.onPrimaryContainer;
+    final md = context.matchDay;
+    final rows = <Widget>[];
+    for (final share in split.shares) {
+      if (rows.isNotEmpty) rows.add(Divider(height: 1, color: md.line));
+      rows.add(_PersonRow(outing: outing, share: share));
+    }
     return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.sm,
-        AppSpacing.lg,
-      ),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: context.colors.primaryContainer,
-        borderRadius: BorderRadius.circular(AppRadius.card),
+        color: context.colors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: md.line),
       ),
-      child: Row(
-        children: [
-          Icon(Icons.auto_awesome_outlined, color: onContainer),
-          const SizedBox(width: AppSpacing.md + 2),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(children: rows),
+      ),
+    );
+  }
+}
+
+class _PersonRow extends StatelessWidget {
+  const _PersonRow({required this.outing, required this.share});
+
+  final Outing outing;
+  final PersonShare share;
+
+  @override
+  Widget build(BuildContext context) {
+    final member = outing.member(share.personId);
+    final isMe = share.personId == outing.currentUserId;
+    final Widget chip = share.isException
+        ? _ReasonChip(
+            reason: outing.exceptionReasons[share.personId] ?? 'Exception',
+          )
+        : StatusChip(_chipFor(outing.statusOf(share.personId)));
+
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => showShareBreakdown(
+          context,
+          outing: outing,
+          personId: share.personId,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
               children: [
-                Text(
-                  (outing.exceptionsNote != null
-                          ? 'Exceptions (AI)'
-                          : 'Exceptions')
-                      .toUpperCase(),
-                  style: context.text.labelSmall?.copyWith(color: onContainer),
+                PersonAvatar(
+                  name: member.name,
+                  colorIndex: member.colorIndex,
+                  size: 30,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  note,
-                  style: context.text.bodyLarge?.copyWith(color: onContainer),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    outing.displayName(share.personId),
+                    style: context.text.bodyLarge?.copyWith(
+                      fontWeight: isMe ? FontWeight.w600 : null,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
+                const SizedBox(width: AppSpacing.sm),
+                chip,
+                const SizedBox(width: AppSpacing.md),
+                AmountText(share.toPay, size: 18),
               ],
             ),
           ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: onContainer),
-            onPressed: () => showExceptionsSheet(context, outing),
-            child: Text(
-              outing.canEditExceptions ? 'Review' : 'See who',
-              style: TextStyle(decoration: TextDecoration.underline),
-            ),
+        ),
+      ),
+    );
+  }
+
+  static ChipStatus _chipFor(PaymentStatus status) => switch (status) {
+    PaymentStatus.notPaid => ChipStatus.notPaid,
+    PaymentStatus.cashPending => ChipStatus.cashPending,
+    PaymentStatus.instapayPending => ChipStatus.instapayPending,
+    PaymentStatus.paidOnline => ChipStatus.paidCard,
+    PaymentStatus.paidCash => ChipStatus.paidCash,
+    PaymentStatus.paidInstapay => ChipStatus.paidInstapay,
+  };
+}
+
+/// Why someone pays 0 ("Birthday", "Treat", "Guest"), in the amber chip
+/// style of [StatusChip].
+class _ReasonChip extends StatelessWidget {
+  const _ReasonChip({required this.reason});
+
+  final String reason;
+
+  @override
+  Widget build(BuildContext context) {
+    if (reason == ChipStatus.birthday.label) {
+      return const StatusChip(ChipStatus.birthday);
+    }
+    final md = context.matchDay;
+    return Container(
+      height: 26,
+      padding: const EdgeInsetsDirectional.only(start: 6, end: 9),
+      decoration: BoxDecoration(
+        color: md.amberTint,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.card_giftcard_outlined, size: 16, color: md.amberText),
+          const SizedBox(width: 4),
+          Text(
+            reason.toUpperCase(),
+            semanticsLabel: reason,
+            style: context
+                .amountStyle(13, color: md.amberText, weight: FontWeight.w600)
+                .copyWith(letterSpacing: 13 * .06, height: 1),
           ),
         ],
       ),
@@ -375,130 +486,75 @@ class _ExceptionsCard extends StatelessWidget {
   }
 }
 
-/// "How it splits": the split bar and one row per person.
-class _HowItSplitsCard extends StatelessWidget {
-  const _HowItSplitsCard({required this.outing, required this.split});
+/// "Tap a name..." and the "Who pays 0?" button.
+class _ListFooter extends StatelessWidget {
+  const _ListFooter({required this.outing});
 
   final Outing outing;
-  final BillSplit split;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg + 2,
-          AppSpacing.lg,
-          AppSpacing.sm,
+    final count = outing.exceptionReasons.length;
+    final showExceptions = count > 0 || outing.canEditExceptions;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Tap a name to see how it splits',
+            style: context.text.bodySmall?.copyWith(
+              color: context.colors.onSurfaceVariant,
+            ),
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(
-                  child: Text('How it splits', style: context.text.titleMedium),
-                ),
-                Text('rounded to whole pounds', style: context.text.bodySmall),
-              ],
+        if (showExceptions)
+          TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              textStyle: context.amountStyle(15),
             ),
-            const SizedBox(height: AppSpacing.md + 2),
-            SplitBar(
-              segments: [
-                for (final share in split.shares)
-                  SplitBarSegment(
-                    label: outing.displayName(share.personId),
-                    amount: share.toPay,
-                    colorIndex: outing.member(share.personId).colorIndex,
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Tap a name to see how their share is worked out.',
-              style: context.text.bodySmall,
-            ),
-            for (final share in split.shares)
-              _PersonRow(
-                outing: outing,
-                share: share,
-                status: outing.statusOf(share.personId),
-              ),
-          ],
-        ),
-      ),
+            onPressed: () => showExceptionsSheet(context, outing),
+            child: Text(count == 0 ? 'Who pays 0?' : 'Who pays 0? · $count'),
+          ),
+      ],
     );
   }
 }
 
-class _PersonRow extends StatelessWidget {
-  const _PersonRow({
-    required this.outing,
-    required this.share,
-    required this.status,
-  });
+/// The AI's summary of who pays 0, when it came from the AI.
+class _AiNote extends StatelessWidget {
+  const _AiNote({required this.note});
 
-  final Outing outing;
-  final PersonShare share;
-  final PaymentStatus status;
+  final String note;
 
   @override
   Widget build(BuildContext context) {
-    final member = outing.member(share.personId);
-    final secondary = context.text.bodySmall;
-    final strong = secondary?.copyWith(fontWeight: FontWeight.w600);
-
-    final Widget statusText;
-    if (share.isException) {
-      final reason = outing.exceptionReasons[share.personId] ?? 'Exception';
-      statusText = Text('$reason · covered by the group', style: secondary);
-    } else {
-      statusText = switch (status) {
-        PaymentStatus.notPaid => Text(
-          'Not paid',
-          style: strong?.copyWith(color: context.appColors.warning),
-        ),
-        PaymentStatus.cashPending => Text(
-          'Cash · venue to confirm',
-          style: secondary,
-        ),
-        PaymentStatus.instapayPending => Text(
-          'InstaPay · venue to confirm',
-          style: secondary,
-        ),
-        PaymentStatus.paidOnline => Text(
-          'Paid by card',
-          style: strong?.copyWith(color: context.appColors.success),
-        ),
-        PaymentStatus.paidCash => Text(
-          'Paid in cash',
-          style: strong?.copyWith(color: context.appColors.success),
-        ),
-        PaymentStatus.paidInstapay => Text(
-          'Paid by InstaPay',
-          style: strong?.copyWith(color: context.appColors.success),
-        ),
-      };
-    }
-
-    return MergeSemantics(
-      child: ListTile(
-        contentPadding: EdgeInsets.zero,
-        minTileHeight: 64,
-        leading: share.isException
-            ? const PersonAvatar.icon(icon: Icons.card_giftcard_outlined)
-            : PersonAvatar(name: member.name, colorIndex: member.colorIndex),
-        title: Text(outing.displayName(share.personId)),
-        subtitle: statusText,
-        trailing: AmountText(share.toPay),
-        onTap: () => showShareBreakdown(
-          context,
-          outing: outing,
-          personId: share.personId,
-        ),
+    final md = context.matchDay;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: md.amberTint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.auto_awesome_outlined, size: 20, color: md.amberText),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'WHO PAYS 0 · AI',
+                  semanticsLabel: 'Who pays 0, suggested by AI',
+                  style: context.overline(color: md.amberText),
+                ),
+                const SizedBox(height: 2),
+                Text(note, style: context.text.bodyLarge),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

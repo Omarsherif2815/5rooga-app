@@ -203,7 +203,7 @@ void main() {
     Finder field(String label) => find.widgetWithText(TextFormField, label);
 
     Future<void> submit(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Change password'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Update password'));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
@@ -220,7 +220,7 @@ void main() {
       await tester.enterText(field('New password'), 'new-pass');
       await tester.enterText(field('Confirm new password'), 'new-pazz');
       await submit(tester);
-      expect(find.text("The two new passwords don't match."), findsOneWidget);
+      expect(find.text('Doesn’t match the new password'), findsOneWidget);
       expect(log, isEmpty);
     });
 
@@ -254,17 +254,23 @@ void main() {
     testWidgets('demo: header, points and the sections', (tester) async {
       await pumpRoute(tester, Routes.profile, clock: FixedClock(now));
 
-      expect(find.text('Youssef'), findsWidgets);
-      expect(find.text('@youssef'), findsOneWidget);
-      expect(find.text('Member since September 2026'), findsOneWidget);
-      for (final title in ['ACCOUNT', 'FRIENDS', 'REWARDS', 'ABOUT']) {
+      expect(find.text('YOUSSEF'), findsWidgets);
+      expect(find.text('@YOUSSEF'), findsOneWidget);
+      expect(find.text('PLAYER SINCE SEP 2026'), findsOneWidget);
+      // 240 points: two blocks of 100 are 20 EGP off.
+      for (final title in [
+        'Edit profile',
+        'Change password',
+        'Friends',
+        'Rewards · 20 EGP off ready',
+        'Theme',
+        'About',
+        'Sign out',
+      ]) {
         await tester.scrollUntilVisible(find.text(title), 200);
         expect(find.text(title), findsOneWidget);
       }
-      expect(
-        find.text('Version 1.0.0 · Split the bill with friends'),
-        findsOne,
-      );
+      expect(find.text('v1.0.0'), findsOne);
 
       // The demo has no accounts, so Change password only says so.
       await tester.scrollUntilVisible(find.text('Change password'), -200);

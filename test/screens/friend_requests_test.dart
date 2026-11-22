@@ -316,8 +316,10 @@ void main() {
     tester,
   ) async {
     await pumpRoute(tester, '/profile');
-    expect(find.text('@youssef'), findsOneWidget);
-    expect(find.text('4 friends'), findsOneWidget);
+    expect(find.text('@YOUSSEF'), findsOneWidget);
+    // The player card counts the friends.
+    expect(find.text('FRIENDS'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
     await tester.tap(find.text('Friends'));
     await tester.pumpAndSettle();
     expect(find.byType(FriendsScreen), findsOneWidget);
@@ -344,24 +346,24 @@ void main() {
     tester,
   ) async {
     await pumpRoute(tester, '/friends');
-    expect(find.text('4 FRIENDS'), findsOneWidget);
+    expect(find.text('SQUAD · 4'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Options for Sara'));
+    await tester.tap(find.byTooltip('More for Sara: remove or block'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove friend'));
     await tester.pumpAndSettle();
     expect(find.text('Remove Sara?'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Remove friend'));
     await tester.pumpAndSettle();
-    expect(find.text('3 FRIENDS'), findsOneWidget);
+    expect(find.text('SQUAD · 3'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Options for Omar'));
+    await tester.tap(find.byTooltip('More for Omar: remove or block'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Block'));
+    await tester.tap(find.text('Block Omar'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Block'));
     await tester.pumpAndSettle();
-    expect(find.text('2 FRIENDS'), findsOneWidget);
+    expect(find.text('SQUAD · 2'), findsOneWidget);
     expect(find.text('BLOCKED'), findsOneWidget);
     expect(find.text('@omar'), findsOneWidget);
 
@@ -467,12 +469,16 @@ void main() {
           'uid-omar': {'name': 'Omar Khaled', 'username': 'omar_k'},
         },
       );
-      expect(find.text('Omar Khaled sent you a friend request'), findsOne);
+      expect(find.text('FRIEND REQUESTS'), findsOne);
+      expect(
+        find.bySemanticsLabel(RegExp('Omar Khaled sent you a friend request')),
+        findsOne,
+      );
       await tester.tap(find.text('Accept'));
       await tester.pumpAndSettle();
       expect(log.last.url.path, '/api/friends/accept');
       expect(find.text('Omar Khaled is now your friend.'), findsOneWidget);
-      expect(find.text('1 FRIEND'), findsOneWidget);
+      expect(find.text('SQUAD · 1'), findsOneWidget);
       expect(find.text('Accept'), findsNothing);
     });
 

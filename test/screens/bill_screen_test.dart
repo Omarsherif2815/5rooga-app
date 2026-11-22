@@ -23,29 +23,36 @@ void main() {
   testWidgets('shows the reference bill', (tester) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
 
-    expect(find.text('The bill'), findsOneWidget);
+    expect(find.text('THE BILL'), findsOneWidget);
     expect(find.text('Friday dinner · Café Nile'), findsOneWidget);
-    expect(find.text('2,333 EGP'), findsOneWidget);
+    // The big "left to pay" is on flip digits.
+    expect(find.bySemanticsLabel('Left to pay 2,333 EGP'), findsOneWidget);
     expect(find.text('2,140 EGP'), findsOneWidget);
     expect(find.text('257 EGP'), findsOneWidget);
     expect(find.text('336 EGP'), findsOneWidget);
     expect(find.text('−400 EGP'), findsOneWidget);
     expect(find.text('4 people · Thu 12 Nov · table 7'), findsOneWidget);
     expect(find.text("Omar's birthday, he pays 0"), findsOneWidget);
-    expect(find.text('780 EGP'), findsOneWidget);
+    // My row and "Your share" in the payment panel.
+    expect(find.text('780 EGP'), findsNWidgets(2));
     expect(find.text('645 EGP'), findsOneWidget);
     expect(find.text('0 EGP'), findsOneWidget);
-    expect(find.text('Not paid'), findsOneWidget);
-    expect(find.text('Use 200 points (−20 EGP)'), findsOneWidget);
-    expect(find.text('Card only · balance 240 points'), findsOneWidget);
-    expect(payLabel(tester), 'Pay 780 EGP');
+    expect(find.text('NOT PAID'), findsOneWidget);
+    expect(find.text('BIRTHDAY'), findsOneWidget);
+    expect(find.text('Use points'), findsOneWidget);
+    expect(find.text('−20 EGP'), findsOneWidget);
+    expect(
+      find.text('240 pts · blocks of 100 = 10 EGP · card only'),
+      findsOneWidget,
+    );
+    expect(payLabel(tester), 'Pay my share');
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('Ali is further down the list', (tester) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
     await tester.scrollUntilVisible(find.text('908 EGP'), 100);
-    expect(find.text('Paid by card'), findsOneWidget);
+    expect(find.text('PAID BY CARD'), findsOneWidget);
   });
 
   testWidgets('the method sheet offers Card, InstaPay and Cash', (
@@ -93,7 +100,7 @@ void main() {
     expect(payLabel(tester), 'Paid 760 EGP by card');
     expect(tester.widget<FilledButton>(payButton()).onPressed, isNull);
     expect(find.text('Paid 760 EGP. You earned 76 points.'), findsOneWidget);
-    expect(find.text('Not paid'), findsNothing);
+    expect(find.text('NOT PAID'), findsNothing);
     // The points switch goes once paid.
     expect(find.byType(Switch), findsNothing);
   });
@@ -107,7 +114,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(payLabel(tester), 'Cash pending · venue to confirm');
-    expect(find.text('Cash · venue to confirm'), findsNWidgets(2));
+    // Sara's row and mine.
+    expect(find.text('CASH PENDING'), findsNWidgets(2));
   });
 
   testWidgets('cancelling the confirmation pays nothing', (tester) async {
@@ -117,8 +125,8 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Not paid'), findsOneWidget);
-    expect(payLabel(tester), 'Pay 780 EGP');
+    expect(find.text('NOT PAID'), findsOneWidget);
+    expect(payLabel(tester), 'Pay my share');
   });
 
   testWidgets('the receipt button lists the items', (tester) async {

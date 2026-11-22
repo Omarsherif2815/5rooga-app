@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
+import 'providers/theme_mode_provider.dart';
 import 'services/env.dart';
 import 'services/local_cache.dart';
 import 'services/push_service.dart';
@@ -74,10 +75,15 @@ Future<void> main() async {
     debugPrint('Restoring the session failed: $e');
   }
 
+  // The theme choice, read now so the first frame already has it.
+  final themeMode = ThemeModeProvider();
+  await themeMode.load();
+
   runApp(
     RoogaApp(
       services: services,
       auth: auth,
+      themeMode: themeMode,
       initialRoute: initialRouteFor(auth),
     ),
   );

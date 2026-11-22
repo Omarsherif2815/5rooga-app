@@ -43,20 +43,18 @@ void main() {
       outings: outings,
     );
 
-    expect(find.text('Booking request'), findsOneWidget);
-    expect(find.text('Waiting'), findsOneWidget, reason: 'the chip');
-    await tapText(tester, 'Accept');
-    expect(find.text('Accept the booking?'), findsOneWidget);
+    expect(find.text('NEW REQUEST'), findsOneWidget, reason: 'the chip');
+    // The table label is typed on the page, then Accept booking.
     await tester.enterText(find.byType(TextField), '  table 4 ');
     await tapText(tester, 'Accept booking');
 
     expect(find.text('Booking accepted.'), findsOneWidget);
-    expect(find.text('Booking request'), findsNothing);
+    expect(find.text('NEW REQUEST'), findsNothing);
     final lunch = outings.byId(lunchId);
     // Café Nile takes a deposit: paying opens only now (#20).
     expect(lunch.status, OutingStatus.deposits);
     expect(lunch.tableLabel, 'table 4');
-    expect(find.textContaining('table 4'), findsOneWidget);
+    expect(find.text('TEAM LUNCH · TABLE 4'), findsOneWidget);
 
     // What the members see: the deposits, now that the venue said yes.
     await open(tester, Routes.outing, lunchId);
@@ -97,19 +95,18 @@ void main() {
     );
 
     await tapText(tester, 'Reject');
-    expect(find.text('Turn the booking down?'), findsOneWidget);
+    expect(find.text('Booking turned down.'), findsNothing);
     // A reason is required.
-    expect(filledButton(tester, 'Turn down').onPressed, isNull);
-    await tester.enterText(find.byType(TextField), '   ');
+    expect(filledButton(tester, 'Reject booking').onPressed, isNull);
+    // The sheet's reason field (the page has the table label field).
+    final reason = find.byType(TextField).last;
+    await tester.enterText(reason, '   ');
     await tester.pump();
-    expect(filledButton(tester, 'Turn down').onPressed, isNull);
-    await tester.enterText(
-      find.byType(TextField),
-      'We are fully booked that night',
-    );
+    expect(filledButton(tester, 'Reject booking').onPressed, isNull);
+    await tester.enterText(reason, 'We are fully booked that night');
     await tester.pump();
-    expect(filledButton(tester, 'Turn down').onPressed, isNotNull);
-    await tapText(tester, 'Turn down');
+    expect(filledButton(tester, 'Reject booking').onPressed, isNotNull);
+    await tapText(tester, 'Reject booking');
 
     expect(find.text('Booking turned down.'), findsOneWidget);
     expect(find.text('You turned this booking down'), findsOneWidget);
@@ -117,20 +114,21 @@ void main() {
       find.text('Your reason: We are fully booked that night'),
       findsOneWidget,
     );
-    expect(find.text('Not accepted'), findsOneWidget);
+    expect(find.text('NOT ACCEPTED'), findsOneWidget);
     expect(outings.byId(lunchId).status, OutingStatus.rejected);
 
     // Youssef is a member here (Sara organises): he sees the reason but
     // can't ask again.
     await open(tester, Routes.outing, lunchId);
     expect(find.text("Café Nile can't take you"), findsOneWidget);
-    expect(find.text('We are fully booked that night'), findsOneWidget);
+    expect(find.text('“We are fully booked that night”'), findsOneWidget);
     expect(
       find.text('Sara can change the plan and ask again.'),
       findsOneWidget,
     );
     expect(find.text('Ask again'), findsNothing);
-    expect(find.text('Not accepted'), findsNothing, reason: 'Home only');
+    // The outing's own status chip, in the header.
+    expect(find.text('NOT ACCEPTED'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -147,7 +145,7 @@ void main() {
       outings: outings,
     );
     expect(find.text('This outing was cancelled'), findsOneWidget);
-    expect(find.text('Accept'), findsNothing);
+    expect(find.text('Accept booking'), findsNothing);
     expect(find.text('Reject'), findsNothing);
   });
 
@@ -169,7 +167,7 @@ void main() {
     await tapText(tester, "Café Nile can't take you: ask again");
 
     expect(find.text("Café Nile can't take you"), findsOneWidget);
-    expect(find.text('Closed for a private event'), findsOneWidget);
+    expect(find.text('“Closed for a private event”'), findsOneWidget);
     expect(
       find.text('Ask Café Nile again, or cancel the outing.'),
       findsOneWidget,
@@ -195,6 +193,12 @@ void main() {
     final outings = OutingsProvider();
     await pumpRoute(tester, Routes.home, outings: outings);
 
+    // Padel doubles is in Upcoming, further down Home.
+    await tester.scrollUntilVisible(
+      find.text('Padel doubles'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tapText(tester, 'Padel doubles');
     await tester.tap(find.byTooltip('Edit outing'));
     await tester.pumpAndSettle();

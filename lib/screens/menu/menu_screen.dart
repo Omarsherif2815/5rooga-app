@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../logic/dates.dart';
 import '../../logic/money.dart';
 import '../../models/models.dart';
 import '../../providers/outings_provider.dart';
 import '../../providers/venues_provider.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/amount_text.dart';
+import '../../widgets/avatar_stack.dart';
 import '../../widgets/dish_photo.dart';
+import '../../widgets/flip_digits.dart';
+import '../../widgets/receipt.dart';
 import '../../widgets/live_outing.dart';
 
 /// What [lines] (dish id → quantity) cost at [venue].
@@ -158,11 +160,12 @@ class _MenuPageState extends State<_MenuPage> {
     final choice = await showModalBottomSheet<(int, bool)>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       useSafeArea: true,
+      clipBehavior: Clip.antiAlias,
       builder: (context) => _DishSheet(
         item: item,
         people: _sharers(outing),
+        members: outing.goingMembers,
         mine: _own[item.id] ?? 0,
         shared: _shared[item.id] ?? 0,
       ),
@@ -197,6 +200,16 @@ class _MenuPageState extends State<_MenuPage> {
       builder: (context) => StatefulBuilder(
         builder: (context, setSheetState) => _ReviewSheet(
           venue: outing.likelyVenue,
+          heading: [
+            outing.name,
+            outing.likelyVenue.name,
+            if (outing.date case final date?)
+              '${Dates.short(date)} · ${Dates.time(date)}',
+          ].join(' · '),
+          // The deposit comes off later, so the estimate is before it.
+          depositNote: outing.likelyVenue.needsDeposit && !atTable
+              ? 'Before your ${outing.depositAmount.format()} deposit. '
+              : '',
           people: _sharers(outing),
           own: _own,
           shared: _shared,
@@ -272,17 +285,25 @@ class _MenuPageState extends State<_MenuPage> {
           _linesTotal(outing.likelyVenue, _shared).piastres ~/ _sharers(outing),
         );
 
+    final md = context.matchDay;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 64,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(venue.name),
+            Text(
+              '${venue.name} menu'.toUpperCase(),
+              semanticsLabel: '${venue.name} menu',
+              style: context.amountStyle(24).copyWith(height: 1.1),
+            ),
             Text(
               '${outing.name} · '
               '${_atTable(outing) ? 'add to the bill' : 'order ahead'}',
-              style: context.text.bodySmall,
+              style: context.text.bodyMedium?.copyWith(
+                color: md.muted,
+                fontSize: 12,
+              ),
             ),
           ],
         ),
@@ -292,23 +313,16 @@ class _MenuPageState extends State<_MenuPage> {
           SliverToBoxAdapter(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.screen,
-                AppSpacing.sm,
-                AppSpacing.screen,
-                AppSpacing.sm,
-              ),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
               child: Row(
                 children: [
                   for (final s in sections) ...[
-                    ChoiceChip(
-                      avatar: Icon(sectionIcon(s), size: 18),
-                      label: Text(s.label),
+                    _SectionChip(
+                      section: s,
                       selected: _selectedSection == s,
-                      showCheckmark: false,
-                      onSelected: (_) => _jumpTo(s),
+                      onSelected: () => _jumpTo(s),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
+                    const SizedBox(width: 8),
                   ],
                 ],
               ),
@@ -320,12 +334,7 @@ class _MenuPageState extends State<_MenuPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.screen,
-                      AppSpacing.sm,
-                      AppSpacing.screen,
-                      AppSpacing.sm,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
                     child: Text(
                       'Popular at your table',
                       style: context.text.titleMedium,
@@ -335,12 +344,9 @@ class _MenuPageState extends State<_MenuPage> {
                     height: 188,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.screen,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
                       itemCount: popular.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(width: AppSpacing.md),
+                      separatorBuilder: (_, _) => const SizedBox(width: 12),
                       itemBuilder: (context, i) => _PopularCard(
                         item: popular[i],
                         orderedBy: popularity[popular[i].id]!,
@@ -355,30 +361,46 @@ class _MenuPageState extends State<_MenuPage> {
             SliverToBoxAdapter(
               key: _sectionKeys[s],
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screen,
-                  AppSpacing.xl,
-                  AppSpacing.screen,
-                  AppSpacing.sm,
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    s.label.toUpperCase(),
+                    semanticsLabel: s.label,
+                    style: context.overline().copyWith(fontSize: 13),
+                  ),
                 ),
-                child: Text(s.label, style: context.text.titleMedium),
               ),
             ),
-            SliverList.list(
-              children: [
-                for (final item in venue.menu.where((m) => m.section == s))
-                  _DishRow(
-                    item: item,
-                    mine: _own[item.id] ?? 0,
-                    shared: _shared[item.id] ?? 0,
-                    onTap: item.available
-                        ? () => _openDish(outing, item)
-                        : null,
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      for (final (i, item)
+                          in venue.menu
+                              .where((m) => m.section == s)
+                              .indexed) ...[
+                        if (i > 0) Divider(color: md.line),
+                        _DishRow(
+                          item: item,
+                          mine: _own[item.id] ?? 0,
+                          shared: _shared[item.id] ?? 0,
+                          onTap: item.available
+                              ? () => _openDish(outing, item)
+                              : null,
+                        ),
+                      ],
+                    ],
                   ),
-              ],
+                ),
+              ),
             ),
           ],
-          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ),
       bottomNavigationBar: _OrderBar(
@@ -386,6 +408,41 @@ class _MenuPageState extends State<_MenuPage> {
         myPart: myPart,
         onReview: () => _review(outing),
       ),
+    );
+  }
+}
+
+/// A menu section filter chip: navy with amber text when selected.
+class _SectionChip extends StatelessWidget {
+  const _SectionChip({
+    required this.section,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final MenuSection section;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    return ChoiceChip(
+      label: Text(section.label.toUpperCase(), semanticsLabel: section.label),
+      labelStyle: context
+          .amountStyle(
+            14,
+            color: selected ? md.amber : context.colors.onSurface,
+            weight: FontWeight.w600,
+          )
+          .copyWith(letterSpacing: 14 * .06),
+      selected: selected,
+      showCheckmark: false,
+      backgroundColor: context.colors.surfaceContainerLowest,
+      selectedColor: md.scoreboard,
+      side: BorderSide(color: selected ? md.scoreboard : md.line, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      onSelected: (_) => onSelected(),
     );
   }
 }
@@ -407,6 +464,7 @@ class _PopularCard extends StatelessWidget {
     return SizedBox(
       width: 160,
       child: Card(
+        margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -415,7 +473,7 @@ class _PopularCard extends StatelessWidget {
             children: [
               DishPhoto(item: item, height: 104, width: 160, radius: 0),
               Padding(
-                padding: const EdgeInsets.all(AppSpacing.sm),
+                padding: const EdgeInsets.all(8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -423,15 +481,19 @@ class _PopularCard extends StatelessWidget {
                       item.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.text.bodyLarge,
+                      style: context.text.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                    AmountText(item.price, size: 13),
-                    const SizedBox(height: 2),
+                    Text(item.price.format(), style: context.amountStyle(15)),
                     Text(
                       orderedBy.join(', '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.text.bodySmall,
+                      style: context.text.bodyMedium?.copyWith(
+                        color: context.matchDay.muted,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
@@ -444,7 +506,40 @@ class _PopularCard extends StatelessWidget {
   }
 }
 
-/// One dish in a section list.
+/// A dish's label with its icon, e.g. a leaf for "Vegetarian".
+class _Tag extends StatelessWidget {
+  const _Tag(this.tag);
+
+  final DishTag tag;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final (IconData icon, Color color) = switch (tag) {
+      DishTag.vegetarian => (Icons.eco_outlined, md.ok),
+      DishTag.spicy => (Icons.local_fire_department_outlined, md.warn),
+      DishTag.goodToShare => (Icons.group_outlined, md.muted),
+    };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 3),
+        Text(
+          tag.label,
+          style: context.text.bodyMedium?.copyWith(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One dish in a section list: photo, name, description, labels, price,
+/// and what's already in your order (or an add button).
 class _DishRow extends StatelessWidget {
   const _DishRow({
     required this.item,
@@ -462,77 +557,96 @@ class _DishRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final onTap = this.onTap;
     final inOrder = [
       if (mine > 0) '$mine for you',
       if (shared > 0) '$shared shared',
     ].join(' · ');
-    final details = [for (final t in item.tags) t.label].join(' · ');
 
     return Semantics(
       button: onTap != null,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.screen,
-            vertical: AppSpacing.sm,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              DishPhoto(item: item, width: 84, height: 84),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.name, style: context.text.bodyLarge),
-                    if (item.description.isNotEmpty)
+        child: Opacity(
+          opacity: item.available ? 1 : .7,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                DishPhoto(item: item, width: 64, height: 64),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        item.description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.text.bodySmall,
+                        item.name.toUpperCase(),
+                        semanticsLabel: item.name,
+                        style: context.amountStyle(18).copyWith(height: 1.05),
                       ),
-                    if (details.isNotEmpty)
-                      Text(
-                        details,
-                        style: context.text.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Row(
-                      children: [
-                        AmountText(item.price),
-                        const Spacer(),
-                        if (!item.available)
-                          Text(
-                            'Sold out today',
-                            style: context.text.bodySmall?.copyWith(
-                              color: context.appColors.warning,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          )
-                        else if (inOrder.isNotEmpty)
-                          Text(
-                            inOrder,
-                            style: context.text.bodySmall?.copyWith(
-                              color: context.colors.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          )
-                        else
-                          Icon(
-                            Icons.add_circle_outline,
-                            color: context.colors.primary,
+                      if (item.description.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          item.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.bodyMedium?.copyWith(
+                            color: md.muted,
+                            fontSize: 12,
                           ),
+                        ),
                       ],
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 2,
+                              children: [
+                                if (!item.available)
+                                  const _SoldOutChip()
+                                else if (inOrder.isNotEmpty)
+                                  _InOrderChip(inOrder)
+                                else
+                                  for (final t in item.tags) _Tag(t),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            item.price.format(),
+                            style: context.amountStyle(
+                              18,
+                              color: item.available ? null : md.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                if (onTap != null) ...[
+                  const SizedBox(width: 12),
+                  IconButton.outlined(
+                    tooltip: 'Add ${item.name}',
+                    onPressed: onTap,
+                    color: context.colors.primary,
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      side: BorderSide(
+                        color: context.colors.outline,
+                        width: 1.5,
+                      ),
+                    ),
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -540,7 +654,79 @@ class _DishRow extends StatelessWidget {
   }
 }
 
-/// The bar at the bottom: what's in your order, and a way to review it.
+/// "Sold out today", never colour alone: icon and words.
+class _SoldOutChip extends StatelessWidget {
+  const _SoldOutChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    return _SmallChip(
+      icon: Icons.block,
+      text: 'Sold out today',
+      background: md.fill,
+      foreground: md.muted,
+    );
+  }
+}
+
+/// What of this dish is already in your order, e.g. "1 for you".
+class _InOrderChip extends StatelessWidget {
+  const _InOrderChip(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SmallChip(
+      icon: Icons.check,
+      text: text,
+      background: context.colors.primaryContainer,
+      foreground: context.colors.onPrimaryContainer,
+    );
+  }
+}
+
+class _SmallChip extends StatelessWidget {
+  const _SmallChip({
+    required this.icon,
+    required this.text,
+    required this.background,
+    required this.foreground,
+  });
+
+  final IconData icon;
+  final String text;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 26,
+      padding: const EdgeInsetsDirectional.only(start: 6, end: 9),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: foreground),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: context
+                .amountStyle(13, color: foreground, weight: FontWeight.w600)
+                .copyWith(letterSpacing: 13 * .04, height: 1),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The navy bar at the bottom: your part so far, and a way to review it.
 class _OrderBar extends StatelessWidget {
   const _OrderBar({
     required this.itemCount,
@@ -554,49 +740,78 @@ class _OrderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.colors.surface,
-        border: Border(top: BorderSide(color: context.colors.outlineVariant)),
-      ),
+    final md = context.matchDay;
+    final muted = context.amountStyle(18, color: md.scoreboardMuted);
+    return ColoredBox(
+      color: md.scoreboard,
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
             child: itemCount == 0
                 ? SizedBox(
                     key: const ValueKey('empty'),
-                    height: AppSizes.buttonHeight,
+                    height: 52,
                     child: Center(
                       child: Text(
                         'Tap a dish to add it to your order.',
                         style: context.text.bodyMedium?.copyWith(
-                          color: context.colors.onSurfaceVariant,
+                          color: md.scoreboardMuted,
                         ),
                       ),
                     ),
                   )
-                : FilledButton(
+                : Row(
                     key: const ValueKey('bar'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg,
-                      ),
-                    ),
-                    onPressed: onReview,
-                    child: Row(
-                      children: [
-                        Text(
-                          '$itemCount ${itemCount == 1 ? 'item' : 'items'} · '
-                          '${myPart.format()}',
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          label:
+                              '$itemCount ${itemCount == 1 ? 'item' : 'items'}'
+                              ' · ${myPart.format()}',
+                          container: true,
+                          child: ExcludeSemantics(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'YOUR PART · BEFORE SERVICE & VAT',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.overline(
+                                    color: md.scoreboardMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Text('≈ ', style: muted),
+                                    FlipDigits(
+                                      myPart.formatNumber(),
+                                      size: FlipSize.s,
+                                      unit: 'EGP',
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        const Spacer(),
-                        const Text('Review order'),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 12),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: md.amber,
+                          foregroundColor: MatchDayColors.ink,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                        ),
+                        onPressed: onReview,
+                        child: const Text('Review'),
+                      ),
+                    ],
                   ),
           ),
         ),
@@ -605,17 +820,83 @@ class _OrderBar extends StatelessWidget {
   }
 }
 
-/// Dish details: photo, description, labels, how many, and who it's for.
+/// −, the number, + on a navy pill (amber number).
+class _Stepper extends StatelessWidget {
+  const _Stepper({
+    required this.value,
+    required this.label,
+    required this.onMinus,
+    required this.onPlus,
+    this.minusTooltip = 'One less',
+    this.plusTooltip = 'One more',
+  });
+
+  final int value;
+
+  /// What screen readers say for the number, e.g. "2 Mixed grill".
+  final String label;
+  final VoidCallback? onMinus;
+  final VoidCallback? onPlus;
+  final String minusTooltip;
+  final String plusTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    return Container(
+      height: 48,
+      decoration: BoxDecoration(
+        color: md.scoreboard,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: minusTooltip,
+            color: md.onScoreboard,
+            disabledColor: md.scoreboardMuted.withValues(alpha: .5),
+            onPressed: onMinus,
+            icon: const Icon(Icons.remove),
+          ),
+          SizedBox(
+            width: 22,
+            child: Text(
+              '$value',
+              textAlign: TextAlign.center,
+              semanticsLabel: label,
+              style: context.amountStyle(18, color: md.amber),
+            ),
+          ),
+          IconButton(
+            tooltip: plusTooltip,
+            color: md.onScoreboard,
+            disabledColor: md.scoreboardMuted.withValues(alpha: .5),
+            onPressed: onPlus,
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dish details: photo, description, labels, for me or to share, how
+/// many.
 class _DishSheet extends StatefulWidget {
   const _DishSheet({
     required this.item,
     required this.people,
+    required this.members,
     required this.mine,
     required this.shared,
   });
 
   final MenuItem item;
   final int people;
+
+  /// Who shares a shared dish (everyone going).
+  final List<Member> members;
   final int mine;
   final int shared;
 
@@ -625,124 +906,186 @@ class _DishSheet extends StatefulWidget {
 
 class _DishSheetState extends State<_DishSheet> {
   var _qty = 1;
+  var _toShare = false;
 
   @override
   Widget build(BuildContext context) {
+    final md = context.matchDay;
     final item = widget.item;
     final already = [
       if (widget.mine > 0) '${widget.mine} for you',
       if (widget.shared > 0) '${widget.shared} shared',
     ].join(' and ');
+    final each = Money((item.price * _qty).piastres ~/ widget.people).piastres;
+    // Whole pounds, rounded, as an estimate.
+    final eachPounds = Money.egp((each + 50) ~/ 100);
+    final muted = context.text.bodyMedium?.copyWith(color: md.muted);
 
     return ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screen,
-        0,
-        AppSpacing.screen,
-        AppSpacing.xl,
-      ),
+      padding: EdgeInsets.zero,
       children: [
-        DishPhoto(
-          item: item,
-          height: 200,
-          width: double.infinity,
-          radius: AppRadius.card,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Text(item.name, style: context.text.headlineSmall),
-        if (item.description.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            item.description,
-            style: context.text.bodyMedium?.copyWith(
-              color: context.colors.onSurfaceVariant,
-            ),
-          ),
-        ],
-        if (item.tags.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            children: [
-              for (final t in item.tags)
-                Chip(
-                  label: Text(t.label),
-                  visualDensity: VisualDensity.compact,
-                ),
-            ],
-          ),
-        ],
-        const SizedBox(height: AppSpacing.md),
-        Row(
+        Stack(
           children: [
-            AmountText(item.price, size: 20),
-            const Spacer(),
-            IconButton(
-              tooltip: 'One less',
-              onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
-              icon: const Icon(Icons.remove_circle_outline),
+            DishPhoto(
+              item: item,
+              height: 180,
+              width: double.infinity,
+              radius: 0,
             ),
-            SizedBox(
-              width: 32,
-              child: Text(
-                '$_qty',
-                textAlign: TextAlign.center,
-                semanticsLabel: '$_qty ${item.name}',
-                style: context.amountStyle(18),
-              ),
-            ),
-            IconButton(
-              tooltip: 'One more',
-              onPressed: _qty < Outing.maxQuantity
-                  ? () => setState(() => _qty++)
-                  : null,
-              icon: Icon(
-                Icons.add_circle,
-                color: _qty < Outing.maxQuantity
-                    ? context.colors.primary
-                    : null,
+            PositionedDirectional(
+              top: 12,
+              end: 12,
+              child: IconButton.filled(
+                tooltip: 'Close',
+                style: IconButton.styleFrom(
+                  backgroundColor: md.paper.withValues(alpha: .92),
+                  foregroundColor: MatchDayColors.ink,
+                ),
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
               ),
             ),
           ],
         ),
-        if (already.isNotEmpty)
-          Text(
-            'Already in your order: $already.',
-            style: context.text.bodySmall,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.name.toUpperCase(),
+                      semanticsLabel: item.name,
+                      style: context.amountStyle(30).copyWith(height: 1),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    item.price.formatNumber(),
+                    semanticsLabel: item.price.format(),
+                    style: context.amountStyle(34).copyWith(height: 1),
+                  ),
+                ],
+              ),
+              if (item.description.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(item.description, style: muted),
+              ],
+              if (item.tags.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final t in item.tags)
+                      Chip(
+                        label: Text(t.label),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 14),
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  selectedBackgroundColor: md.scoreboard,
+                  selectedForegroundColor: md.amber,
+                  textStyle: context
+                      .amountStyle(14, weight: FontWeight.w600)
+                      .copyWith(letterSpacing: 14 * .06),
+                ),
+                segments: const [
+                  ButtonSegment(value: false, label: Text('For me')),
+                  ButtonSegment(
+                    value: true,
+                    icon: Icon(Icons.group_outlined),
+                    label: Text('Share with table'),
+                  ),
+                ],
+                selected: {_toShare},
+                onSelectionChanged: (s) => setState(() => _toShare = s.first),
+              ),
+              if (_toShare) ...[
+                const SizedBox(height: 12),
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        AvatarStack(members: widget.members, size: 30),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Split ${widget.people} ways',
+                            style: context.text.bodyMedium,
+                          ),
+                        ),
+                        Text(
+                          '≈ ${eachPounds.format()} each',
+                          style: context.amountStyle(16),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text(
+                'Shared dishes are split equally between all '
+                '${widget.people} people.',
+                style: muted?.copyWith(fontSize: 12),
+              ),
+              if (already.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Already in your order: $already.',
+                  style: muted?.copyWith(fontSize: 12),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  _Stepper(
+                    value: _qty,
+                    label: '$_qty ${item.name}',
+                    onMinus: _qty > 1 ? () => setState(() => _qty--) : null,
+                    onPlus: _qty < Outing.maxQuantity
+                        ? () => setState(() => _qty++)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(context, (_qty, _toShare)),
+                      child: Text(_toShare ? 'Add to the table' : 'Add for me'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        const SizedBox(height: AppSpacing.lg),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
-          ),
-          onPressed: () => Navigator.pop(context, (_qty, false)),
-          child: const Text('Add for me'),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
-          ),
-          onPressed: () => Navigator.pop(context, (_qty, true)),
-          child: const Text('Share with the table'),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          'Shared dishes are split equally between all '
-          '${widget.people} people.',
-          textAlign: TextAlign.center,
-          style: context.text.bodySmall,
         ),
       ],
     );
   }
 }
 
-/// Your order before confirming: change amounts, see an estimate.
+/// Your order before confirming: change amounts, see an estimate on a
+/// receipt.
 class _ReviewSheet extends StatelessWidget {
   const _ReviewSheet({
     required this.venue,
+    required this.heading,
+    required this.depositNote,
     required this.people,
     required this.own,
     required this.shared,
@@ -753,86 +1096,150 @@ class _ReviewSheet extends StatelessWidget {
   /// "Confirm my order", or "Add to the bill" at the table.
   final String confirmLabel;
   final Venue venue;
+
+  /// "Friday dinner · Café Nile · Thu 12 Nov · 8:00 PM".
+  final String heading;
+
+  /// "Before your 200 EGP deposit. ", or empty.
+  final String depositNote;
   final int people;
   final Map<String, int> own;
   final Map<String, int> shared;
   final void Function(String itemId, int delta, {required bool shared})
   onChange;
 
+  /// Whole pounds, rounded, from piastres.
+  static Money _pounds(int piastres) => Money.egp((piastres + 50) ~/ 100);
+
   @override
   Widget build(BuildContext context) {
+    final md = context.matchDay;
     final ownTotal = _linesTotal(venue, own);
     final sharedPart = Money(_linesTotal(venue, shared).piastres ~/ people);
+    final items = (ownTotal + sharedPart).piastres;
     // Service 12% on the items, then VAT 14% on items + service.
-    final withTax = (ownTotal + sharedPart).piastres * 112 * 114 ~/ 10000;
-    final estimate = Money.egp((withTax + 50) ~/ 100);
+    final service = items * 12 ~/ 100;
+    final vat = (items + service) * 14 ~/ 100;
+    final withTax = items * 112 * 114 ~/ 10000;
+    final estimate = _pounds(withTax);
     final empty = own.isEmpty && shared.isEmpty;
 
-    Widget lines(Map<String, int> map, {required bool isShared}) => Column(
-      children: [
-        for (final e in map.entries)
-          if (e.value > 0)
-            _ReviewLine(
-              item: venue.menuItem(e.key),
-              qty: e.value,
-              onMinus: () => onChange(e.key, -1, shared: isShared),
-              onPlus: e.value < Outing.maxQuantity
-                  ? () => onChange(e.key, 1, shared: isShared)
-                  : null,
-            ),
-      ],
-    );
+    List<Widget> lines(Map<String, int> map, {required bool isShared}) => [
+      for (final e in map.entries)
+        if (e.value > 0)
+          _ReviewLine(
+            item: venue.menuItem(e.key),
+            qty: e.value,
+            detail: isShared
+                ? 'Shared · ${(venue.menuItem(e.key).price * e.value).formatNumber()} ÷ $people'
+                : 'Just you',
+            amount: isShared
+                ? Money(
+                    (venue.menuItem(e.key).price * e.value).piastres ~/ people,
+                  )
+                : venue.menuItem(e.key).price * e.value,
+            onMinus: () => onChange(e.key, -1, shared: isShared),
+            onPlus: e.value < Outing.maxQuantity
+                ? () => onChange(e.key, 1, shared: isShared)
+                : null,
+          ),
+    ];
+    final rows = [
+      ...lines(own, isShared: false),
+      ...lines(shared, isShared: true),
+    ];
 
     return ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screen,
-        0,
-        AppSpacing.screen,
-        AppSpacing.xl,
-      ),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       children: [
-        Text('Your order', style: context.text.titleLarge),
-        const SizedBox(height: AppSpacing.md),
-        if (own.values.any((q) => q > 0)) ...[
-          Text('For you'.toUpperCase(), style: context.text.labelSmall),
-          lines(own, isShared: false),
-        ],
-        if (shared.values.any((q) => q > 0)) ...[
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'To share · split $people ways'.toUpperCase(),
-            style: context.text.labelSmall,
+        Semantics(
+          header: true,
+          child: Text(
+            'YOUR ORDER',
+            semanticsLabel: 'Your order',
+            style: context.amountStyle(30).copyWith(height: 1),
           ),
-          lines(shared, isShared: true),
-        ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          heading.toUpperCase(),
+          semanticsLabel: heading,
+          style: context.overline(),
+        ),
+        const SizedBox(height: 14),
         if (empty)
           Text(
             'Nothing yet. Close this and tap a dish to add it.',
             style: context.text.bodyMedium,
+          )
+        else
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Column(
+                children: [
+                  for (var i = 0; i < rows.length; i++) ...[
+                    if (i > 0) Divider(color: md.line),
+                    rows[i],
+                  ],
+                ],
+              ),
+            ),
           ),
-        const Divider(height: AppSpacing.xl),
-        _Total(label: 'Your items', amount: ownTotal),
-        if (shared.isNotEmpty)
-          _Total(label: 'Your part of shared items', amount: sharedPart),
-        _Total(
-          label: 'About, with service and VAT',
-          amount: estimate,
-          prefix: '≈ ',
-          strong: true,
+        const SizedBox(height: 14),
+        Receipt(
+          lines: [
+            ReceiptLine('Your dishes', ownTotal.format()),
+            if (shared.isNotEmpty)
+              ReceiptLine('Your part of shared dishes', sharedPart.format()),
+            ReceiptLine('Service 12%', '≈ ${_pounds(service).format()}'),
+            ReceiptLine('VAT 14%', '≈ ${_pounds(vat).format()}'),
+          ],
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Divider(color: Receipt.ink.withValues(alpha: .15)),
+            ),
+            MergeSemantics(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'About, with service and VAT',
+                      style: context.text.bodyLarge?.copyWith(
+                        color: Receipt.ink,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '≈ ${estimate.format()}',
+                    style: context.amountStyle(28, color: Receipt.ink),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${depositNote}The exact split comes when the bill closes.',
+              style: context.text.bodyMedium?.copyWith(
+                fontSize: 12,
+                color: Receipt.ink.withValues(alpha: .75),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          'The exact amount is on the bill, rounded to whole pounds.',
-          style: context.text.bodySmall,
-        ),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: 16),
         FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
-          ),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: empty ? null : () => Navigator.pop(context, true),
           child: Text(confirmLabel),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Add more dishes'),
         ),
       ],
     );
@@ -843,12 +1250,20 @@ class _ReviewLine extends StatelessWidget {
   const _ReviewLine({
     required this.item,
     required this.qty,
+    required this.detail,
+    required this.amount,
     required this.onMinus,
     required this.onPlus,
   });
 
   final MenuItem item;
   final int qty;
+
+  /// "Just you", or "Shared · 240 ÷ 4".
+  final String detail;
+
+  /// Your part of this line.
+  final Money amount;
   final VoidCallback onMinus;
 
   /// Null when the line is at `Outing.maxQuantity`.
@@ -856,88 +1271,35 @@ class _ReviewLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        DishPhoto(item: item, width: 40, height: 40, radius: AppRadius.small),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(item.name, style: context.text.bodyLarge),
-              AmountText(
-                item.price * qty,
-                size: 13,
-                color: context.colors.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-        IconButton(
-          tooltip: 'Remove one ${item.name}',
-          onPressed: onMinus,
-          icon: const Icon(Icons.remove_circle_outline),
-        ),
-        SizedBox(
-          width: 24,
-          child: Text(
-            '$qty',
-            textAlign: TextAlign.center,
-            style: context.amountStyle(16),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Add one ${item.name}',
-          onPressed: onPlus,
-          icon: Icon(
-            Icons.add_circle,
-            color: onPlus == null ? null : context.colors.primary,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Total extends StatelessWidget {
-  const _Total({
-    required this.label,
-    required this.amount,
-    this.prefix = '',
-    this.strong = false,
-  });
-
-  final String label;
-  final Money amount;
-  final String prefix;
-  final bool strong;
-
-  @override
-  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: MergeSemantics(
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: strong
-                    ? context.text.bodyLarge
-                    : context.text.bodyMedium?.copyWith(
-                        color: context.colors.onSurfaceVariant,
-                      ),
-              ),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.name, style: context.text.bodyLarge),
+                Text(
+                  '$detail · ${amount.format()}',
+                  style: context.text.bodyMedium?.copyWith(
+                    color: context.matchDay.muted,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
             ),
-            Text(
-              '$prefix${amount.format()}',
-              style: context.amountStyle(
-                strong ? 17 : 15,
-                color: strong ? context.colors.primary : null,
-              ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          _Stepper(
+            value: qty,
+            label: '$qty ${item.name}',
+            minusTooltip: 'Remove one ${item.name}',
+            plusTooltip: 'Add one ${item.name}',
+            onMinus: onMinus,
+            onPlus: onPlus,
+          ),
+        ],
       ),
     );
   }

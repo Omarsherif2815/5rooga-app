@@ -110,6 +110,9 @@ Future<void> fillSignUp(WidgetTester tester) async {
   await enter(tester, 'confirmPassword', 'secret1');
 }
 
+/// The promise in the sign-in page's navy header.
+const promise = 'PLAN THE OUTING.\nSPLIT THE BILL TO THE POUND.';
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -118,7 +121,7 @@ void main() {
       tester,
     ) async {
       final auth = await openForm(tester, (_) async => json(null));
-      expect(find.text('Welcome back'), findsOneWidget);
+      expect(find.text(promise), findsOneWidget);
       expect(
         find.text(
           'Venue managers: sign in with the account the 5rooga team gave you.',
@@ -135,7 +138,7 @@ void main() {
 
       await chooseCreateAccount(tester);
       expect(find.byType(SignUpScreen), findsOneWidget);
-      expect(find.text('Create your account'), findsOneWidget);
+      expect(find.text('JOIN THE SQUAD'), findsOneWidget);
       expect(find.byKey(const Key('name')), findsOneWidget);
       expect(find.byKey(const Key('username')), findsOneWidget);
       expect(find.byKey(const Key('email')), findsOneWidget);
@@ -148,7 +151,7 @@ void main() {
       // "Sign in" goes back to the sign-in page.
       await tapLink(tester, 'Sign in');
       expect(find.byType(SignUpScreen), findsNothing);
-      expect(find.text('Welcome back'), findsOneWidget);
+      expect(find.text(promise), findsOneWidget);
       await finish(tester, auth);
     });
 
@@ -311,9 +314,15 @@ void main() {
       // Change #31: "Complete your profile" asks for the mobile first.
       expect(auth.needsMobile, isTrue);
       expect(find.byType(CompleteProfileScreen), findsOneWidget);
-      expect(find.text('Complete your profile'), findsOneWidget);
-      expect(find.text('Dietary notes (optional)'), findsOneWidget);
-      expect(find.text('Favourite places (optional)'), findsOneWidget);
+      expect(find.text('ONE MORE THING'), findsOneWidget);
+      expect(
+        find.text('Dietary notes · optional', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Favourite places · optional', findRichText: true),
+        findsOneWidget,
+      );
       await tapButton(tester, 'Save and continue');
       expect(find.text('Enter your mobile number.'), findsOneWidget);
       await enter(tester, 'mobile', '+20 10 1234 5678');
@@ -367,7 +376,7 @@ void main() {
       await enter(tester, 'password', 'secret1');
       await tapButton(tester, 'Sign in');
 
-      expect(find.text('Finish your profile'), findsOneWidget);
+      expect(find.text('FINISH YOUR PROFILE'), findsOneWidget);
       expect(find.byKey(const Key('email')), findsNothing);
       await tapButton(tester, 'Save and continue');
       expect(find.text('Enter your name.'), findsOneWidget);
@@ -404,13 +413,13 @@ void main() {
       // Signed up, but the profile was not written: the name step shows.
       expect(auth.needsProfile, isTrue);
       expect(find.byType(SignUpScreen), findsNothing);
-      expect(find.text('Finish your profile'), findsOneWidget);
+      expect(find.text('FINISH YOUR PROFILE'), findsOneWidget);
 
       await enter(tester, 'name', 'Sara');
       await enter(tester, 'username', 'sara');
       await tapButton(tester, 'Save and continue');
       expect(find.text(offlineMessage), findsOneWidget);
-      expect(find.text('Finish your profile'), findsOneWidget);
+      expect(find.text('FINISH YOUR PROFILE'), findsOneWidget);
 
       fail = false;
       await tapButton(tester, 'Save and continue');

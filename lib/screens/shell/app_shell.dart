@@ -9,8 +9,8 @@ import '../profile/profile_screen.dart';
 /// The member's four tabs, in bottom-bar order.
 enum MemberTab { home, explore, outings, profile }
 
-/// The navigation around the member's four tabs (a bottom bar on phones,
-/// a side rail on tablets). Each tab keeps
+/// The navigation around the member's four tabs (the navy scoreboard strip
+/// at the bottom on phones, a side rail on tablets). Each tab keeps
 /// its own scroll position (IndexedStack).
 class MemberShell extends StatefulWidget {
   const MemberShell({super.key, this.initialTab = MemberTab.home});
@@ -50,8 +50,8 @@ class _MemberShellState extends State<MemberShell> {
           label: 'Explore',
         ),
         NavItem(
-          icon: Icon(Icons.event_note_outlined),
-          selectedIcon: Icon(Icons.event_note),
+          icon: Icon(Icons.stadium_outlined),
+          selectedIcon: Icon(Icons.stadium),
           label: 'Outings',
         ),
         NavItem(

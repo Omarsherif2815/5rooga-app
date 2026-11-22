@@ -18,6 +18,7 @@ import '../../widgets/change_password_sheet.dart';
 import '../../widgets/edit_profile_sheet.dart';
 import '../../widgets/notifications_bell.dart';
 import '../../widgets/person_avatar.dart';
+import '../../widgets/scoreboard_panel.dart';
 import '../../widgets/pick_time.dart';
 import '../../widgets/profile_photo_button.dart';
 import '../../widgets/venue_icon.dart';
@@ -34,6 +35,51 @@ class VenueSettingsScreen extends StatelessWidget {
   /// How a profile photo is picked; tests pass a fake.
   final PhotoPicker pickPhoto;
 
+  /// Saturday first, as the week runs in Egypt (indexes into
+  /// [weekdayKeys] and [Dates.weekdays]).
+  static const _week = [5, 6, 0, 1, 2, 3, 4];
+
+  /// Opens the hours of day [i] ([weekdayKeys]) and saves the answer.
+  static Future<void> _editDay(
+    BuildContext context,
+    String venueId,
+    Venue venue,
+    int i,
+  ) async {
+    final day = weekdayKeys[i];
+    final actions = context.read<VenuesProvider>();
+    final result = await showDialog<({DayHours? hours})>(
+      context: context,
+      builder: (context) => _DayHoursDialog(
+        day: Dates.weekdays[i],
+        initial: venue.hours == null
+            ? const DayHours('12:00', '00:00')
+            : venue.hours![day],
+      ),
+    );
+    if (result == null || !context.mounted) return;
+    // No hours yet means always open: the first edit starts every day at
+    // the default, so the other six days don't close by accident.
+    final hours = {
+      ...(venue.hours ??
+          {for (final d in weekdayKeys) d: const DayHours('12:00', '00:00')}),
+    };
+    final picked = result.hours;
+    if (picked == null) {
+      hours.remove(day);
+    } else {
+      hours[day] = picked;
+    }
+    // No hours at all would mean "always open".
+    if (hours.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Keep at least one day open.')),
+      );
+      return;
+    }
+    actions.setHours(venueId, hours);
+  }
+
   @override
   Widget build(BuildContext context) {
     final live = !(context.read<AuthProvider?>()?.isDemo ?? true);
@@ -44,240 +90,332 @@ class VenueSettingsScreen extends StatelessWidget {
     if (venue == null) return const VenueNotLoaded(title: 'Venue');
     // Only the database's copy can be changed (see VenueReadOnlyNote).
     final canEdit = venues.canEdit;
+    final md = context.matchDay;
+    final muted = context.text.bodySmall?.copyWith(
+      color: context.colors.onSurfaceVariant,
+    );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Venue'),
-        actions: const [NotificationsBell()],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screen,
-          AppSpacing.sm,
-          AppSpacing.screen,
-          AppSpacing.xl,
-        ),
-        children: [
-          // The manager's own account comes first (change #25).
-          if (live) ...[
-            Text('Your account', style: context.text.titleMedium),
-            const SizedBox(height: AppSpacing.sm),
-            _AccountCard(pickPhoto: pickPhoto),
-            const SizedBox(height: AppSpacing.xl),
-          ],
-          const VenueReadOnlyNote(),
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: context.colors.primaryContainer,
-                foregroundColor: context.colors.onPrimaryContainer,
-                child: Icon(venueIcon(venue.kind)),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, AppSpacing.xl),
+          children: [
+            const Row(
+              children: [
+                Expanded(child: VenueTitle('Venue')),
+                NotificationsBell(),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            // The manager's own account comes first (change #25).
+            if (live) ...[
+              Row(
+                children: [
+                  const Expanded(child: VenueOverline('Your account')),
+                  Text(
+                    'SET UP BY ADMIN',
+                    semanticsLabel: 'Set up by admin',
+                    style: context.overline(color: md.amberText),
+                  ),
+                ],
               ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: AppSpacing.sm),
+              _AccountCard(pickPhoto: pickPhoto),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+            const VenueReadOnlyNote(),
+            ScoreboardPanel(
+              label: 'Working hours',
+              value: canEdit ? 'Tap a day to edit' : null,
+              children: [
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (n, i) in _week.indexed)
+                        Expanded(
+                          child: _DayCell(
+                            first: n == 0,
+                            day: Dates.weekdays[i],
+                            hours: venue.hours?[weekdayKeys[i]],
+                            notSet: venue.hours == null,
+                            onTap: canEdit
+                                ? () => _editDay(context, venueId, venue, i)
+                                : null,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Booking requests outside these hours are turned down '
+              'automatically.',
+              style: muted,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Row(
                   children: [
-                    Text(venue.name, style: context.text.headlineSmall),
-                    Text(
-                      '${venue.kind.label} · ${venue.area}',
-                      style: context.text.bodySmall,
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: md.scoreboard,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(venueIcon(venue.kind), color: md.amber),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(venue.name, style: context.text.titleLarge),
+                          Text(
+                            '${venue.kind.label} · ${venue.area}',
+                            style: muted,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
+            ),
+            if (venues.canLocate || venues.canAddCoverPhoto) ...[
+              const SizedBox(height: AppSpacing.lg),
+              const VenueOverline('Your page'),
+              const SizedBox(height: AppSpacing.sm),
+              _PlaceCard(venueId: venueId, pickPhoto: pickPhoto),
             ],
-          ),
-          if (venues.canLocate || venues.canAddCoverPhoto) ...[
-            const SizedBox(height: AppSpacing.xl),
-            Text('Your page', style: context.text.titleMedium),
+            const SizedBox(height: AppSpacing.lg),
+            const VenueOverline('Rules for guests'),
             const SizedBox(height: AppSpacing.sm),
-            _PlaceCard(venueId: venueId, pickPhoto: pickPhoto),
-          ],
-          const SizedBox(height: AppSpacing.xl),
-          Text('Rules for guests', style: context.text.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: const Text('Guests order ahead'),
-                  subtitle: const Text(
-                    'Everyone orders from your menu in the app before they '
-                    'come.',
+            Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SwitchListTile(
+                    title: const Text('Guests order ahead'),
+                    subtitle: const Text(
+                      'Everyone orders from your menu in the app before they '
+                      'come.',
+                    ),
+                    value: venue.needsPreorder,
+                    onChanged: canEdit
+                        ? (v) => actions.setNeedsPreorder(venueId, v)
+                        : null,
                   ),
-                  value: venue.needsPreorder,
-                  onChanged: canEdit
-                      ? (v) => actions.setNeedsPreorder(venueId, v)
-                      : null,
-                ),
-                const Divider(),
-                // What guests pay before the booking (#28).
-                ListTile(
-                  title: const Text('Payment before the booking'),
-                  subtitle: Text(_policyHelp(venue)),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    0,
-                    AppSpacing.lg,
-                    AppSpacing.md,
-                  ),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<PaymentPolicy>(
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(
-                          value: PaymentPolicy.none,
-                          label: Text('At venue'),
-                          tooltip: 'Pay at the venue',
+                  const Divider(),
+                  // What guests pay before the booking (#28).
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Payment before the booking',
+                          style: context.text.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        ButtonSegment(
-                          value: PaymentPolicy.deposit,
-                          label: Text('Deposit'),
+                        const SizedBox(height: AppSpacing.sm),
+                        SegmentedButton<PaymentPolicy>(
+                          showSelectedIcon: false,
+                          style: SegmentedButton.styleFrom(
+                            backgroundColor: md.fill,
+                            foregroundColor: context.colors.onSurface,
+                            selectedBackgroundColor: md.scoreboard,
+                            selectedForegroundColor: md.amber,
+                            side: BorderSide.none,
+                            minimumSize: const Size(48, 48),
+                            textStyle: context.amountStyle(
+                              14,
+                              weight: FontWeight.w600,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          segments: const [
+                            ButtonSegment(
+                              value: PaymentPolicy.none,
+                              label: Text('At venue'),
+                              tooltip: 'Pay at the venue',
+                            ),
+                            ButtonSegment(
+                              value: PaymentPolicy.deposit,
+                              label: Text('Deposit'),
+                            ),
+                            ButtonSegment(
+                              value: PaymentPolicy.full,
+                              label: Text('Full'),
+                              tooltip: 'Full payment',
+                            ),
+                          ],
+                          selected: {venue.paymentPolicy},
+                          onSelectionChanged: canEdit
+                              ? (s) =>
+                                    actions.setPaymentPolicy(venueId, s.first)
+                              : null,
                         ),
-                        ButtonSegment(
-                          value: PaymentPolicy.full,
-                          label: Text('Full'),
-                          tooltip: 'Full payment',
-                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(_policyHelp(venue), style: muted),
                       ],
-                      selected: {venue.paymentPolicy},
-                      onSelectionChanged: canEdit
-                          ? (s) => actions.setPaymentPolicy(venueId, s.first)
-                          : null,
                     ),
                   ),
-                ),
-                if (venue.paymentPolicy == PaymentPolicy.deposit) ...[
+                  if (venue.paymentPolicy == PaymentPolicy.deposit) ...[
+                    const Divider(),
+                    ListTile(
+                      title: const Text('Deposit per person'),
+                      subtitle: Text(
+                        venue.needsDeposit
+                            ? '${venue.deposit.format()}. It comes off their '
+                                  'share of the bill.'
+                            : 'Not set yet, so guests pay nothing before.',
+                      ),
+                      trailing: const Icon(Icons.edit_outlined),
+                      enabled: canEdit,
+                      onTap: () async {
+                        final value = await showDialog<Money>(
+                          context: context,
+                          builder: (context) =>
+                              _DepositDialog(initial: venue.deposit),
+                        );
+                        if (value != null) {
+                          actions.setDeposit(venueId, value);
+                        }
+                      },
+                    ),
+                  ],
                   const Divider(),
                   ListTile(
-                    title: const Text('Deposit per person'),
+                    title: const Text('InstaPay address'),
                     subtitle: Text(
-                      venue.needsDeposit
-                          ? '${venue.deposit.format()}. It comes off their '
-                                'share of the bill.'
-                          : 'Not set yet, so guests pay nothing before.',
+                      venue.instapay ??
+                          'Not set. Guests who pay by InstaPay ask you for it.',
                     ),
                     trailing: const Icon(Icons.edit_outlined),
                     enabled: canEdit,
                     onTap: () async {
-                      final value = await showDialog<Money>(
+                      final value = await showDialog<String>(
                         context: context,
                         builder: (context) =>
-                            _DepositDialog(initial: venue.deposit),
+                            _InstapayDialog(initial: venue.instapay ?? ''),
                       );
-                      if (value != null) {
-                        actions.setDeposit(venueId, value);
-                      }
+                      if (value != null) actions.setInstapay(venueId, value);
                     },
                   ),
                 ],
-                const Divider(),
-                ListTile(
-                  title: const Text('InstaPay address'),
-                  subtitle: Text(
-                    venue.instapay ??
-                        'Not set. Guests who pay by InstaPay ask you for it.',
-                  ),
-                  trailing: const Icon(Icons.edit_outlined),
-                  enabled: canEdit,
-                  onTap: () async {
-                    final value = await showDialog<String>(
-                      context: context,
-                      builder: (context) =>
-                          _InstapayDialog(initial: venue.instapay ?? ''),
-                    );
-                    if (value != null) actions.setInstapay(venueId, value);
-                  },
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text('Changes apply to outings planned from now on.', style: muted),
+            const SizedBox(height: AppSpacing.lg),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: context.colors.error,
+                  minimumSize: const Size(48, 48),
                 ),
-              ],
+                onPressed: () => signOutAndLeave(context),
+                icon: const Icon(Icons.logout),
+                label: const Text('Sign out'),
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Changes apply to outings planned from now on.',
-            style: context.text.bodySmall,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text('Working hours', style: context.text.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (final (i, day) in weekdayKeys.indexed)
-                  ListTile(
-                    title: Text(Dates.weekdays[i]),
-                    subtitle: Text(
-                      venue.hours == null
-                          ? 'Not set'
-                          : venue.hours![day]?.label ?? 'Closed',
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One day of the hours grid on the scoreboard: "SAT", opening and closing
+/// time (short, 12-hour), "Closed" or "Not set". Tap to edit.
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    required this.first,
+    required this.day,
+    required this.hours,
+    required this.notSet,
+    required this.onTap,
+  });
+
+  final bool first;
+
+  /// "Saturday".
+  final String day;
+
+  /// Null when closed (or [notSet]).
+  final DayHours? hours;
+  final bool notSet;
+  final VoidCallback? onTap;
+
+  /// "9:00 AM" becomes "9 AM"; "9:30 AM" stays.
+  static String _short(String hhmm) => timeLabel(hhmm).replaceAll(':00 ', ' ');
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final hours = this.hours;
+    final spoken = notSet ? 'Not set' : hours?.label ?? 'Closed';
+    final lines = notSet
+        ? ['Not set']
+        : hours == null
+        ? ['Closed']
+        : [_short(hours.open), _short(hours.close)];
+    final style = context
+        .amountStyle(12, weight: FontWeight.w600, color: md.onScoreboard)
+        .copyWith(height: 1.15);
+
+    return Semantics(
+      button: onTap != null,
+      label: '$day, $spoken',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+          decoration: BoxDecoration(
+            border: first
+                ? null
+                : BorderDirectional(
+                    start: BorderSide(
+                      color: md.onScoreboard.withValues(alpha: .1),
                     ),
-                    trailing: const Icon(Icons.edit_outlined),
-                    enabled: canEdit,
-                    onTap: () async {
-                      final result = await showDialog<({DayHours? hours})>(
-                        context: context,
-                        builder: (context) => _DayHoursDialog(
-                          day: Dates.weekdays[i],
-                          initial: venue.hours == null
-                              ? const DayHours('12:00', '00:00')
-                              : venue.hours![day],
-                        ),
-                      );
-                      if (result == null || !context.mounted) return;
-                      // No hours yet means always open: the first edit
-                      // starts every day at the default, so the other six
-                      // days don't close by accident.
-                      final hours = {
-                        ...(venue.hours ??
-                            {
-                              for (final d in weekdayKeys)
-                                d: const DayHours('12:00', '00:00'),
-                            }),
-                      };
-                      final picked = result.hours;
-                      if (picked == null) {
-                        hours.remove(day);
-                      } else {
-                        hours[day] = picked;
-                      }
-                      // No hours at all would mean "always open".
-                      if (hours.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Keep at least one day open.'),
-                          ),
-                        );
-                        return;
-                      }
-                      actions.setHours(venueId, hours);
-                    },
                   ),
-              ],
-            ),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Booking requests outside these hours are turned down '
-            'automatically.',
-            style: context.text.bodySmall,
+          child: Column(
+            children: [
+              Text(
+                day.substring(0, 3).toUpperCase(),
+                style: context
+                    .amountStyle(13, color: md.amber)
+                    .copyWith(letterSpacing: 1),
+              ),
+              const SizedBox(height: 2),
+              for (final line in lines)
+                Text(
+                  line,
+                  textAlign: TextAlign.center,
+                  style: hours == null
+                      ? style.copyWith(color: md.scoreboardMuted)
+                      : style,
+                ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.xl),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
-            ),
-            onPressed: () => signOutAndLeave(context),
-            icon: const Icon(Icons.logout),
-            label: const Text('Sign out'),
-          ),
-        ],
+        ),
       ),
     );
   }

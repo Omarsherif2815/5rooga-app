@@ -7,17 +7,26 @@ import 'person_avatar.dart';
 /// Small overlapping avatars of who's going, e.g. on cards. Shows up to
 /// 4 people and a "+N" for the rest. Screen readers hear the names.
 class AvatarStack extends StatelessWidget {
-  const AvatarStack({super.key, required this.members, this.size = 28});
+  const AvatarStack({
+    super.key,
+    required this.members,
+    this.size = 28,
+    this.ring,
+  });
 
   final List<Member> members;
   final double size;
+
+  /// The ring between avatars: the colour behind the stack (the card by
+  /// default, the navy on a scoreboard).
+  final Color? ring;
 
   @override
   Widget build(BuildContext context) {
     final shown = members.take(4).toList();
     final more = members.length - shown.length;
     final step = size * 0.7;
-    final ring = context.colors.surface;
+    final ring = this.ring ?? context.colors.surfaceContainerLowest;
     final names = members.map((m) => m.name).toList();
     final label = names.length <= 3
         ? names.join(', ')
@@ -32,8 +41,8 @@ class AvatarStack extends StatelessWidget {
         child: Stack(
           children: [
             for (var i = 0; i < shown.length; i++)
-              Positioned(
-                left: step * i,
+              PositionedDirectional(
+                start: step * i,
                 child: _Ring(
                   color: ring,
                   child: PersonAvatar(
@@ -44,8 +53,8 @@ class AvatarStack extends StatelessWidget {
                 ),
               ),
             if (more > 0)
-              Positioned(
-                left: step * shown.length,
+              PositionedDirectional(
+                start: step * shown.length,
                 child: _Ring(
                   color: ring,
                   child: Container(
@@ -53,13 +62,14 @@ class AvatarStack extends StatelessWidget {
                     height: size - 4,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: context.colors.surfaceContainer,
+                      color: context.matchDay.fill,
                       shape: BoxShape.circle,
                     ),
                     child: Text(
                       '+$more',
-                      style: context.text.labelMedium?.copyWith(
-                        color: context.colors.onSurfaceVariant,
+                      style: context.amountStyle(
+                        size * .4,
+                        color: context.matchDay.muted,
                       ),
                     ),
                   ),

@@ -21,7 +21,7 @@ Future<void> makeTall(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens Explore and taps [name]'s card.
+/// Opens Explore and taps [name]'s row (names are in caps there).
 Future<void> openFromExplore(
   WidgetTester tester,
   String name, {
@@ -29,7 +29,7 @@ Future<void> openFromExplore(
 }) async {
   await pumpRoute(tester, Routes.explore, venues: venues);
   await makeTall(tester);
-  await tester.tap(find.text(name));
+  await tester.tap(find.text(name.toUpperCase()));
   await tester.pumpAndSettle();
 }
 
@@ -40,13 +40,8 @@ void main() {
     await openFromExplore(tester, 'Café Nile');
 
     expect(find.byType(VenueScreen), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(AppBar),
-        matching: find.text('Café Nile'),
-      ),
-      findsOneWidget,
-    );
+    // The name in big caps on the cover.
+    expect(find.text('CAFÉ NILE'), findsOneWidget);
     expect(find.text('Restaurant · Zamalek · Mid'), findsOneWidget);
 
     // Rules.
@@ -79,7 +74,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Plan an outing here'));
     await tester.pumpAndSettle();
 
-    expect(find.text('New outing'), findsOneWidget);
+    expect(find.text('NEW OUTING'), findsOneWidget);
     final tile = tester.widget<CheckboxListTile>(
       find.widgetWithText(CheckboxListTile, 'Café Nile'),
     );

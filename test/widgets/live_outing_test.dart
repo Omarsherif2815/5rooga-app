@@ -124,6 +124,6 @@ void main() {
   testWidgets('demo: a known outing page is built as before', (tester) async {
     await pumpRoute(tester, Routes.outing, arguments: 'friday-dinner');
     expect(find.text(gone), findsNothing);
-    expect(find.text('Friday dinner'), findsWidgets);
+    expect(find.text('FRIDAY DINNER'), findsWidgets);
   });
 }

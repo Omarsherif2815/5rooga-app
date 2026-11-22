@@ -83,8 +83,9 @@ class BackendApi {
   /// Long enough for a cold start of the function.
   final Duration paymentTimeout;
 
-  /// The AI needs a little longer (the backend waits for Gemini).
-  static const _aiTimeout = Duration(seconds: 20);
+  /// The AI needs longer: the backend waits up to 25 s for Gemini (Vercel
+  /// allows the AI functions 30 s), so the app waits a little more than that.
+  static const _aiTimeout = Duration(seconds: 30);
 
   /// The signed-in user's ID token (set by `Services.setToken`).
   String? token;

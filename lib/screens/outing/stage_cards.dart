@@ -2,148 +2,162 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../logic/money.dart';
+import '../../logic/dates.dart';
+import '../../logic/split.dart';
 import '../../models/models.dart';
 import '../../providers/outings_provider.dart';
+import '../../providers/venues_provider.dart';
 import '../../router.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/amount_text.dart';
+import '../../widgets/avatar_stack.dart';
+import '../../widgets/flip_digits.dart';
+import '../../widgets/live_feed.dart';
 import '../../widgets/person_avatar.dart';
-import '../../logic/split.dart';
+import '../../widgets/scoreboard_panel.dart';
+import '../../widgets/stadium_ticket.dart';
+import '../../widgets/status_chip.dart';
+import '../../widgets/venue_scene.dart';
 
-/// A card with a title row (title on the left, [trailing] on the right).
-class _StageCard extends StatelessWidget {
-  const _StageCard({
-    required this.title,
-    required this.children,
-    this.trailing,
-    this.subtitle,
-  });
+// The parts of the outing page, one per step. Each step's FlipDigits (the
+// leading vote, your deposit, dishes served) never shows next to another
+// one: the steps don't overlap.
 
-  final String title;
-  final String? trailing;
-  final String? subtitle;
-  final List<Widget> children;
+/// A condensed capitals text with the normal case for screen readers.
+Text _caps(String text, TextStyle style, {TextAlign? align}) => Text(
+  text.toUpperCase(),
+  semanticsLabel: text,
+  textAlign: align,
+  style: style,
+);
+
+/// A section heading: condensed capitals, e.g. "WHERE TO?".
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg + 2,
-          AppSpacing.lg,
-          AppSpacing.sm,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text(title, style: context.text.titleMedium)),
-                if (trailing != null)
-                  Text(trailing!, style: context.text.titleMedium),
-              ],
-            ),
-            if (subtitle != null) ...[
-              const SizedBox(height: 2),
-              Text(subtitle!, style: context.text.bodySmall),
-            ],
-            const SizedBox(height: AppSpacing.md),
-            ...children,
+    return Semantics(
+      header: true,
+      child: _caps(text, context.amountStyle(24).copyWith(height: 1)),
+    );
+  }
+}
+
+/// The venue's kind as the scene that draws it.
+SceneKind sceneKindOf(VenueKind kind) => switch (kind) {
+  VenueKind.cafe => SceneKind.cafe,
+  VenueKind.restaurant => SceneKind.restaurant,
+  VenueKind.padel => SceneKind.padel,
+  VenueKind.bowling => SceneKind.bowling,
+  VenueKind.escapeRoom => SceneKind.escapeRoom,
+};
+
+bool _isBirthday(Outing outing, String id) =>
+    outing.exceptionReasons[id]?.toLowerCase().contains('birthday') ?? false;
+
+bool _paid(PaymentStatus s) =>
+    s == PaymentStatus.paidOnline ||
+    s == PaymentStatus.paidCash ||
+    s == PaymentStatus.paidInstapay;
+
+/// The badge on someone's seat, from the real state of the current step:
+/// ordered, deposit paid, bill paid. A birthday always shows the cake.
+SeatBadge? _seatBadge(Outing outing, String id) {
+  if (_isBirthday(outing, id)) return SeatBadge.birthday;
+  return switch (outing.stage) {
+    OutingStage.order =>
+      outing.hasConfirmedOrder(id) ? SeatBadge.done : SeatBadge.waiting,
+    OutingStage.deposits =>
+      outing.hasPaidDeposit(id) ? SeatBadge.done : SeatBadge.waiting,
+    OutingStage.bill =>
+      _paid(outing.statusOf(id)) ? SeatBadge.done : SeatBadge.waiting,
+    OutingStage.vote || OutingStage.request || OutingStage.booked => null,
+  };
+}
+
+// --------------------------------------------------------------- Scene ----
+
+/// Who's going, drawn as the venue (a café table, a padel court...), with
+/// each seat's badge and the step's progress written under it.
+class OutingScene extends StatelessWidget {
+  const OutingScene({super.key, required this.outing});
+
+  final Outing outing;
+
+  @override
+  Widget build(BuildContext context) {
+    final going = outing.goingMembers;
+    if (going.isEmpty) return const SizedBox.shrink();
+    final venue = outing.likelyVenue;
+    final total = going.length;
+    final (int? done, String? progress) = switch (outing.stage) {
+      OutingStage.order => (
+        outing.ordersConfirmedCount,
+        '${outing.ordersConfirmedCount} of $total ordered',
+      ),
+      OutingStage.deposits => (
+        outing.depositsPaidCount,
+        '${outing.depositsPaidCount} of $total '
+            '${outing.paysInFull ? 'paid' : 'deposits paid'}',
+      ),
+      OutingStage.bill => (
+        going.where((m) => _paid(outing.statusOf(m.id))).length,
+        null,
+      ),
+      _ => (null, null),
+    };
+    final table = outing.tableLabel;
+    final birthdays = going.where((m) => _isBirthday(outing, m.id)).toList();
+    final foot = context
+        .overline(color: context.matchDay.muted)
+        .copyWith(fontSize: 13, letterSpacing: 13 * .06);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        VenueScene(
+          kind: sceneKindOf(venue.kind),
+          caption: [venue.kind.label, ?table].join(' · '),
+          centerLabel: done == null ? null : '$done / $total',
+          seats: [
+            for (final m in going)
+              SceneSeat(
+                name: outing.displayName(m.id),
+                colorIndex: m.colorIndex,
+                badge: _seatBadge(outing, m.id),
+                isHead: _isBirthday(outing, m.id),
+              ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// A row of small bars, one per person going, filled when [done] is true
-/// for them.
-class _MemberBars extends StatelessWidget {
-  const _MemberBars({required this.outing, required this.done});
-
-  final Outing outing;
-  final bool Function(String memberId) done;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = context.colors;
-    final children = <Widget>[];
-    for (final m in outing.goingMembers) {
-      if (children.isNotEmpty) {
-        children.add(const SizedBox(width: AppSpacing.xs));
-      }
-      children.add(
-        Expanded(
-          child: Container(
-            height: 8,
-            decoration: BoxDecoration(
-              color: done(m.id) ? scheme.primary : scheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(4),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _caps(
+                progress ?? '$total ${total == 1 ? 'person' : 'people'} going',
+                foot,
+              ),
             ),
-          ),
+            if (birthdays.isNotEmpty)
+              _caps(
+                birthdays.length == 1
+                    ? '${outing.displayName(birthdays.first.id)} pays 0'
+                    : '${birthdays.length} pay 0',
+                foot,
+              ),
+          ],
         ),
-      );
-    }
-    // The card's "x of y" text says the same thing in words.
-    return ExcludeSemantics(child: Row(children: children));
-  }
-}
-
-/// One member with a done / waiting status on the right.
-class _MemberStatusRow extends StatelessWidget {
-  const _MemberStatusRow({
-    required this.outing,
-    required this.member,
-    required this.done,
-    required this.doneLabel,
-    required this.waitingLabel,
-  });
-
-  final Outing outing;
-  final Member member;
-  final bool done;
-  final String doneLabel;
-  final String waitingLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final app = context.appColors;
-    final strong = context.text.bodyLarge?.copyWith(
-      fontWeight: FontWeight.w600,
-    );
-
-    return MergeSemantics(
-      child: ListTile(
-        contentPadding: EdgeInsets.zero,
-        minTileHeight: 64,
-        leading: PersonAvatar(name: member.name, colorIndex: member.colorIndex),
-        title: Text(
-          outing.displayName(member.id),
-          style: context.text.bodyLarge?.copyWith(
-            fontSize: 16,
-            fontWeight: FontWeight.w400,
-          ),
-        ),
-        trailing: done
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.check, size: 20, color: app.success),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(doneLabel, style: strong?.copyWith(color: app.success)),
-                ],
-              )
-            : Text(waitingLabel, style: strong?.copyWith(color: app.warning)),
-      ),
+      ],
     );
   }
 }
 
 // ---------------------------------------------------------------- Vote ----
 
-/// "Where should we go?": one option per place; tap to vote.
+/// "Where to?": the places as a live scoreboard. The leader's votes are
+/// flip digits; tap a row (or its button) to vote.
 class VoteCard extends StatelessWidget {
   const VoteCard({super.key, required this.outing});
 
@@ -159,59 +173,70 @@ class VoteCard extends StatelessWidget {
         : '${outing.member(outing.organizerId).name} picks the place '
               'when everyone has voted.';
 
-    return _StageCard(
-      title: 'Where should we go?',
-      trailing: '$voted of $total voted',
-      subtitle: 'Tap a place to vote. $organizer',
-      children: [
-        for (final venue in outing.candidates)
-          _VoteOption(
-            outing: outing,
-            venue: venue,
-            onTap: () {
-              final actions = context.read<OutingsProvider>();
-              final previous = outing.votes[outing.currentUserId];
-              if (previous == venue.id) return;
-              actions.vote(outing.id, venue.id);
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  SnackBar(
-                    content: Text('You voted for ${venue.name}.'),
-                    action: SnackBarAction(
-                      label: 'Undo',
-                      onPressed: () => actions.restoreVote(outing.id, previous),
-                    ),
-                  ),
-                );
-            },
+    void vote(Venue venue) {
+      final actions = context.read<OutingsProvider>();
+      final previous = outing.votes[outing.currentUserId];
+      if (previous == venue.id) return;
+      actions.vote(outing.id, venue.id);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('You voted for ${venue.name}.'),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () => actions.restoreVote(outing.id, previous),
+            ),
           ),
+        );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Heading('Where to?'),
+        const SizedBox(height: 4),
+        Text(
+          'Tap a place to vote. $organizer',
+          style: context.text.bodyMedium?.copyWith(
+            color: context.matchDay.muted,
+          ),
+        ),
+        const SizedBox(height: 12),
+        ScoreboardPanel(
+          label: 'Live vote',
+          value: '$voted of $total voted',
+          children: [
+            for (final venue in outing.candidates)
+              _VoteRow(outing: outing, venue: venue, onVote: () => vote(venue)),
+          ],
+        ),
       ],
     );
   }
 }
 
-class _VoteOption extends StatelessWidget {
-  const _VoteOption({
+class _VoteRow extends StatelessWidget {
+  const _VoteRow({
     required this.outing,
     required this.venue,
-    required this.onTap,
+    required this.onVote,
   });
 
   final Outing outing;
   final Venue venue;
-  final VoidCallback onTap;
+  final VoidCallback onVote;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.colors;
+    final md = context.matchDay;
     final votes = outing.votesFor(venue.id);
     final isMine = outing.votes[outing.currentUserId] == venue.id;
     final isLeading = votes > 0 && outing.leadingVenue.id == venue.id;
     // Only people going count (as in the header and `leadingVenue`).
     final voters = [
-      for (final e in outing.goingVotes.entries)
-        if (e.value == venue.id) outing.displayName(e.key),
+      for (final m in outing.goingMembers)
+        if (outing.goingVotes[m.id] == venue.id) m,
     ];
     final going = outing.goingIds.length;
     final details = [
@@ -220,6 +245,11 @@ class _VoteOption extends StatelessWidget {
       if (venue.needsPreorder) 'order ahead',
       venue.policyLabel,
     ].join(' · ');
+    final small = context.text.bodyMedium?.copyWith(
+      color: md.scoreboardMuted,
+      fontSize: 12,
+    );
+    final voterNames = [for (final m in voters) outing.displayName(m.id)];
 
     return Semantics(
       selected: isMine,
@@ -230,65 +260,110 @@ class _VoteOption extends StatelessWidget {
           '${isMine ? ', your vote' : ''}'
           '${isLeading ? ', leading' : ''}',
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-        child: Material(
-          color: isMine ? scheme.primaryContainer : scheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(AppRadius.control),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(AppRadius.control),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: InkWell(
+        onTap: onVote,
+        child: Container(
+          color: isLeading ? md.amber.withValues(alpha: .1) : null,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        isMine
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_unchecked,
-                        color: isMine ? scheme.primary : scheme.outline,
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(venue.name, style: context.text.bodyLarge),
-                            Text(details, style: context.text.bodySmall),
-                          ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _caps(
+                          venue.name,
+                          context
+                              .amountStyle(
+                                22,
+                                color: isLeading ? md.amber : md.onScoreboard,
+                              )
+                              .copyWith(height: 1),
                         ),
-                      ),
-                      Text(
-                        '$votes ${votes == 1 ? 'vote' : 'votes'}',
-                        style: context.text.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(details, style: small),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  LinearProgressIndicator(
-                    value: going == 0 ? 0 : votes / going,
-                    minHeight: 6,
-                    borderRadius: BorderRadius.circular(3),
-                    backgroundColor: scheme.surface,
-                  ),
-                  if (voters.isNotEmpty || isLeading) ...[
-                    const SizedBox(height: AppSpacing.xs),
+                  const SizedBox(width: 10),
+                  // One set of flip digits on the page: the leader's.
+                  if (isLeading)
+                    FlipDigits('$votes', size: FlipSize.l)
+                  else
                     Text(
-                      [
-                        if (isLeading) 'Leading',
-                        if (voters.isNotEmpty) voters.join(', '),
-                      ].join(' · '),
-                      style: context.text.bodySmall,
+                      '$votes',
+                      style: context.amountStyle(30, color: md.onScoreboard),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  for (var i = 0; i < going; i++) ...[
+                    if (i > 0) const SizedBox(width: 3),
+                    Expanded(
+                      child: Container(
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: i < voters.length
+                              ? md.people[voters[i].colorIndex %
+                                    md.people.length]
+                              : md.onScoreboard.withValues(alpha: .1),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
                     ),
                   ],
                 ],
               ),
-            ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  if (voters.isNotEmpty) ...[
+                    AvatarStack(members: voters, size: 30, ring: md.scoreboard),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Text(
+                      voters.isEmpty ? 'No votes yet' : voterNames.join(', '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: small,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (isMine)
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: md.amber,
+                        foregroundColor: MatchDayColors.ink,
+                        minimumSize: const Size(48, 48),
+                        textStyle: context.amountStyle(15),
+                      ),
+                      onPressed: onVote,
+                      icon: const Icon(Icons.check, size: 18),
+                      label: Text('Your vote'.toUpperCase()),
+                    )
+                  else
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: md.onScoreboard.withValues(alpha: .08),
+                        foregroundColor: md.onScoreboard,
+                        side: BorderSide(
+                          color: md.onScoreboard.withValues(alpha: .25),
+                        ),
+                        minimumSize: const Size(48, 48),
+                        textStyle: context.amountStyle(15),
+                      ),
+                      onPressed: onVote,
+                      child: Text('Vote here'.toUpperCase()),
+                    ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -298,7 +373,8 @@ class _VoteOption extends StatelessWidget {
 
 // --------------------------------------------------------------- Order ----
 
-/// Who has ordered from the menu.
+/// "Your turn": a navy strip that sends you to the menu, or says what you
+/// ordered once your order is in.
 class OrderCard extends StatelessWidget {
   const OrderCard({super.key, required this.outing});
 
@@ -306,38 +382,74 @@ class OrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final md = context.matchDay;
     final me = outing.currentUserId;
-    final ordered = outing.ordersConfirmedCount;
-    final total = outing.goingIds.length;
-    final myTotal = outing.ownOrderTotal(me);
-
-    return _StageCard(
-      title: 'Order ahead',
-      trailing: '$ordered of $total ordered',
-      subtitle: outing.hasConfirmedOrder(me)
-          ? 'Your order: ${myTotal.format()} before service and VAT.'
+    final mine = outing.hasConfirmedOrder(me);
+    final missing = outing.goingIds.length - outing.ordersConfirmedCount;
+    final String overline;
+    final String title;
+    if (mine) {
+      overline = 'Your order';
+      title = '${outing.ownOrderTotal(me).format()} before service and VAT';
+    } else {
+      overline = 'Your turn';
+      title = missing == 1
+          ? 'You’re the last to order'
           : '${outing.likelyVenue.name} asks everyone to order before you '
-                'go.',
-      children: [
-        _MemberBars(outing: outing, done: outing.hasConfirmedOrder),
-        const SizedBox(height: AppSpacing.sm),
-        for (final m in outing.goingMembers)
-          _MemberStatusRow(
-            outing: outing,
-            member: m,
-            done: outing.hasConfirmedOrder(m.id),
-            doneLabel: 'Ordered',
-            waitingLabel: 'Not yet',
+                'go.';
+    }
+
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: md.scoreboard,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _caps(overline, context.overline(color: md.amber)),
+                const SizedBox(height: 4),
+                Text(
+                  title,
+                  style: context.text.bodyLarge?.copyWith(
+                    color: md.onScoreboard,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
           ),
-      ],
+          if (!mine && outing.isGoing) ...[
+            const SizedBox(width: 12),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: md.amber,
+                foregroundColor: MatchDayColors.ink,
+                minimumSize: const Size(48, 48),
+                textStyle: context.amountStyle(15),
+              ),
+              onPressed: () => Navigator.pushNamed(
+                context,
+                Routes.menu,
+                arguments: outing.id,
+              ),
+              child: Text('Open menu'.toUpperCase()),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
 // ------------------------------------------------------------ Deposits ----
 
-/// Who has paid their deposit (or, at a venue that takes full payment,
-/// their whole pre-order share).
+/// Deposits as a scoreboard: your deposit in flip digits, then everyone's
+/// seat with a badge and a word (Paid, InstaPay pending, Not paid).
 class DepositsCard extends StatelessWidget {
   const DepositsCard({super.key, required this.outing});
 
@@ -345,13 +457,99 @@ class DepositsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.colors;
+    final md = context.matchDay;
+    final me = outing.currentUserId;
     final full = outing.paysInFull;
-    return _StageCard(
-      title: full ? 'Pay before' : 'Deposits',
-      trailing: '${outing.depositsPaidCount} of ${outing.goingIds.length} paid',
+    final going = outing.goingMembers;
+    final open = outing.status == OutingStatus.deposits;
+    final mine = outing.prepaymentOf(me);
+    final muted = context.text.bodyMedium?.copyWith(
+      color: md.scoreboardMuted,
+      fontSize: 12,
+    );
+
+    final panel = ScoreboardPanel(
+      label: '${outing.name} · ${outing.venueName}',
+      value: '${outing.depositsPaidCount} of ${going.length} paid',
       children: [
-        if (outing.status == OutingStatus.deposits) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (open && outing.isGoing) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _caps(
+                            full ? 'Your share now' : 'Your deposit',
+                            context.overline(color: md.scoreboardMuted),
+                          ),
+                          const SizedBox(height: 4),
+                          FlipDigits(
+                            mine.formatNumber(),
+                            size: FlipSize.l,
+                            unit: 'EGP',
+                            semanticsLabel: mine.format(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 120,
+                      child: Text(
+                        full
+                            ? 'Your items, shared part, service and VAT'
+                            : 'Comes off your share of the bill',
+                        textAlign: TextAlign.end,
+                        style: muted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text:
+                          '${outing.depositsCollected.formatNumber()} / '
+                          '${outing.depositsTotal.formatNumber()}',
+                      style: context.amountStyle(15, color: md.onScoreboard),
+                    ),
+                    TextSpan(
+                      text: full
+                          ? ' EGP collected'
+                          : ' EGP collected · '
+                                '${outing.depositAmount.format()} each',
+                    ),
+                  ],
+                ),
+                style: muted?.copyWith(fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+        _DepositSeats(outing: outing),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (outing.hasPendingDeposit(me)) ...[
+          _InstapayPending(outing: outing),
+          const SizedBox(height: 14),
+        ],
+        panel,
+        if (open) ...[
+          const SizedBox(height: 8),
           Text(
             full
                 ? '${outing.likelyVenue.name} accepted the booking. Everyone '
@@ -359,44 +557,253 @@ class DepositsCard extends StatelessWidget {
                       'everyone has paid, you are booked.'
                 : '${outing.likelyVenue.name} accepted the booking. Once '
                       'everyone has paid their deposit, you are booked.',
-            style: context.text.bodyMedium,
+            style: context.text.bodyMedium?.copyWith(color: md.muted),
           ),
-          const SizedBox(height: AppSpacing.sm),
         ],
-        _MemberBars(outing: outing, done: outing.hasPaidDeposit),
-        const SizedBox(height: AppSpacing.sm),
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text:
-                    '${outing.depositsCollected.formatNumber()} / '
-                    '${outing.depositsTotal.formatNumber()}',
-                style: context.amountStyle(15, color: scheme.onSurfaceVariant),
+      ],
+    );
+  }
+}
+
+/// Everyone going in a row of cells: avatar with a badge, name, status.
+class _DepositSeats extends StatelessWidget {
+  const _DepositSeats({required this.outing});
+
+  final Outing outing;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final going = outing.goingMembers;
+    final style = context
+        .amountStyle(12, color: md.scoreboardMuted, weight: FontWeight.w600)
+        .copyWith(letterSpacing: 12 * .06, height: 1.2);
+    final perRow = going.length < 4 ? going.length : 4;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth / (perRow < 1 ? 1 : perRow);
+        return Wrap(
+          children: [
+            for (final m in going)
+              SizedBox(
+                width: width,
+                child: MergeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 12,
+                    ),
+                    child: Column(
+                      children: [
+                        _BadgedAvatar(
+                          member: m,
+                          badge: _isBirthday(outing, m.id)
+                              ? SeatBadge.birthday
+                              : outing.hasPaidDeposit(m.id)
+                              ? SeatBadge.done
+                              : outing.hasPendingDeposit(m.id)
+                              ? SeatBadge.waiting
+                              : null,
+                        ),
+                        const SizedBox(height: 6),
+                        _caps(
+                          outing.displayName(m.id),
+                          style.copyWith(color: md.onScoreboard),
+                          align: TextAlign.center,
+                        ),
+                        _caps(
+                          outing.hasPaidDeposit(m.id)
+                              ? 'Paid'
+                              : outing.hasPendingDeposit(m.id)
+                              ? 'InstaPay pending'
+                              : 'Not paid',
+                          style,
+                          align: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              TextSpan(
-                text: full
-                    ? ' EGP collected'
-                    : ' EGP collected · ${outing.depositAmount.format()} each',
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A person's avatar with a small status badge (check, clock or cake).
+class _BadgedAvatar extends StatelessWidget {
+  const _BadgedAvatar({required this.member, this.badge});
+
+  final Member member;
+  final SeatBadge? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final badge = this.badge;
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          PersonAvatar(name: member.name, colorIndex: member.colorIndex),
+          if (badge != null)
+            PositionedDirectional(
+              end: -4,
+              bottom: -4,
+              child: Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: badge == SeatBadge.waiting ? md.amber : md.ok,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: md.scoreboard, width: 2),
+                ),
+                child: Icon(
+                  switch (badge) {
+                    SeatBadge.done => Icons.check,
+                    SeatBadge.waiting => Icons.schedule,
+                    SeatBadge.birthday => Icons.cake_outlined,
+                  },
+                  size: 12,
+                  color: badge == SeatBadge.waiting
+                      ? MatchDayColors.ink
+                      : md.scoreboard,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Waiting for Café Nile": your InstaPay deposit is sent and the venue
+/// still has to confirm it.
+class _InstapayPending extends StatelessWidget {
+  const _InstapayPending({required this.outing});
+
+  final Outing outing;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final venueId = outing.venueId;
+    final venue = venueId == null
+        ? null
+        : context.read<VenuesProvider?>()?.tryById(venueId);
+    final address = venue?.instapay ?? outing.venue?.instapay;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: md.warnTint,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(Icons.hourglass_top, color: md.warn),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: _Heading('Waiting for ${outing.venueName}')),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'They check their InstaPay and confirm here.',
+          style: context.text.bodyMedium?.copyWith(color: md.muted),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const StatusChip(ChipStatus.instapayPending),
+                const SizedBox(height: 10),
+                _InfoLine(
+                  'You sent',
+                  outing.prepaymentOf(outing.currentUserId).format(),
+                ),
+                if (address != null && address.isNotEmpty)
+                  _InfoLine('To', address),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: md.fill,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline, size: 20, color: md.muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'If they mark it “Not received”, send again or pay by '
+                  'card. Nothing is charged twice.',
+                  style: context.text.bodyMedium,
+                ),
               ),
             ],
           ),
-          style: context.text.bodyMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        for (final m in outing.goingMembers)
-          _MemberStatusRow(
-            outing: outing,
-            member: m,
-            done: outing.hasPaidDeposit(m.id),
-            doneLabel: 'Paid',
-            waitingLabel: outing.hasPendingDeposit(m.id)
-                ? 'InstaPay pending'
-                : 'Due · ${outing.prepaymentOf(m.id).format()}',
-          ),
       ],
+    );
+  }
+}
+
+/// "You sent ........ 100 EGP".
+class _InfoLine extends StatelessWidget {
+  const _InfoLine(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            Text(
+              label,
+              style: context.amountStyle(
+                16,
+                color: md.muted,
+                weight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Spacer(),
+            Flexible(
+              flex: 4,
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: context.amountStyle(16, weight: FontWeight.w500),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -405,7 +812,7 @@ class DepositsCard extends StatelessWidget {
 
 /// The booking step, by status: waiting for the venue, not accepted (with
 /// the venue's reason and, for the organizer, "Ask again"), cancelled, or
-/// "You're booked".
+/// booked (the ticket).
 class BookedCard extends StatelessWidget {
   const BookedCard({super.key, required this.outing});
 
@@ -413,16 +820,15 @@ class BookedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.appColors;
-    final scheme = context.colors;
+    final md = context.matchDay;
     final venue = outing.likelyVenue;
     final organizer = outing.member(outing.organizerId).name;
     switch (outing.status) {
       case OutingStatus.pendingVenue:
         return _BookingNote(
           icon: Icons.hourglass_top,
-          background: app.warningContainer,
-          foreground: app.onWarningContainer,
+          background: md.warnTint,
+          foreground: md.warn,
           title: 'Waiting for ${venue.name}',
           body:
               '${venue.name} will accept or turn down the booking. '
@@ -433,8 +839,8 @@ class BookedCard extends StatelessWidget {
       case OutingStatus.cancelled:
         return _BookingNote(
           icon: Icons.event_busy,
-          background: scheme.surfaceContainer,
-          foreground: scheme.onSurface,
+          background: md.fill,
+          foreground: md.muted,
           title: 'This outing was cancelled',
           body: outing.isOrganizer
               ? 'You cancelled it. Nothing more to do.'
@@ -443,55 +849,64 @@ class BookedCard extends StatelessWidget {
       default:
         break;
     }
+    final date = outing.date;
     final table = outing.tableLabel;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: app.successContainer,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.event_available, color: app.onSuccessContainer),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'You are booked at ${venue.name}',
-                  style: context.text.bodyLarge?.copyWith(
-                    color: app.onSuccessContainer,
-                  ),
-                ),
-                if (table != null)
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StadiumTicket(
+          scoreboard: true,
+          stripStart: '5rooga · Booked',
+          stripEnd: venue.area,
+          title: venue.name,
+          fields: [
+            TicketField(
+              'Date',
+              date == null ? 'TBD' : '${Dates.weekdayShort(date)} ${date.day}',
+            ),
+            TicketField('Kick-off', date == null ? 'TBD' : Dates.time(date)),
+            TicketField('Table', table ?? '—'),
+          ],
+          stubLabel: 'Admit',
+          stubValue: '${outing.goingIds.length}',
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.event_available, size: 20, color: md.ok),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    'Your table: $table',
-                    style: context.text.bodyMedium?.copyWith(
-                      color: app.onSuccessContainer,
+                    'You are booked at ${venue.name}',
+                    style: context.text.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                Text(
-                  venue.needsDeposit
-                      ? 'Deposits come off each person\'s share of the bill.'
-                      : venue.paysInFull
-                      ? 'The pre-order is paid. Only extras are left.'
-                      : 'See you there!',
-                  style: context.text.bodySmall?.copyWith(
-                    color: app.onSuccessContainer,
+                  if (table != null)
+                    Text('Your table: $table', style: context.text.bodyMedium),
+                  Text(
+                    venue.needsDeposit
+                        ? 'Deposits come off each person\'s share of the bill.'
+                        : venue.paysInFull
+                        ? 'The pre-order is paid. Only extras are left.'
+                        : 'See you there!',
+                    style: context.text.bodyMedium?.copyWith(color: md.muted),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }
 
-/// A coloured box with an icon, a title and one line of explanation.
+/// A tinted box with an icon, a title and one line of explanation.
 class _BookingNote extends StatelessWidget {
   const _BookingNote({
     required this.icon,
@@ -509,33 +924,37 @@ class _BookingNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: foreground),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: context.text.bodyLarge?.copyWith(color: foreground),
-                ),
-                Text(
-                  body,
-                  style: context.text.bodySmall?.copyWith(color: foreground),
-                ),
-              ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: foreground),
             ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: context.text.titleLarge?.copyWith(height: 1.2),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          body,
+          style: context.text.bodyMedium?.copyWith(
+            color: context.matchDay.muted,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -549,82 +968,324 @@ class _NotAcceptedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.colors;
+    final md = context.matchDay;
     final venue = outing.likelyVenue;
     final reason = outing.rejectReason;
-    final organizer = outing.member(outing.organizerId).name;
+    final organizer = outing.member(outing.organizerId);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.event_busy, color: scheme.error),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    "${venue.name} can't take you",
-                    style: context.text.titleMedium?.copyWith(
-                      color: scheme.error,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: context.colors.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: md.err, width: 2),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.block, size: 20, color: md.err),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      "${venue.name} can't take you",
+                      style: context.text.titleMedium?.copyWith(color: md.err),
                     ),
+                  ),
+                ],
+              ),
+              if (reason != null && reason.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _caps(
+                        'The venue’s reason',
+                        context.overline(color: md.err),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '“$reason”',
+                        style: context
+                            .amountStyle(20, weight: FontWeight.w600)
+                            .copyWith(height: 1.3),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  venue.name,
+                  style: context.text.bodyMedium?.copyWith(
+                    color: md.muted,
+                    fontSize: 12,
                   ),
                 ),
               ],
-            ),
-            if (reason != null && reason.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.md),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainer,
-                  borderRadius: BorderRadius.circular(AppRadius.small),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PersonAvatar(
+                  name: organizer.name,
+                  colorIndex: organizer.colorIndex,
+                  size: 40,
                 ),
-                child: MergeSemantics(
+                const SizedBox(width: 12),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Their reason'.toUpperCase(),
-                        style: context.text.labelSmall,
+                        outing.isOrganizer
+                            ? 'You choose what’s next'
+                            : '${organizer.name} is choosing what’s next',
+                        style: context.text.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(reason, style: context.text.bodyMedium),
+                      const SizedBox(height: 4),
+                      Text(
+                        outing.isOrganizer
+                            ? 'Change the date if you need to, then ask '
+                                  '${venue.name} again.'
+                            : '${organizer.name} can change the plan and ask '
+                                  'again.',
+                        style: context.text.bodyMedium?.copyWith(
+                          color: md.muted,
+                        ),
+                      ),
                     ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (outing.isOrganizer) ...[
+          const SizedBox(height: 14),
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            onPressed: () {
+              context.read<OutingsProvider>().askAgain(outing.id);
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(content: Text('Asked ${venue.name} again.')),
+                );
+            },
+            child: const Text('Ask again'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------- Live table ----
+
+/// The match centre while you're at the table: how many dishes are
+/// served, per person, and what the kitchen has sent out.
+class LiveTableCard extends StatelessWidget {
+  const LiveTableCard({super.key, required this.outing});
+
+  final Outing outing;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final lines = outing.orderLines;
+    final venue = outing.likelyVenue;
+    final served = [
+      for (final l in lines)
+        if (outing.served.contains(l.key)) l,
+    ];
+    final coming = [
+      for (final l in lines)
+        if (!outing.served.contains(l.key)) l,
+    ];
+    final soFar = Money.sum(outing.items.map((i) => i.price));
+
+    String dish(OrderLine l) {
+      final name = venue.menuItem(l.dishId).name;
+      return l.quantity > 1 ? '${l.quantity} × $name' : name;
+    }
+
+    String whose(OrderLine l) => l.ownerId == outing.currentUserId
+        ? 'Your'
+        : '${outing.displayName(l.ownerId)}’s';
+
+    String stillComing(OrderLine l) => l.shared
+        ? '${dish(l).toLowerCase()} (table)'
+        : '${l.ownerId == outing.currentUserId ? 'your' : whose(l)} '
+              '${dish(l).toLowerCase()}';
+
+    int count(String id, {required bool servedOnly}) => lines
+        .where(
+          (l) =>
+              !l.shared &&
+              l.ownerId == id &&
+              (!servedOnly || outing.served.contains(l.key)),
+        )
+        .length;
+
+    final people = outing.goingMembers;
+    final cell = context
+        .amountStyle(12, color: md.muted, weight: FontWeight.w600)
+        .copyWith(letterSpacing: 12 * .06);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ScoreboardPanel(
+          label: 'Live table',
+          value: outing.tableLabel,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _caps(
+                          'Served',
+                          context.overline(color: md.scoreboardMuted),
+                        ),
+                        const SizedBox(height: 4),
+                        FlipDigits(
+                          '${served.length}/${lines.length}',
+                          size: FlipSize.m,
+                          semanticsLabel:
+                              '${served.length} of ${lines.length} served',
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      _caps(
+                        'Table so far',
+                        context.overline(color: md.scoreboardMuted),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        soFar.format(),
+                        style: context.amountStyle(24, color: md.onScoreboard),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            for (var i = 0; i < people.length && i < 4; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(
+                child: MergeSemantics(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: context.colors.surfaceContainerLowest,
+                      border: Border.all(color: md.line),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        PersonAvatar(
+                          name: people[i].name,
+                          colorIndex: people[i].colorIndex,
+                          size: 30,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${count(people[i].id, servedOnly: true)} / '
+                          '${count(people[i].id, servedOnly: false)}',
+                          semanticsLabel:
+                              '${outing.displayName(people[i].id)}: '
+                              '${count(people[i].id, servedOnly: true)} of '
+                              '${count(people[i].id, servedOnly: false)} '
+                              'served',
+                          style: cell,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ],
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              outing.isOrganizer
-                  ? 'Change the date if you need to, then ask '
-                        '${venue.name} again.'
-                  : '$organizer can change the plan and ask again.',
-              style: context.text.bodySmall,
-            ),
-            if (outing.isOrganizer) ...[
-              const SizedBox(height: AppSpacing.md),
-              FilledButton.tonal(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
-                ),
-                onPressed: () {
-                  context.read<OutingsProvider>().askAgain(outing.id);
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(content: Text('Asked ${venue.name} again.')),
-                    );
-                },
-                child: const Text('Ask again'),
-              ),
-            ],
           ],
         ),
-      ),
+        const SizedBox(height: 10),
+        Text('LIVE FEED', style: context.overline()),
+        const SizedBox(height: 6),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            child: served.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      'Nothing served yet.',
+                      style: context.text.bodyMedium?.copyWith(color: md.muted),
+                    ),
+                  )
+                : Semantics(
+                    liveRegion: true,
+                    child: LiveFeed(
+                      // No serving times are stored: newest order line
+                      // first, without a time.
+                      events: [
+                        for (final l in served.reversed)
+                          l.shared
+                              ? LiveFeedEvent(
+                                  time: '',
+                                  who: dish(l),
+                                  what: 'served to the table',
+                                )
+                              : LiveFeedEvent(
+                                  time: '',
+                                  who: whose(l),
+                                  what: '${dish(l).toLowerCase()} served',
+                                ),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+        if (coming.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Still coming: ${coming.map(stillComing).join(', ')}.',
+            style: context.text.bodyMedium?.copyWith(
+              color: md.muted,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -639,6 +1300,7 @@ class MyShareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final md = context.matchDay;
     final outings = context.watch<OutingsProvider>();
     final split = splitBill(outings.byId(outing.id).bill);
     final Money myShare = split.shareOf(outing.currentUserId).toPay;
@@ -656,35 +1318,35 @@ class MyShareCard extends StatelessWidget {
     };
 
     return Card(
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () =>
             Navigator.pushNamed(context, Routes.bill, arguments: outing.id),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.all(16),
           child: Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text('YOUR SHARE', style: context.overline()),
+                    const SizedBox(height: 4),
                     Text(
-                      'Your share'.toUpperCase(),
-                      style: context.text.labelSmall,
+                      myShare.format(),
+                      style: context.amountStyle(34).copyWith(height: 1),
                     ),
-                    const SizedBox(height: 2),
-                    AmountText(
-                      myShare,
-                      size: 24,
-                      color: context.colors.primary,
+                    const SizedBox(height: 4),
+                    Text(
+                      note,
+                      style: context.text.bodyMedium?.copyWith(color: md.muted),
                     ),
-                    const SizedBox(height: 2),
-                    Text(note, style: context.text.bodySmall),
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Icon(Icons.chevron_right, color: context.colors.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right, color: md.muted),
             ],
           ),
         ),

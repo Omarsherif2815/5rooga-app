@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5rooga profile, friends, rewards</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../assets/5rooga-v4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600;700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#2E6A4F}a:hover{color:#22533D}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--sbl)}.stats div{padding:10px 12px;display:flex;flex-direction:column;gap:2px}.stats div+div{border-left:1px solid var(--sbl)}.stats b{font:700 26px/1 'Barlow Condensed'}.hist{display:grid;grid-template-columns:54px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.hist:last-child{border-bottom:0}.hist .dd{font:700 14px 'Barlow Condensed';color:var(--mu);text-transform:uppercase}</style>
+</helmet>
+<div class="board" style="width:2238px;height:1920px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><div class="trow">
+
+<div class="col"><div class="lab"><b>20</b>Profile — player card <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="body" style="padding-top:20px;gap:12px">
+    <div class="sboard">
+      <div class="sbh"><span>Player since Mar 2025</span><b>@youssef.k</b></div>
+      <div class="rowf" style="gap:16px;padding:16px 14px"><span class="av xl c-you" style="box-shadow:0 0 0 3px var(--amb)">Y</span><div class="stack g4"><span class="ttl" style="font-size:36px">Youssef<br>Kamal</span><span class="xs mu">Kit colour · blue</span></div></div>
+      <div class="stats"><div><span class="ov" style="color:var(--sbmu)">Outings</span><b>14</b></div><div><span class="ov" style="color:var(--sbmu)">Friends</span><b>4</b></div><div><span class="ov" style="color:var(--sbmu)">Points</span><b style="color:var(--amb)">240</b></div></div>
+    </div>
+    <div class="group">
+      <a href="#" class="row" style="min-height:48px"><span class="ms br-t" aria-hidden="true">edit</span><span class="grow">Edit profile</span><span class="ms mu" aria-hidden="true">chevron_right</span></a>
+      <a href="#" class="row" style="min-height:48px"><span class="ms br-t" aria-hidden="true">key</span><span class="grow">Change password</span><span class="ms mu" aria-hidden="true">chevron_right</span></a>
+      <a href="#" class="row" style="min-height:48px"><span class="ms br-t" aria-hidden="true">groups</span><span class="grow">Friends</span><span class="st" style="background:var(--amb);color:#15202B">2 requests</span><span class="ms mu" aria-hidden="true">chevron_right</span></a>
+      <a href="#" class="row" style="min-height:48px"><span class="ms br-t" aria-hidden="true">military_tech</span><span class="grow">Rewards · 20 EGP off ready</span><span class="ms mu" aria-hidden="true">chevron_right</span></a>
+    </div>
+    <div class="card stack g8" style="padding:12px 14px"><span class="flab">Theme</span><div class="seg" role="radiogroup" aria-label="Theme"><button role="radio" aria-checked="false"><span class="ms s" aria-hidden="true">light_mode</span>Light</button><button role="radio" aria-checked="false"><span class="ms s" aria-hidden="true">dark_mode</span>Dark</button><button class="on" role="radio" aria-checked="true">System</button></div></div>
+    <div class="group">
+      <a href="#" class="row" style="min-height:46px"><span class="ms br-t" aria-hidden="true">info</span><span class="grow">About</span><span class="num mu">v2.0.0</span></a>
+      <button class="row" style="min-height:46px;color:var(--er)"><span class="ms" aria-hidden="true">logout</span><span class="grow">Sign out</span></button>
+    </div>
+  </div>
+  <nav class="nav" aria-label="Main"><a href="#"><span class="ms" aria-hidden="true">home</span>Home</a><a href="#"><span class="ms" aria-hidden="true">explore</span>Explore</a><a href="#"><span class="ms" aria-hidden="true">stadium</span>Outings</a><a class="on" href="#"><span class="ms f" aria-hidden="true">person</span>Profile</a></nav>
+</div></div>
+
+<div class="col"><div class="lab"><b>21</b>Edit profile <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><h1 class="ttl grow">Edit profile</h1></div>
+  <div class="body" style="gap:13px">
+    <div class="rowf" style="gap:16px"><span class="av xl c-you">Y<button class="badge" aria-label="Change photo" style="width:34px;height:34px;background:var(--amb);color:#15202B;border:0;--bb:var(--bg)"><span class="ms s" aria-hidden="true">photo_camera</span></button></span><span class="sm mu">Your kit colour is blue. Friends see it on your avatar, votes and bill slice.</span></div>
+    <div class="fld"><label for="p1">Name</label><div class="in"><input id="p1" value="Youssef Kamal"></div></div>
+    <div class="fld"><label for="p2">Username</label><div class="in"><span class="mu">@</span><input id="p2" value="youssef.k"></div></div>
+    <div class="fld"><label for="p3">Mobile number</label><div class="in"><span class="num mu">+20</span><input id="p3" class="num" value="0101 234 5678"></div></div>
+    <div class="sect"><span class="flab">Favourite places</span><div class="rowf" style="flex-wrap:wrap"><button class="fc on"><span class="ms s" aria-hidden="true">check</span>Café Nile</button><button class="fc on"><span class="ms s" aria-hidden="true">check</span>Smash Padel</button><button class="fc"><span class="ms s" aria-hidden="true">add</span>Add</button></div></div>
+    <div class="fld"><label for="p4">Dietary notes</label><div class="in"><textarea id="p4" rows="2">Allergic to peanuts. No spicy food, please.</textarea></div></div>
+  </div>
+  <div class="bar"><button class="btn bp w">Save changes</button></div>
+</div></div>
+
+<div class="col"><div class="lab"><b>21</b>Change password — error <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><h1 class="ttl grow">Change password</h1></div>
+  <div class="body" style="gap:16px">
+    <div class="fld"><label for="q1">Current password</label><div class="in"><input id="q1" type="password" value="nightout26"><button class="ib" aria-label="Show password"><span class="ms" aria-hidden="true">visibility</span></button></div></div>
+    <div class="fld"><label for="q2">New password</label><div class="in"><input id="q2" type="password" value="rooftop-2026"><button class="ib" aria-label="Show password"><span class="ms" aria-hidden="true">visibility</span></button></div>
+      <ul class="stack g4 xs" style="margin:4px 0 0;padding:0;list-style:none"><li class="ok-t rowf" style="gap:6px"><span class="ms xs" aria-hidden="true">check_circle</span>At least 8 characters</li><li class="ok-t rowf" style="gap:6px"><span class="ms xs" aria-hidden="true">check_circle</span>Different from your current one</li></ul></div>
+    <div class="fld"><label for="q3">Confirm new password</label><div class="in bad"><input id="q3" type="password" value="rooftop-2025"><span class="ms s er-t" aria-hidden="true" style="margin-right:10px">error</span></div><span class="sm er-t">Doesn’t match the new password</span></div>
+    <p class="xs mu" style="margin:0">You’ll stay signed in here. Other devices will be signed out.</p>
+  </div>
+  <div class="bar"><button class="btn bp w">Update password</button></div>
+</div></div>
+
+<div class="col"><div class="lab"><b>22</b>Friends — your squad <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><h1 class="ttl grow">Your squad</h1></div>
+  <div class="body" style="gap:12px">
+    <div class="in on"><span class="ms mu" aria-hidden="true">person_search</span><input aria-label="Add a friend by name or username" value="mar"></div>
+    <div class="group">
+      <div class="row" style="min-height:48px"><span class="av s c-mariam">M</span><div class="grow stack"><span><b>Mar</b>iam Fawzy</span><span class="num xs mu">@mariam.f</span></div><span class="xs mu">Friend</span></div>
+      <div class="row" style="min-height:48px"><span class="av s c-n">M</span><div class="grow stack"><span><b>Mar</b>wan Saleh</span><span class="num xs mu">@marwan.s</span></div><button class="btn sm btint">Add</button></div>
+    </div>
+    <div class="sboard">
+      <div class="sbh"><span>Friend requests</span><b>2 new</b></div>
+      <div class="sbr"><span class="av c-n">N</span><div class="grow stack"><span class="nm" style="font-size:18px">Nour Hassan</span><span class="xs mu">@nour.h · 2 mutual</span></div><button class="ib sbb" aria-label="Decline Nour"><span class="ms" aria-hidden="true">close</span></button><button class="btn sm ba">Accept</button></div>
+      <div class="sbr"><span class="av c-n">K</span><div class="grow stack"><span class="nm" style="font-size:18px">Karim Adel</span><span class="xs mu">@karim.adel</span></div><button class="ib sbb" aria-label="Decline Karim"><span class="ms" aria-hidden="true">close</span></button><button class="btn sm ba">Accept</button></div>
+    </div>
+    <div class="sect g4"><span class="ov">Squad · 4</span><div class="group">
+      <div class="row" style="min-height:48px"><span class="av s c-sara">S</span><div class="grow stack"><span>Sara Adel</span><span class="num xs mu">@sara.adel</span></div><button class="ib" aria-label="More for Sara: remove or block"><span class="ms" aria-hidden="true">more_vert</span></button></div>
+      <div class="row" style="min-height:48px;position:relative"><span class="av s c-ali">A</span><div class="grow stack"><span>Ali Mostafa</span><span class="num xs mu">@ali.m</span></div><button class="ib" aria-label="More for Ali: remove or block" style="background:var(--s2)"><span class="ms" aria-hidden="true">more_vert</span></button>
+        <div style="position:absolute;right:0;top:46px;background:var(--s1);border:1px solid var(--line);border-radius:14px;width:190px;z-index:2;padding:4px 0;box-shadow:0 10px 24px rgba(10,15,20,.2)">
+          <button class="row" style="min-height:48px;padding:0 14px;border:0"><span class="ms s" aria-hidden="true">person_remove</span>Remove friend</button>
+          <button class="row" style="min-height:48px;padding:0 14px;border:0;color:var(--er)"><span class="ms s" aria-hidden="true">block</span>Block Ali</button>
+        </div></div>
+      <div class="row" style="min-height:48px"><span class="av s c-omar">O</span><div class="grow stack"><span>Omar Hany</span><span class="num xs mu">@omarhany</span></div><button class="ib" aria-label="More for Omar: remove or block"><span class="ms" aria-hidden="true">more_vert</span></button></div>
+    </div></div>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>23</b>Rewards — season points <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><h1 class="ttl grow">Rewards</h1></div>
+  <div class="body" style="gap:12px">
+    <div class="sboard">
+      <div class="sbh"><span>Season points</span><b>20 EGP off ready</b></div>
+      <div style="padding:14px;display:flex;flex-direction:column;gap:10px"><span class="flip l"><i>2</i><i>4</i><i>0</i><span class="u">PTS</span></span><div class="meter"><i style="width:40%"></i></div><span class="xs mu">60 more points for the next 10 EGP</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+      <div class="card stack g4" style="padding:12px"><span class="num am-t" style="font-size:20px;font-weight:700">1 PT</span><span class="xs mu">per 10 EGP paid by card</span></div>
+      <div class="card stack g4" style="padding:12px"><span class="num am-t" style="font-size:20px;font-weight:700">100 PTS</span><span class="xs mu">= 10 EGP off</span></div>
+      <div class="card stack g4" style="padding:12px"><span class="num am-t" style="font-size:20px;font-weight:700">ANY BILL</span><span class="xs mu">use them when you pay</span></div>
+    </div>
+    <div class="sect g4"><span class="ov">History</span><div class="group">
+      <div class="hist"><span class="dd">02 Nov</span><div class="stack"><span>Study break</span><span class="xs mu">Paid 540 EGP by card</span></div><span class="num am-t" style="font-size:18px;font-weight:700">+54</span></div>
+      <div class="hist"><span class="dd">25 Oct</span><div class="stack"><span>Coffee with Sara</span><span class="xs mu">Paid 310 EGP by card</span></div><span class="num am-t" style="font-size:18px;font-weight:700">+31</span></div>
+      <div class="hist"><span class="dd">18 Oct</span><div class="stack"><span>Used · Strike night</span><span class="xs mu">10 EGP off</span></div><span class="num" style="font-size:18px;font-weight:700">−100</span></div>
+      <div class="hist"><span class="dd">18 Oct</span><div class="stack"><span>Strike night</span><span class="xs mu">Paid 220 EGP by card</span></div><span class="num am-t" style="font-size:18px;font-weight:700">+22</span></div>
+      <div class="hist"><span class="dd">03 Oct</span><div class="stack"><span>Graduation dinner</span><span class="xs mu">Paid 2,330 EGP by card</span></div><span class="num am-t" style="font-size:18px;font-weight:700">+233</span></div>
+    </div></div>
+  </div>
+</div></div>
+
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2238,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return { themes: [{ name: 'Light', cls: '' }, { name: 'Dark', cls: 'dark' }] }; }
+}
+</script>
+</body>
+</html>

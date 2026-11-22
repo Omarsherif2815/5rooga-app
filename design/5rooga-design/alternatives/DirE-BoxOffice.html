@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Direction E Box Office</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>
+body{margin:0}a{color:inherit}
+.bo{--bg:#F4EFE8;--s1:#FFFFFF;--tx:#1E1518;--mu:#625759;--line:#E4DBD2;--br:#7A2E3A;--onbr:#FFFFFF;--brt:#F1E0E2;--mq:#1E1418;--onm:#F7EFE3;--mmu:#BBAAA4;--ml:rgba(247,239,227,.1);--bulb:#F5E3BC;--but:#E8B04A;--ok:#2D7448;--okt:#DFEEE3;--wa:#8F590C;--wat:#F6E6CB;--er:#A8382C;--ert:#F5DEDA;--paper:#FFFFFF}
+.bo.dark{--bg:#110D0E;--s1:#1C1517;--tx:#F2EAE2;--mu:#B2A6A2;--line:#2E2427;--br:#E08A97;--onbr:#23090E;--brt:#3A1E24;--mq:#0A0708;--onm:#F2EAE2;--mmu:#A8998F;--ml:rgba(242,234,226,.08);--ok:#7DC593;--okt:#17301F;--wa:#E5A957;--wat:#352918;--er:#EF8B7E;--ert:#3A211E;--paper:#F4EFE8}
+*{box-sizing:border-box}
+.board{width:1800px;height:1920px;background:#DCD3CA;padding:48px;display:flex;flex-direction:column;gap:56px;font-family:'DM Sans',sans-serif}
+.trow{display:flex;gap:48px}
+.col{display:flex;flex-direction:column;gap:12px;width:390px}
+.lab{font:400 18px 'Bebas Neue';letter-spacing:.06em;color:#1E1518;height:28px;display:flex;align-items:center;gap:10px}
+.lab b{background:#7A2E3A;color:#fff;padding:1px 9px;border-radius:4px;font-weight:400}.lab i{font-style:normal;background:#fff;padding:1px 9px;border-radius:4px}
+.ph{width:390px;height:844px;border-radius:34px;overflow:hidden;position:relative;display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:400 15px/1.45 'DM Sans',sans-serif;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.bb{font-family:'Bebas Neue',sans-serif;font-weight:400;letter-spacing:.03em;line-height:.95}
+.top{display:flex;align-items:center;gap:6px;padding:12px 8px 6px 20px;min-height:64px;flex:none}.top.b{padding-left:4px}
+.ov{font:600 11px 'DM Sans';letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.body{flex:1;min-height:0;overflow:hidden;padding:0 20px 14px;display:flex;flex-direction:column;gap:14px}
+.mu{color:var(--mu)}.sm{font-size:13px}.xs{font-size:12px}
+.num{font-variant-numeric:tabular-nums}
+.ms{font-family:'Material Symbols Rounded';font-size:24px;line-height:1;font-feature-settings:'liga';font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;display:inline-block;flex:none;font-style:normal}
+.ms.s{font-size:20px}
+.ib{width:48px;height:48px;display:grid;place-items:center;border:0;background:none;color:inherit;border-radius:50%;flex:none}
+.btn{height:52px;padding:0 22px;border:0;border-radius:12px;font:400 22px 'Bebas Neue';letter-spacing:.08em;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none}
+.bm{background:var(--br);color:var(--onbr)}.by{background:var(--but);color:#1E1518}.bo2{background:var(--s1);color:var(--tx);box-shadow:inset 0 0 0 1.5px var(--tx)}.bml{background:var(--ml);color:var(--onm);box-shadow:inset 0 0 0 1px rgba(247,239,227,.25)}
+.w{width:100%}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:700 14px 'DM Sans';color:#1E1518;flex:none}
+.av.s{width:28px;height:28px;font-size:11px}
+.c-y{background:#8EB0DA}.c-s{background:#E39FA8}.c-o{background:#B4A4DC}.c-a{background:#9CC796}.c-m{background:#E6BF88}
+.stk{display:flex}.stk .av{margin-left:-7px;box-shadow:0 0 0 2px var(--ring,var(--s1))}.stk .av:first-child{margin-left:0}
+.mq{background:var(--mq);color:var(--onm);border-radius:18px;position:relative;padding:22px 16px}
+.mq .mu{color:var(--mmu)}
+.mq::before,.mq::after{content:"";position:absolute;left:12px;right:12px;height:8px;background:radial-gradient(circle,var(--bulb) 2.6px,transparent 3px) 0 0/14px 8px repeat-x}
+.mq::before{top:7px}.mq::after{bottom:7px}
+.lb{display:flex;flex-wrap:wrap;gap:3px}
+.lb i{font-style:normal;background:#2B2124;color:#F7EFE3;font:400 30px/1 'Bebas Neue';padding:6px 5px 3px;border-radius:3px;min-width:22px;text-align:center;box-shadow:inset 0 -2px 0 rgba(0,0,0,.4)}
+.lb i.sp{background:none;box-shadow:none;min-width:10px}
+.st{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 9px 0 7px;border-radius:6px;font:400 15px/1 'Bebas Neue';letter-spacing:.08em;flex:none}
+.st .ms{font-size:15px}
+.k-m{background:var(--br);color:var(--onbr)}.k-y{background:var(--but);color:#1E1518}.k-ok{background:var(--okt);color:var(--ok)}.k-wa{background:var(--wat);color:var(--wa)}.k-er{background:var(--ert);color:var(--er)}.k-mu{box-shadow:inset 0 0 0 1.5px var(--tx)}.k-l{background:var(--ml);color:var(--onm)}
+.card{background:var(--s1);border-radius:16px;padding:14px;border:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);height:70px;background:var(--mq);flex:none;margin-top:auto}
+.nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:400 15px 'Bebas Neue';letter-spacing:.08em;text-decoration:none;color:var(--mmu)}
+.nav a.on{color:var(--but)}
+.admit{display:grid;grid-template-columns:1fr 70px;background:var(--br);color:var(--onbr);border-radius:12px;position:relative;overflow:hidden}
+.admit::before,.admit::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:var(--bg);top:50%;margin-top:-10px}
+.admit::before{left:-10px}.admit::after{right:-10px}
+.admit .stb{border-left:2px dashed rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center}
+.admit .stb span{transform:rotate(-90deg);font:400 20px 'Bebas Neue';letter-spacing:.14em;white-space:nowrap}
+.film{height:46px;background:var(--mq);border-radius:8px;display:flex;align-items:center;gap:4px;padding:0 8px;position:relative}
+.film::before,.film::after{content:"";position:absolute;left:6px;right:6px;height:5px;background:radial-gradient(circle,var(--bg) 1.8px,transparent 2.2px) 0 0/10px 5px repeat-x}
+.film::before{top:3px}.film::after{bottom:3px}
+.film b{flex:1;height:20px;border-radius:2px;background:rgba(255,255,255,.12);display:grid;place-items:center;font:400 13px 'Bebas Neue';letter-spacing:.08em;color:var(--mmu)}
+.film b.d{background:var(--br);color:var(--onbr)}.film b.n{background:var(--but);color:#1E1518}
+.screen{height:14px;border-radius:50% 50% 0 0/100% 100% 0 0;border-top:4px solid var(--but);margin:0 30px}
+.seat{width:58px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.seat .s{width:50px;height:48px;border-radius:14px 14px 6px 6px;display:grid;place-items:center;font:700 18px 'DM Sans';color:#1E1518;position:relative}
+.seat .s::after{content:"";position:absolute;bottom:-6px;left:4px;right:4px;height:6px;border-radius:0 0 4px 4px;background:rgba(0,0,0,.2)}
+.seat .e{background:var(--line);color:var(--mu)}
+.rc{background:var(--paper);color:#1E1518;border-radius:12px 12px 0 0;padding:14px}
+.rl{display:flex;justify-content:space-between;padding:6px 0;font-size:15px;border-bottom:1px dotted #D9CFC6}
+.zz{height:12px;background:radial-gradient(circle at 8px 12px,var(--bg) 6px,var(--paper) 6.5px) 0 0/16px 12px repeat-x}
+.split{display:flex;height:36px;gap:3px}.split div{display:flex;align-items:center;padding:0 8px;font:700 12px 'DM Sans';color:#1E1518;border-radius:6px;white-space:nowrap}
+.poster{border-radius:10px;height:150px;padding:10px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;position:relative;overflow:hidden}
+</style>
+</helmet>
+<div class="board">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><div class="trow">
+
+<div class="col"><div class="lab"><b>E</b>Home — now showing <i>{{t.name}}</i></div>
+<div class="ph bo {{t.cls}}">
+  <div class="top"><div style="flex:1"><span class="ov">Good evening</span><h1 class="bb" style="font-size:38px;margin:0">Youssef</h1></div><button class="ib" aria-label="Notifications, 3 new" style="background:var(--s1);border:1px solid var(--line)"><span class="ms">notifications</span></button></div>
+  <div class="body">
+    <a href="#" class="mq" style="text-decoration:none;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between"><span class="bb" style="font-size:18px;letter-spacing:.2em;color:var(--but)">Now showing</span><span class="st k-l">Ordering</span></div>
+      <div class="lb" aria-label="Friday dinner"><i>F</i><i>R</i><i>I</i><i>D</i><i>A</i><i>Y</i><i class="sp"></i><i>D</i><i>I</i><i>N</i><i>N</i><i>E</i><i>R</i></div>
+      <span class="sm mu">Café Nile, Zamalek · Thu 12 Nov · 8:00 PM</span>
+      <div style="display:flex;justify-content:space-between;align-items:center"><div class="stk" style="--ring:var(--mq)"><span class="av s c-y">Y</span><span class="av s c-s">S</span><span class="av s c-o">O</span><span class="av s c-a">A</span></div><span class="bb" style="font-size:18px;color:var(--but);letter-spacing:.1em">Pick your dishes →</span></div>
+    </a>
+    <div class="admit"><div style="padding:14px 18px;display:flex;flex-direction:column;gap:6px"><span class="xs" style="opacity:.85;letter-spacing:.12em;text-transform:uppercase;font-weight:600">Invite from Mariam</span><span class="bb" style="font-size:30px">Bowling night</span><span class="xs" style="opacity:.85">Strike Alley Maadi · Sat 6:00 PM</span><div style="display:flex;gap:8px;margin-top:4px"><button class="btn" style="height:42px;background:rgba(255,255,255,.18);color:var(--onbr);font-size:18px">Decline</button><button class="btn by" style="height:42px;font-size:18px">Join</button></div></div><div class="stb"><span>Admit one</span></div></div>
+    <div class="ov">Coming soon</div>
+    <div class="card" style="padding:4px 14px">
+      <a href="#" class="row" style="text-decoration:none"><span class="bb" style="font-size:28px;width:34px;color:var(--br)">15</span><div style="flex:1"><div style="font-weight:700">Padel doubles</div><div class="xs mu">Sun 9:00 PM · vote 3–1</div></div><span class="st k-y">Voting</span></a>
+      <div class="row"><span class="ms" style="color:var(--but)">local_activity</span><div style="flex:1"><div style="font-weight:700">240 points</div><div class="xs mu">20 EGP off your next bill</div></div></div>
+    </div>
+  </div>
+  <nav class="nav"><a class="on" href="#"><span class="ms">home</span>Home</a><a href="#"><span class="ms">explore</span>Explore</a><a href="#"><span class="ms">theaters</span>Outings</a><a href="#"><span class="ms">person</span>Profile</a></nav>
+</div></div>
+
+<div class="col"><div class="lab"><b>E</b>Vote — pick tonight's feature <i>{{t.name}}</i></div>
+<div class="ph bo {{t.cls}}">
+  <div class="top b"><button class="ib" aria-label="Back"><span class="ms">arrow_back</span></button><div style="flex:1"><span class="ov">Padel doubles · Sun 9:00 PM</span><h1 class="bb" style="font-size:34px;margin:0">Pick tonight’s feature</h1></div></div>
+  <div class="body">
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:center"><div class="poster w" style="background:#2F6B4F;box-shadow:0 0 0 3px var(--but)"><span class="st k-y" style="position:absolute;top:8px;left:8px">Leading</span><span class="bb" style="font-size:22px">Smash<br>Padel</span><span class="xs" style="opacity:.85">0.8 km · ≈150</span></div><span class="bb" style="font-size:40px;color:var(--br)">3</span><div class="stk"><span class="av s c-s">S</span><span class="av s c-a">A</span><span class="av s c-y">Y</span></div></div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:center"><div class="poster w" style="background:#5A3E7A"><span class="bb" style="font-size:22px">Puzzle<br>Box</span><span class="xs" style="opacity:.85">Dokki · ≈250</span></div><span class="bb" style="font-size:40px">1</span><span class="av s c-o">O</span></div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:center"><div class="poster w" style="background:#2E4F86"><span class="bb" style="font-size:22px">Strike<br>Alley</span><span class="xs" style="opacity:.85">Maadi · ≈220</span></div><span class="bb mu" style="font-size:40px">0</span><span class="xs mu" style="height:28px;display:flex;align-items:center">no votes</span></div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div><div class="bb" style="font-size:26px">Zamalek Smash Padel</div><div class="xs mu">One court split four ways · 150 EGP each</div></div></div>
+      <div class="xs mu">Sara, Ali and you picked this. Sara closes the vote Fri 6:00 PM · 4 of 4 voted.</div>
+      <button class="btn bm w"><span class="ms s">check</span>Your vote</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn bo2" style="font-size:18px">Vote Puzzle Box</button><button class="btn bo2" style="font-size:18px">Vote Strike Alley</button></div>
+    </div>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>E</b>Outing details — your row <i>{{t.name}}</i></div>
+<div class="ph bo {{t.cls}}">
+  <div class="mq" style="border-radius:0;padding:4px 20px 26px;display:flex;flex-direction:column;gap:6px">
+    <div style="display:flex;align-items:center;margin:8px -12px 0 -16px"><button class="ib" aria-label="Back"><span class="ms">arrow_back</span></button><span style="flex:1"></span><span class="st k-l">Ordering</span><button class="ib" aria-label="Share"><span class="ms">ios_share</span></button></div>
+    <span class="xs mu" style="letter-spacing:.14em;text-transform:uppercase;font-weight:600">Café Nile · Thu 12 Nov · 8:00 PM</span>
+    <h1 class="bb" style="font-size:52px;margin:0;color:var(--onm)">Friday dinner</h1>
+  </div>
+  <div class="body" style="padding-top:14px;gap:12px">
+    <div class="film" aria-label="Reel 2 of 5, Order"><b class="d">Vote</b><b class="n">Order</b><b>Deposit</b><b>Booked</b><b>Bill</b></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px;align-items:center;padding:14px 10px 16px">
+      <div class="screen w"></div><span class="ov" style="margin-top:-8px">Screen · Table T7</span>
+      <div style="display:flex;gap:6px;justify-content:center">
+        <div class="seat"><span class="s c-y">Y</span><span class="xs" style="font-weight:700">A1 · You</span><span class="st k-wa" style="font-size:12px">Not ordered</span></div>
+        <div class="seat"><span class="s c-s">S</span><span class="xs" style="font-weight:700">A2 · Sara</span><span class="st k-ok" style="font-size:12px">Ordered</span></div>
+        <div class="seat"><span class="s c-o">O</span><span class="xs" style="font-weight:700">A3 · Omar</span><span class="st k-ok" style="font-size:12px">Ordered</span></div>
+        <div class="seat"><span class="s c-a">A</span><span class="xs" style="font-weight:700">A4 · Ali</span><span class="st k-ok" style="font-size:12px">Ordered</span></div>
+        <div class="seat"><span class="s e"><span class="ms s">add</span></span><span class="xs mu">A5 · free</span></div>
+      </div>
+    </div>
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--brt);border-color:var(--brt)"><div><div class="bb" style="font-size:22px;color:var(--br)">Your turn</div><div class="sm">You’re the last one before the booking goes out.</div></div></div>
+    <button class="btn bm w" style="margin-top:auto">Open the menu</button>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>E</b>Bill — box office receipt <i>{{t.name}}</i></div>
+<div class="ph bo {{t.cls}}">
+  <div class="top b"><button class="ib" aria-label="Back"><span class="ms">arrow_back</span></button><div style="flex:1"><span class="ov">Friday dinner · Café Nile</span><h1 class="bb" style="font-size:34px;margin:0">The bill</h1></div><span class="st k-wa" style="margin-right:12px">Bill open</span></div>
+  <div class="body" style="gap:0">
+    <div class="mq" style="border-radius:16px 16px 0 0;padding:20px 16px 18px"><div style="display:flex;justify-content:space-between;align-items:flex-end"><span class="ov" style="color:var(--mmu)">Left to pay</span><span class="bb num" style="font-size:58px;color:var(--but)">2,333 <span style="font-size:24px;color:var(--onm)">EGP</span></span></div></div>
+    <div class="rc" style="border-radius:0">
+      <div class="num">
+        <div class="rl"><span>Subtotal · 14 items</span><span>2,140 EGP</span></div>
+        <div class="rl"><span>Service 12%</span><span>257 EGP</span></div>
+        <div class="rl"><span>VAT 14%</span><span>336 EGP</span></div>
+        <div class="rl"><span>Deposits paid</span><span>−400 EGP</span></div>
+      </div>
+      <div class="split" style="margin-top:10px"><div class="c-a" style="flex:908">A 908</div><div class="c-y" style="flex:780">Y 780</div><div class="c-s" style="flex:645">S 645</div></div>
+    </div><div class="zz"></div>
+    <div class="card num" style="padding:2px 14px;margin-top:10px">
+      <div class="row" style="min-height:46px"><span class="av s c-y">Y</span><span style="flex:1;font-weight:700">A1 · You</span><span class="st k-mu">Not paid</span><span style="width:40px;text-align:right;font-weight:700">780</span></div>
+      <div class="row" style="min-height:46px"><span class="av s c-s">S</span><span style="flex:1">A2 · Sara</span><span class="st k-wa">Cash pending</span><span style="width:40px;text-align:right;font-weight:700">645</span></div>
+      <div class="row" style="min-height:46px"><span class="av s c-o">O</span><span style="flex:1">A3 · Omar</span><span class="st k-y">Birthday</span><span style="width:40px;text-align:right;font-weight:700">0</span></div>
+      <div class="row" style="min-height:46px"><span class="av s c-a">A</span><span style="flex:1">A4 · Ali</span><span class="st k-ok">Paid by card</span><span style="width:40px;text-align:right;font-weight:700">908</span></div>
+    </div>
+    <button class="btn by w" style="margin-top:auto">Pay my share · 780 EGP</button>
+  </div>
+</div></div>
+
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return { themes: [{ name: 'Light', cls: '' }, { name: 'Dark', cls: 'dark' }] }; }
+}
+</script>
+</body>
+</html>

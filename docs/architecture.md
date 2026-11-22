@@ -632,7 +632,7 @@ Shared files in `backend/`:
 | `lib/http.js` | `handle(fn)`: POST only (405), JSON body, errors as `{ "error": "CODE", "message": "..." }` |
 | `lib/points.js` | port of `points.dart`: `pointsEarned(piastres) = floor(piastres / 1000)`; `discountFor(points) = points / 100 * 1000`; `redeemable(share, balance)` |
 | `lib/outingFlow.js` | `goingIds(outing)`, `awaitedIds(outing)` (members − declined, like `Outing.awaitedIds`), `allDepositsPaid(outing)` (**over `awaitedIds`**, so a pending invitee holds the automatic step up, as in the app), `allSettled(outing)` |
-| `lib/gemini.js` | `askJson(prompt, schema)` with `@google/genai`, models `GEMINI_MODEL` (if set), then `gemini-2.5-flash` (or the model picked earlier); on a 404 it calls `models.list`, picks the newest "flash" model with `generateContent`, keeps it in memory and retries once; logs which answered; still 404 → 502 `AI_NO_MODEL`, `responseMimeType: "application/json"`, `responseSchema`, `temperature: 0`, 15 s timeout |
+| `lib/gemini.js` | `askJson(prompt, schema)` with `@google/genai`, models `GEMINI_MODEL` (if set), the model picked earlier, `gemini-flash-latest`, then `gemini-2.5-flash`, with thinking off or minimal; on a 404 it calls `models.list`, picks the newest "flash" model with `generateContent`, keeps it in memory and retries once; logs which answered; still 404 → 502 `AI_NO_MODEL`, `responseMimeType: "application/json"`, `responseSchema`, `temperature: 0`, 25 s timeout (Vercel `maxDuration` 30 s in `backend/vercel.json`) |
 | `lib/notify.js` | event table, recipients, inbox writes, FCM send, dead-token cleanup |
 | `test/*.test.js` | `node --test`, pure functions only |
 

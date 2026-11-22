@@ -148,7 +148,14 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Edit profile', style: context.text.titleMedium),
+              Semantics(
+                header: true,
+                child: Text(
+                  'EDIT PROFILE',
+                  semanticsLabel: 'Edit profile',
+                  style: context.text.headlineMedium,
+                ),
+              ),
               gap,
               TextFormField(
                 controller: _name,
@@ -157,7 +164,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                 textInputAction: TextInputAction.next,
                 validator: validateName,
                 decoration: InputDecoration(
-                  labelText: 'Your name',
+                  labelText: 'Name',
                   helperText:
                       'Shown on your profile and in new outings you organize.',
                   errorText: _error,
@@ -196,12 +203,17 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                Text('Favourite places', style: context.text.titleSmall),
+                Text(
+                  'Favourite places',
+                  style: context.text.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   'Helps the AI suggest places you like.',
                   style: context.text.bodySmall?.copyWith(
-                    color: context.colors.onSurfaceVariant,
+                    color: context.matchDay.muted,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -210,8 +222,8 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                   runSpacing: AppSpacing.sm,
                   children: [
                     for (final kind in VenueKind.values)
-                      FilterChip(
-                        label: Text(kind.label),
+                      _PlaceChip(
+                        label: kind.label,
                         selected: _favourites.contains(kind.name),
                         onSelected: _busy
                             ? null
@@ -228,11 +240,13 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                   controller: _diet,
                   enabled: !_busy,
                   maxLength: maxNoteLength,
+                  minLines: 2,
+                  maxLines: 3,
                   textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.done,
                   decoration: const InputDecoration(
-                    labelText: 'Dietary notes (optional)',
-                    hintText: 'Vegetarian, no pork',
+                    labelText: 'Dietary notes',
+                    hintText: 'Allergic to peanuts. No spicy food, please.',
                   ),
                 ),
               ],
@@ -242,12 +256,49 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                   minimumSize: const Size.fromHeight(52),
                 ),
                 onPressed: _busy ? null : _save,
-                child: Text(_busy ? 'Saving…' : 'Save'),
+                child: Text(_busy ? 'Saving…' : 'Save changes'),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A favourite kind of place: navy with amber text and a check when picked
+/// (the design's filter chip), outlined otherwise.
+class _PlaceChip extends StatelessWidget {
+  const _PlaceChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final ValueChanged<bool>? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    return FilterChip(
+      label: Text(label.toUpperCase(), semanticsLabel: label),
+      labelStyle: context
+          .amountStyle(
+            14,
+            color: selected ? md.amber : context.colors.onSurface,
+            weight: FontWeight.w600,
+          )
+          .copyWith(letterSpacing: 14 * .06),
+      selected: selected,
+      onSelected: onSelected,
+      showCheckmark: true,
+      checkmarkColor: md.amber,
+      selectedColor: md.scoreboard,
+      backgroundColor: context.colors.surfaceContainerLowest,
+      side: BorderSide(color: selected ? md.scoreboard : md.line, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     );
   }
 }
@@ -266,12 +317,15 @@ class _ReadOnly extends StatelessWidget {
       children: [
         Text(
           label,
-          style: context.text.bodySmall?.copyWith(
-            color: context.colors.onSurfaceVariant,
-          ),
+          style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: AppSpacing.xs),
-        Text(value, style: context.text.bodyLarge),
+        Text(
+          value,
+          style: context.text.bodyLarge?.copyWith(
+            color: context.matchDay.muted,
+          ),
+        ),
       ],
     );
   }

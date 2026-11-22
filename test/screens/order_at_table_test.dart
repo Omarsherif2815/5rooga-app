@@ -118,10 +118,10 @@ void main() {
       // Booked: the outing offers ordering at the table.
       await tapText(tester, 'Add to the bill');
       expect(find.text('Friday dinner · add to the bill'), findsOneWidget);
-      expect(find.textContaining('2 items'), findsOneWidget);
-      await tapText(tester, 'Fries');
+      expect(find.bySemanticsLabel(RegExp('^2 items')), findsOneWidget);
+      await tapText(tester, 'FRIES');
       await tapText(tester, 'Add for me');
-      expect(find.textContaining('3 items'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^3 items')), findsOneWidget);
 
       // Leave without confirming, then come back: the fries are still
       // there, but not on the bill yet.
@@ -132,14 +132,14 @@ void main() {
         'lemon': 1,
       });
       await tapText(tester, 'Add to the bill');
-      expect(find.textContaining('3 items'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^3 items')), findsOneWidget);
       expect(
         find.text("Your order from last time isn't confirmed yet."),
         findsOneWidget,
       );
 
       // Confirm: the dish joins the bill and the draft is gone.
-      await tapText(tester, 'Review order');
+      await tapText(tester, 'Review');
       await tester.tap(find.widgetWithText(FilledButton, 'Add to the bill'));
       await tester.pumpAndSettle();
       expect(find.text('Added to the bill.'), findsOneWidget);

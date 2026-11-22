@@ -6,10 +6,10 @@ import '../../models/models.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../router.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/edit_profile_sheet.dart'
     show maxNoteLength, validatePhone;
+import '../../widgets/person_avatar.dart';
 import '../../widgets/profile_photo_button.dart';
 import 'auth_widgets.dart';
 
@@ -83,9 +83,35 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     if (mounted) setState(() => _error = message);
   }
 
+  /// The camera badge on the avatar: asks camera or gallery, then uploads
+  /// the photo and says how it went.
+  Future<void> _addPhoto() async {
+    final users = context.read<UserProvider>();
+    final path = await choosePhoto(context, widget.pickPhoto);
+    if (path == null || !mounted) return;
+    String message;
+    try {
+      await users.setPhoto(path);
+      message = 'Profile photo updated.';
+    } on http.ClientException {
+      message = 'No internet connection.';
+    } on Exception {
+      message = "Couldn't upload the photo. Try again.";
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox(height: AppSpacing.lg);
+    const gap = SizedBox(height: 14);
+    final scheme = context.colors;
+    final md = context.matchDay;
+    final chipLabel = context
+        .amountStyle(14, weight: FontWeight.w600)
+        .copyWith(letterSpacing: 14 * .06);
     // Back can't skip this page; Sign out is the way out.
     return PopScope(
       canPop: false,
@@ -93,27 +119,42 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         body: SafeArea(
           child: Form(
             key: _formKey,
-            child: ListView(
-              padding: authPagePadding,
+            child: Column(
               children: [
-                Text(
-                  'Complete your profile',
-                  style: context.text.headlineSmall,
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text('STEP 2 OF 2', style: context.overline()),
+                      ),
+                      AuthLinkButton(
+                        label: 'Sign out',
+                        fontSize: 15,
+                        onPressed: _busy
+                            ? null
+                            : () => signOutAndLeave(context),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Add your mobile number so the places you book can call '
-                  'you on the day, for example if you are running late.',
-                  style: context.text.bodySmall,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextFormField(
+                Expanded(
+                  child: ListView(
+                    padding: authPagePadding,
+                    children: [
+                      const AuthSteps(step: 2),
+                      gap,
+                      const AuthTitle('One more thing'),
+                      gap,
+                      _KitCard(onAddPhoto: _busy ? null : _addPhoto),
+                      gap,
+                      AuthField(
+                        label: 'Mobile number',
+                        extra: TextSpan(
+                          text: ' *',
+                          style: TextStyle(color: md.err),
+                        ),
+                        child: TextFormField(
                           key: const Key('mobile'),
                           controller: _mobile,
                           enabled: !_busy,
@@ -123,44 +164,34 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                             AutofillHints.telephoneNumberNational,
                           ],
                           validator: validatePhone,
-                          decoration: const InputDecoration(
-                            labelText: 'Mobile number',
-                            hintText: '01012345678',
-                            helperText: 'Required. An Egyptian mobile number.',
-                            prefixIcon: Icon(Icons.phone_outlined),
+                          style: context.amountStyle(
+                            17,
+                            weight: FontWeight.w500,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: '0101 234 5678',
+                            prefixIcon: fieldPrefix(context, '+20'),
+                            prefixIconConstraints: fieldPrefixConstraints,
+                            helperText:
+                                'Required. Venues you book with call this on '
+                                'the day. Nobody else sees it.',
+                            helperMaxLines: 3,
+                            errorMaxLines: 3,
                           ),
                         ),
-                        gap,
-                        Text(
-                          'Photo (optional)',
-                          style: context.text.titleSmall,
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: ProfilePhotoButton(
-                            pickPhoto: widget.pickPhoto,
-                          ),
-                        ),
-                        gap,
-                        Text(
-                          'Favourite places (optional)',
-                          style: context.text.titleSmall,
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'Helps the AI suggest places you like.',
-                          style: context.text.bodySmall?.copyWith(
-                            color: context.colors.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: AppSpacing.sm,
+                      ),
+                      gap,
+                      AuthField(
+                        label: 'Favourite places',
+                        extra: optionalNote(context),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
                           children: [
                             for (final kind in VenueKind.values)
-                              FilterChip(
-                                label: Text(kind.label),
+                              _FavouriteChip(
+                                label: kind.label,
+                                style: chipLabel,
                                 selected: _favourites.contains(kind.name),
                                 onSelected: _busy
                                     ? null
@@ -172,46 +203,230 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                               ),
                           ],
                         ),
-                        gap,
-                        TextFormField(
+                      ),
+                      gap,
+                      AuthField(
+                        label: 'Dietary notes',
+                        extra: optionalNote(context),
+                        child: TextFormField(
                           key: const Key('diet'),
                           controller: _diet,
                           enabled: !_busy,
+                          minLines: 2,
+                          maxLines: 4,
                           maxLength: maxNoteLength,
                           textCapitalization: TextCapitalization.sentences,
                           textInputAction: TextInputAction.done,
-                          decoration: const InputDecoration(
-                            labelText: 'Dietary notes (optional)',
-                            hintText: 'Vegetarian, no pork',
+                          decoration: InputDecoration(
+                            hintText: 'Allergic to peanuts. No spicy food.',
+                            hintStyle: TextStyle(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_error != null) ...[
+                        AuthErrorBox(_error!),
+                        const SizedBox(height: 10),
                       ],
-                    ),
+                      AuthSubmitButton(
+                        label: _busy ? 'Saving…' : 'Save and continue',
+                        busy: _busy,
+                        onPressed: _save,
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                if (_error != null) ...[
-                  AuthErrorBox(_error!),
-                  const SizedBox(height: AppSpacing.lg),
-                ],
-                AuthSubmitButton(
-                  label: _busy ? 'Saving…' : 'Save and continue',
-                  busy: _busy,
-                  onPressed: _save,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size.fromHeight(AppSizes.minTouchTarget),
-                  ),
-                  onPressed: _busy ? null : () => signOutAndLeave(context),
-                  child: const Text('Sign out'),
                 ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The navy card with the member's avatar (their kit colour, an amber
+/// ring) and, when photos are set up, an amber camera badge to add one.
+class _KitCard extends StatelessWidget {
+  const _KitCard({required this.onAddPhoto});
+
+  final VoidCallback? onAddPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final users = context.watch<UserProvider?>();
+    final user = users?.user;
+    final name = (user == null || user.name.trim().isEmpty)
+        ? 'You'
+        : user.firstName;
+    final photos = users?.photosEnabled ?? false;
+    final uploading = users?.uploadingPhoto ?? false;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: md.scoreboard,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 92,
+            height: 92,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 4,
+                  top: 4,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: md.amber,
+                      shape: BoxShape.circle,
+                    ),
+                    child: PersonAvatar(
+                      name: name,
+                      colorIndex: 0,
+                      size: 78,
+                      photoUrl: user?.photoUrl,
+                    ),
+                  ),
+                ),
+                if (photos)
+                  PositionedDirectional(
+                    end: -10,
+                    bottom: -10,
+                    child: uploading
+                        ? Semantics(
+                            label: 'Uploading photo',
+                            liveRegion: true,
+                            child: SizedBox.square(
+                              dimension: 48,
+                              child: Center(
+                                child: SizedBox.square(
+                                  dimension: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    color: md.amber,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        : IconButton(
+                            tooltip: user?.photoUrl == null
+                                ? 'Add a photo'
+                                : 'Change photo',
+                            onPressed: onAddPhoto,
+                            style: IconButton.styleFrom(
+                              fixedSize: const Size(48, 48),
+                              padding: const EdgeInsets.all(7),
+                            ),
+                            icon: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: md.amber,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: md.scoreboard,
+                                  width: 2,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.photo_camera_outlined,
+                                size: 18,
+                                color: MatchDayColors.ink,
+                              ),
+                            ),
+                          ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'YOUR KIT COLOUR · BLUE',
+                  semanticsLabel: 'Your kit colour: blue',
+                  style: context.overline(color: md.scoreboardMuted),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  name.toUpperCase(),
+                  semanticsLabel: name,
+                  style: context
+                      .amountStyle(30, color: md.onScoreboard)
+                      .copyWith(height: 1),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Photo is optional',
+                  style: context.text.bodySmall?.copyWith(
+                    color: md.scoreboardMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A favourite place type: navy with amber text and a check when picked,
+/// a card with a "+" otherwise.
+class _FavouriteChip extends StatelessWidget {
+  const _FavouriteChip({
+    required this.label,
+    required this.style,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final TextStyle style;
+  final bool selected;
+  final ValueChanged<bool>? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final scheme = context.colors;
+    final foreground = selected ? md.amber : scheme.onSurface;
+    return FilterChip(
+      showCheckmark: false,
+      selected: selected,
+      onSelected: onSelected,
+      avatar: Icon(
+        selected ? Icons.check : Icons.add,
+        size: 18,
+        color: foreground,
+      ),
+      label: Text(label.toUpperCase(), semanticsLabel: label),
+      labelStyle: style.copyWith(color: foreground),
+      backgroundColor: scheme.surfaceContainerLowest,
+      selectedColor: md.scoreboard,
+      side: BorderSide(
+        color: selected ? md.scoreboard : scheme.outlineVariant,
+        width: 1.5,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     );
   }
 }

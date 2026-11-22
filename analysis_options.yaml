@@ -12,6 +12,8 @@ include: package:flutter_lints/flutter.yaml
 analyzer:
   exclude:
     - build/**
+    # The design handoff (its Dart file is copied into lib/theme/).
+    - design/**
     - android/**
     - ios/**
     - web/**

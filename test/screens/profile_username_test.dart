@@ -131,19 +131,19 @@ void main() {
       () => auth.signIn(email: 'sara@5rooga.test', password: 'secret1'),
     );
     await settle(tester);
-    expect(find.text('@sara_h'), findsOneWidget);
+    expect(find.text('@SARA_H'), findsOneWidget);
 
     await tester.runAsync(auth.signOut);
     await settle(tester);
-    expect(find.text('@sara_h'), findsNothing);
+    expect(find.text('@SARA_H'), findsNothing);
 
     await tester.runAsync(
       () => auth.signIn(email: 'ali@5rooga.test', password: 'secret1'),
     );
     await settle(tester);
-    expect(find.text('@ali_m'), findsOneWidget);
-    expect(find.text('@sara_h'), findsNothing);
-    expect(find.text('@youssef'), findsNothing);
+    expect(find.text('@ALI_M'), findsOneWidget);
+    expect(find.text('@SARA_H'), findsNothing);
+    expect(find.text('@YOUSSEF'), findsNothing);
 
     // A brand new account after that shows its own username too.
     await tester.runAsync(auth.signOut);
@@ -157,8 +157,8 @@ void main() {
       ),
     );
     await settle(tester);
-    expect(find.text('@mariam_a'), findsOneWidget);
-    expect(find.text('@ali_m'), findsNothing);
+    expect(find.text('@MARIAM_A'), findsOneWidget);
+    expect(find.text('@ALI_M'), findsNothing);
 
     await tester.runAsync(auth.signOut);
     await settle(tester);
@@ -174,7 +174,7 @@ void main() {
     );
     await settle(tester);
     expect(auth.needsProfile, isTrue);
-    expect(find.text('Omar Khaled'), findsOneWidget);
+    expect(find.text('OMAR KHALED'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^@')), findsNothing);
 
     // The profile step adds the username; Profile shows it straight away.
@@ -183,7 +183,7 @@ void main() {
     );
     await settle(tester);
     expect(auth.needsProfile, isFalse);
-    expect(find.text('@omar_k'), findsOneWidget);
+    expect(find.text('@OMAR_K'), findsOneWidget);
 
     await tester.runAsync(auth.signOut);
     await settle(tester);

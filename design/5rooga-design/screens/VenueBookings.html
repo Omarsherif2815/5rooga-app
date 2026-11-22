@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5rooga venue bookings</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../assets/5rooga-v4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600;700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#2E6A4F}a:hover{color:#22533D}.fx{display:grid;grid-template-columns:54px 1fr;gap:12px;align-items:start;padding:12px;border-radius:16px;background:var(--s1);border:1px solid var(--line);text-decoration:none;color:var(--tx)}.fx.new{border:2px solid var(--amb);padding:11px}.fx .d{background:var(--sb);border-radius:10px;display:flex;flex-direction:column;align-items:center;padding:6px 0}.fx .d b{font:700 22px/1 'Barlow Condensed';color:var(--amb)}.fx .d span{font:600 11px 'Barlow Condensed';letter-spacing:.08em;color:var(--sbmu)}.fx .nm{font:700 19px/1.05 'Barlow Condensed';text-transform:uppercase}.facts{display:flex;flex-wrap:wrap;gap:2px 10px;font:600 13px 'Barlow Condensed';letter-spacing:.04em;color:var(--mu);text-transform:uppercase}.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--sbl)}.kp div{padding:10px 12px;display:flex;flex-direction:column;gap:2px}.kp div+div{border-left:1px solid var(--sbl)}.kp b{font:700 26px/1 'Barlow Condensed'}</style>
+</helmet>
+<div class="board" style="width:1800px;height:1920px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><div class="trow">
+
+<div class="col"><div class="lab"><b>24</b>Bookings — venue manager <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="hdr" style="padding:12px 0 0;gap:0">
+    <div class="rowf" style="padding:0 8px 10px 20px"><div class="grow stack"><span class="xs mu">Café Nile · Zamalek</span><h1 class="ttl l">Bookings</h1></div><button class="ib sbb" aria-label="Notifications, 2 new"><span class="ms" aria-hidden="true">notifications</span><span class="dot">2</span></button></div>
+    <div class="kp"><div><span class="ov" style="color:var(--sbmu)">New</span><b style="color:var(--amb)">1</b></div><div><span class="ov" style="color:var(--sbmu)">This week</span><b>4</b></div><div><span class="ov" style="color:var(--sbmu)">Cash to confirm</span><b>2</b></div></div>
+  </div>
+  <div class="chips" style="padding:12px 20px 10px;flex:none"><button class="fc on">Upcoming</button><button class="fc">New · 1</button><button class="fc">Today</button><button class="fc">Past</button></div>
+  <div class="body" style="gap:8px">
+    <a href="#" class="fx new"><div class="d"><span>FRI</span><b>13</b><span>9:30 PM</span></div><div class="stack g4"><div class="between"><span class="nm">Sara’s graduation</span><span class="st" style="background:var(--amb);color:#15202B">New</span></div><div class="facts"><span>8 people</span><span>5 of 8 ordered</span></div><span class="xs mu">Sent 12 min ago · reply before Thu 9:30 PM</span></div></a>
+    <a href="#" class="fx"><div class="d"><span>MON</span><b>09</b><span>4:00 PM</span></div><div class="stack g4"><div class="between"><span class="nm">Study break</span><span class="st k-am"><span class="ms" aria-hidden="true">receipt_long</span>Bill open</span></div><div class="facts"><span>3 people</span><span>T2</span></div><span class="st k-wa" style="align-self:flex-start"><span class="ms" aria-hidden="true">payments</span>2 cash payments to confirm</span></div></a>
+    <a href="#" class="fx"><div class="d"><span>WED</span><b>11</b><span>7:30 PM</span></div><div class="stack g4"><div class="between"><span class="nm">Mariam’s birthday</span><span class="st k-wa"><span class="ms" aria-hidden="true">payments</span>Deposits</span></div><div class="facts"><span>5 people</span><span>3 of 5 ordered</span><span>2 of 5 deposits paid</span></div></div></a>
+    <a href="#" class="fx"><div class="d"><span>THU</span><b>12</b><span>8:00 PM</span></div><div class="stack g4"><div class="between"><span class="nm">Friday dinner</span><span class="st k-ok"><span class="ms" aria-hidden="true">event_available</span>Booked</span></div><div class="facts"><span>4 people · T7</span><span>4 of 4 ordered</span><span>4 of 4 deposits</span></div></div></a>
+  </div>
+  <nav class="nav v3" aria-label="Venue"><a class="on" href="#"><span class="ms f" aria-hidden="true">event_note</span>Bookings</a><a href="#"><span class="ms" aria-hidden="true">restaurant_menu</span>Menu</a><a href="#"><span class="ms" aria-hidden="true">storefront</span>Venue</a></nav>
+</div></div>
+
+<div class="col"><div class="lab"><b>25</b>Booking details — new request <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="hdr" style="gap:6px;padding-bottom:0">
+    <div class="rowf" style="margin-left:-16px;margin-right:-4px"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><span class="grow"></span><span class="st" style="background:var(--amb);color:#15202B"><span class="ms" aria-hidden="true">fiber_new</span>New request</span></div>
+    <h1 class="ttl xl">Sara’s graduation</h1><span class="sm mu">From Sara Adel <span class="num">@sara.adel</span> · 9:28 PM</span>
+    <div class="kp" style="margin:10px -20px 0"><div><span class="ov" style="color:var(--sbmu)">Fri 13 Nov</span><b style="color:var(--amb)">9:30 PM</b></div><div><span class="ov" style="color:var(--sbmu)">People</span><b>8</b></div><div><span class="ov" style="color:var(--sbmu)">Ordered</span><b>5/8</b></div></div>
+  </div>
+  <div class="body" style="padding-top:14px;gap:12px">
+    <div class="card stack g4"><div class="between"><span class="ov">Pre-orders so far</span><span class="amt">≈ 2,860 EGP</span></div>
+      <div class="rl"><span>3× Grilled kofta plate</span><span class="d"></span><span>720</span></div>
+      <div class="rl"><span>2× Mixed grill for the table</span><span class="d"></span><span>1,300</span></div>
+      <div class="rl"><span>4× Feteer meshaltet</span><span class="d"></span><span>660</span></div>
+      <div class="rl"><span>3× Mint lemonade</span><span class="d"></span><span>180</span></div>
+    </div>
+    <div class="banner k-mu"><span class="ms s" aria-hidden="true">lock</span><p class="sm">Guests’ mobile numbers show after you accept. Then each pays the 100 EGP deposit.</p></div>
+    <div class="fld"><label for="t1">Table label <span class="mu" style="font-weight:400">· optional</span></label><div class="in"><span class="ms s mu" aria-hidden="true">table_restaurant</span><input id="t1" value="T3 · garden"></div></div>
+  </div>
+  <div class="bar"><button class="btn bd" style="flex:1">Reject</button><button class="btn bp" style="flex:2">Accept booking</button></div>
+</div></div>
+
+<div class="col"><div class="lab"><b>25</b>Reject with a reason <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button></div>
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="Reject booking" style="gap:14px">
+    <div class="grab"></div>
+    <div class="stack g4"><span class="ttl">Reject Sara’s graduation?</span><span class="sm mu">The group sees your reason exactly as written. Nothing has been charged.</span></div>
+    <div class="rowf" style="flex-wrap:wrap"><button class="fc on"><span class="ms s" aria-hidden="true">check</span>Fully booked</button><button class="fc">Group too big</button><button class="fc">Kitchen closes early</button></div>
+    <div class="fld"><label for="r1">Reason for the group</label><div class="in on" style="align-items:flex-start"><textarea id="r1" rows="3">We’re fully booked at 9:30 PM on Fri 13 Nov. 11:00 PM is free if you want it.</textarea></div><span class="xs mu" style="text-align:right">84 / 200</span></div>
+    <p class="xs mu" style="margin:0;display:flex;gap:6px"><span class="ms xs" aria-hidden="true">schedule</span>Requests outside your working hours are rejected for you automatically.</p>
+    <div class="rowf" style="gap:10px"><button class="btn bs" style="flex:1">Keep it</button><button class="btn" style="flex:1;background:var(--er);color:var(--s1)">Reject booking</button></div>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>24</b>Bookings — empty · error <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="hdr" style="padding:12px 0 0;gap:0">
+    <div class="rowf" style="padding:0 8px 10px 20px"><div class="grow stack"><span class="xs mu">Puzzle Box · Dokki</span><h1 class="ttl l">Bookings</h1></div><button class="ib sbb" aria-label="Notifications"><span class="ms" aria-hidden="true">notifications</span></button></div>
+    <div class="kp"><div><span class="ov" style="color:var(--sbmu)">New</span><b>0</b></div><div><span class="ov" style="color:var(--sbmu)">This week</span><b>0</b></div><div><span class="ov" style="color:var(--sbmu)">To confirm</span><b>0</b></div></div>
+  </div>
+  <div class="body" style="padding-top:16px;gap:14px">
+    <div class="card state" style="padding:18px">
+      <div class="sicon"><span class="ms" aria-hidden="true">event_available</span></div>
+      <span class="ttl">No bookings yet</span>
+      <p class="sm mu" style="margin:0">Groups find you in Explore. A full menu, a cover photo and clear hours get you picked more often.</p>
+      <button class="btn sm btint"><span class="ms s" aria-hidden="true">restaurant_menu</span>Finish your menu</button>
+    </div>
+    <div class="banner k-er" role="alert"><span class="ms s" aria-hidden="true">wifi_off</span><div class="stack g8" style="flex:1"><p>Couldn’t refresh bookings. Showing what we had at 7:31 PM.</p><button class="btn sm bs" style="align-self:flex-start"><span class="ms s" aria-hidden="true">refresh</span>Retry</button></div></div>
+  </div>
+  <nav class="nav v3" aria-label="Venue"><a class="on" href="#"><span class="ms f" aria-hidden="true">event_note</span>Bookings</a><a href="#"><span class="ms" aria-hidden="true">restaurant_menu</span>Menu</a><a href="#"><span class="ms" aria-hidden="true">storefront</span>Venue</a></nav>
+</div></div>
+
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return { themes: [{ name: 'Light', cls: '' }, { name: 'Dark', cls: 'dark' }] }; }
+}
+</script>
+</body>
+</html>

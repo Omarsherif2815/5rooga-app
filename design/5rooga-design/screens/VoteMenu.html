@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5rooga vote and menu</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../assets/5rooga-v4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600;700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#2E6A4F}a:hover{color:#22533D}.vr{padding:12px 14px;border-top:1px solid var(--sbl);display:flex;flex-direction:column;gap:10px}.vr.lead{background:rgba(240,185,74,.1)}.vr .nm{font:700 22px/1 'Barlow Condensed';text-transform:uppercase}.vr.lead .nm{color:var(--amb)}.vbar{display:flex;gap:3px;height:8px}.vbar i{flex:1;border-radius:2px;background:rgba(255,255,255,.1)}.dish{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}.dish:last-child{border-bottom:0}.dish .nm{font:700 18px/1.05 'Barlow Condensed';text-transform:uppercase}.pr{font:700 18px 'Barlow Condensed'}.addb{width:48px;height:48px;border-radius:12px;border:1.5px solid var(--edge);background:var(--s1);color:var(--br);display:grid;place-items:center;flex:none}</style>
+</helmet>
+<div class="board" style="width:1800px;height:1920px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><div class="trow">
+
+<div class="col"><div class="lab"><b>11</b>Vote — the scoreboard <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><span class="grow"></span><span class="st k-br" style="margin-right:12px"><span class="ms" aria-hidden="true">how_to_vote</span>Voting</span></div>
+  <div class="body" style="gap:14px">
+    <div class="stack g4"><span class="ov">Padel doubles · Sun 15 Nov · 9:00 PM</span><h1 class="ttl xl">Where to?</h1></div>
+    <div class="sboard">
+      <div class="sbh"><span>Live vote · 4 of 4 in</span><b>Final whistle Fri 6 PM</b></div>
+      <div class="vr lead">
+        <div class="between"><div class="stack g4"><span class="nm">Zamalek Smash Padel</span><span class="xs mu">Padel · 0.8 km · ≈ 150 EGP</span></div><span class="flip l"><i>3</i></span></div>
+        <div class="vbar" role="img" aria-label="3 of 4 votes"><i class="c-sara"></i><i class="c-ali"></i><i class="c-you"></i><i></i></div>
+        <div class="between"><div class="rowf"><div class="stackav" style="--ring:var(--sb)"><span class="av s c-sara">S</span><span class="av s c-ali">A</span><span class="av s c-you">Y</span></div><span class="xs mu">Sara, Ali, you</span></div><button class="btn sm ba"><span class="ms s" aria-hidden="true">check</span>Your vote</button></div>
+      </div>
+      <div class="vr">
+        <div class="between"><div class="stack g4"><span class="nm">Puzzle Box</span><span class="xs mu">Escape room · Dokki · ≈ 250 EGP</span></div><span class="flip w"><i>1</i></span></div>
+        <div class="between"><div class="rowf"><span class="av s c-omar">O</span><span class="xs mu">Omar</span></div><button class="btn sm bsb">Vote here</button></div>
+      </div>
+      <div class="vr">
+        <div class="between"><div class="stack g4"><span class="nm">Strike Alley Maadi</span><span class="xs mu">Bowling · 11 km · ≈ 220 EGP</span></div><span class="flip w"><i>0</i></span></div>
+        <div class="between"><span class="xs mu">No votes yet</span><button class="btn sm bsb">Vote here</button></div>
+      </div>
+    </div>
+    <button class="btn bt" style="align-self:flex-start"><span class="ms s" aria-hidden="true">add</span>Suggest another place</button>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>12</b>Menu <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><div class="grow stack"><span class="ttl" style="font-size:24px">Café Nile menu</span><span class="xs mu">Order by Thu 6:00 PM</span></div><button class="ib fill" aria-label="Search the menu" style="margin-right:8px"><span class="ms" aria-hidden="true">search</span></button></div>
+  <div class="chips" style="padding:0 20px 10px;flex:none"><button class="fc on">Mains</button><button class="fc">For the table</button><button class="fc">Sweets</button><button class="fc">Drinks</button></div>
+  <div class="body" style="gap:8px">
+    <div class="group">
+      <div class="dish"><div class="img" style="width:64px;height:64px;border-radius:12px">Photo</div><div class="grow stack g4"><span class="nm">Koshary bowl</span><span class="xs mu">Rice, lentils, pasta, crispy onions</span><div class="rowf"><span class="tag ok-t"><span class="ms xs" aria-hidden="true">eco</span>Vegetarian</span><span class="pr" style="margin-left:auto">95 EGP</span></div></div></div>
+      <div class="rowf" style="padding-bottom:12px;margin-top:-6px;border-bottom:1px solid var(--line)"><span class="st k-br">For you</span><span class="grow"></span><div class="stepper"><button aria-label="Remove one koshary"><span class="ms" aria-hidden="true">remove</span></button><span>1</span><button aria-label="Add one koshary"><span class="ms" aria-hidden="true">add</span></button></div></div>
+      <div class="dish"><div class="img" style="width:64px;height:64px;border-radius:12px">Photo</div><div class="grow stack g4"><span class="nm">Hawawshi</span><span class="xs mu">Spiced beef in baladi bread</span><div class="rowf"><span class="tag wa-t"><span class="ms xs" aria-hidden="true">local_fire_department</span>Spicy</span><span class="pr" style="margin-left:auto">135 EGP</span></div></div><button class="addb" aria-label="Add Hawawshi"><span class="ms" aria-hidden="true">add</span></button></div>
+      <div class="dish"><div class="img" style="width:64px;height:64px;border-radius:12px">Photo</div><div class="grow stack g4"><span class="nm">Grilled kofta plate</span><span class="xs mu">Rice, tahini, grilled tomato</span><div class="rowf"><span class="pr" style="margin-left:auto">240 EGP</span></div></div><button class="addb" aria-label="Add kofta"><span class="ms" aria-hidden="true">add</span></button></div>
+      <div class="dish" style="opacity:.7"><div class="img" style="width:64px;height:64px;border-radius:12px">Photo</div><div class="grow stack g4"><span class="nm">Molokhia</span><span class="st k-mu" style="align-self:flex-start"><span class="ms" aria-hidden="true">block</span>Sold out</span></div><span class="pr mu">210 EGP</span></div>
+    </div>
+    <div class="group"><div class="dish"><div class="img" style="width:64px;height:64px;border-radius:12px">Photo</div><div class="grow stack g4"><span class="nm">Baba ghanoug</span><span class="tag"><span class="ms xs" aria-hidden="true">group</span>Shared with 4 · 100 EGP</span></div><div class="stepper" style="height:44px"><button aria-label="Remove one" style="width:36px;height:44px"><span class="ms s" aria-hidden="true">remove</span></button><span>1</span><button aria-label="Add one" style="width:36px;height:44px"><span class="ms s" aria-hidden="true">add</span></button></div></div></div>
+  </div>
+  <div class="bar" style="padding:0;margin-top:auto"><div class="sboard between" style="flex-direction:row;flex:1;border-radius:0;padding:12px 16px 16px"><div class="stack g4"><span class="ov" style="color:var(--sbmu)">Your part · before service &amp; VAT</span><span class="rowf"><span class="num" style="color:var(--sbmu);font-size:18px">≈</span><span class="flip s"><i>1</i><i>2</i><i>0</i></span><span class="num" style="color:var(--sbmu)">EGP</span></span></div><button class="btn ba">Review</button></div></div>
+</div></div>
+
+<div class="col"><div class="lab"><b>12</b>Dish sheet — share with the table <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><span class="ttl grow" style="font-size:24px">Café Nile menu</span></div>
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="Mixed grill for the table" style="top:80px;padding-top:0;gap:14px">
+    <div class="img" style="height:180px;margin:0 -20px;border-radius:26px 26px 0 0;position:relative">Dish photo · mixed grill<button class="ib" aria-label="Close" style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,.92);color:#15202B"><span class="ms" aria-hidden="true">close</span></button></div>
+    <div class="between" style="align-items:flex-end"><div class="stack g4"><span class="ttl">Mixed grill</span><span class="sm mu">Kofta, shish tawook, lamb chops, tahini. Feeds 3–4.</span></div><span class="big" style="font-size:34px">650</span></div>
+    <div class="seg" role="radiogroup"><button role="radio" aria-checked="false">For me</button><button class="on" role="radio" aria-checked="true"><span class="ms s" aria-hidden="true">group</span>Share with table</button></div>
+    <div class="card rowf" style="padding:12px 14px"><div class="stackav"><span class="av s c-you">Y</span><span class="av s c-sara">S</span><span class="av s c-omar">O</span><span class="av s c-ali">A</span></div><span class="sm grow">Split 4 ways</span><span class="amt">≈ 163 EGP each</span></div>
+    <div class="fld"><label for="k1">Note for the kitchen</label><div class="in"><input id="k1" value="Well done, please"></div></div>
+    <div class="rowf" style="margin-top:auto;gap:12px"><div class="stepper"><button aria-label="Remove one"><span class="ms" aria-hidden="true">remove</span></button><span>1</span><button aria-label="Add one"><span class="ms" aria-hidden="true">add</span></button></div><button class="btn bp grow">Add to the table</button></div>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>13</b>Order review <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top back"><button class="ib" aria-label="Back"><span class="ms" aria-hidden="true">arrow_back</span></button><h1 class="ttl grow">Your order</h1></div>
+  <div class="body" style="gap:14px">
+    <span class="ov">Friday dinner · Café Nile · Thu 12 Nov · 8:00 PM</span>
+    <div class="group">
+      <div class="row"><span class="av s c-you">Y</span><div class="grow stack"><span class="h3">Koshary bowl</span><span class="xs mu">Just you · vegetarian</span></div><span class="amt">95</span><button class="ib" aria-label="Edit Koshary bowl"><span class="ms s" aria-hidden="true">edit</span></button></div>
+      <div class="row"><div class="stackav"><span class="av s c-you">Y</span><span class="av s c-sara">S</span></div><div class="grow stack"><span class="h3">Baba ghanoug</span><span class="xs mu">Shared · 100 ÷ 4</span></div><span class="amt">25</span><button class="ib" aria-label="Edit Baba ghanoug"><span class="ms s" aria-hidden="true">edit</span></button></div>
+    </div>
+    <div class="stack"><div class="rc">
+      <span class="ov pm">Estimate</span>
+      <div class="rl"><span>Your dishes</span><span class="d"></span><span>120 EGP</span></div>
+      <div class="rl"><span class="pm">Service 12%</span><span class="d"></span><span>≈ 14 EGP</span></div>
+      <div class="rl"><span class="pm">VAT 14%</span><span class="d"></span><span>≈ 19 EGP</span></div>
+      <div class="hr" style="margin:6px 0"></div>
+      <div class="between"><span class="h3">About</span><span class="big" style="font-size:34px">≈ 153<small>EGP</small></span></div>
+      <span class="xs pm">Before your 100 EGP deposit. The exact split comes when the bill closes.</span>
+    </div><div class="zz"></div></div>
+  </div>
+  <div class="bar" style="flex-direction:column;align-items:stretch;gap:2px"><button class="btn bp w">Confirm my order</button><button class="btn bt w">Add more dishes</button></div>
+</div></div>
+
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return { themes: [{ name: 'Light', cls: '' }, { name: 'Dark', cls: 'dark' }] }; }
+}
+</script>
+</body>
+</html>

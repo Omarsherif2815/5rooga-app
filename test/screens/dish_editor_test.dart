@@ -49,7 +49,7 @@ void main() {
       tester,
       VenuesProvider([FakeData.cafeNile], VenuesApi(db)),
     );
-    expect(find.text('Add a dish'), findsOneWidget);
+    expect(find.text('ADD A DISH'), findsOneWidget);
     expect(find.text('Add a photo'), findsNothing);
     expect(find.text('Dish photos aren\'t set up yet.'), findsOneWidget);
   });

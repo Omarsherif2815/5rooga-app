@@ -1,0 +1,57 @@
+/* 5rooga — Venue scenes. One Flutter widget (VenueScene) with a layout per venue type. Seats are placed by formula; these mocks place them by hand. */
+.scene{position:relative;border-radius:16px;overflow:hidden;flex:none;width:100%}
+.p{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px;transform:translate(-50%,-50%);z-index:3}
+.p .av{box-shadow:0 0 0 2.5px #fff}
+.p .n{background:rgba(10,15,20,.78);color:#fff;font:600 11px/1 'Barlow Condensed';letter-spacing:.06em;text-transform:uppercase;padding:3px 5px;border-radius:4px;white-space:nowrap}
+.p.mini .av{width:28px;height:28px;font-size:12px;box-shadow:0 0 0 2px #fff}
+.p.mini .badge{width:15px;height:15px;right:-4px;bottom:-4px}.p.mini .badge .ms{font-size:10px}
+.p.more .av{background:#18232F;color:#F0B94A}
+.cap{position:absolute;z-index:4;left:10px;top:8px;background:rgba(10,15,20,.72);color:#fff;font:600 11px 'Barlow Condensed';letter-spacing:.1em;text-transform:uppercase;padding:3px 7px;border-radius:4px}
+.cap.r{left:auto;right:10px}
+.mid{position:absolute;z-index:2;transform:translate(-50%,-50%);text-align:center;font:700 12px/1.1 'Barlow Condensed';letter-spacing:.08em;text-transform:uppercase}
+/* padel court: blue court, glass walls, net in the middle */
+.padel{height:200px;background:#2D6CA6;box-shadow:inset 0 0 0 4px rgba(255,255,255,.55)}
+.dark .padel{background:#1D4B76}
+.padel .net{position:absolute;left:50%;top:6px;bottom:6px;width:4px;margin-left:-2px;background:repeating-linear-gradient(180deg,#fff 0 3px,rgba(255,255,255,.35) 3px 6px)}
+.padel .svc{position:absolute;top:14px;bottom:14px;border:2px solid rgba(255,255,255,.7)}
+.padel .svc.l{left:14px;right:68%;border-right:0}.padel .svc.r{right:14px;left:68%;border-left:0}
+.padel .ctr{position:absolute;top:50%;height:2px;background:rgba(255,255,255,.7)}
+.padel .ctr.l{left:32%;right:50%}.padel .ctr.r{left:50%;right:32%}
+/* restaurant: top-down dining table on a wood floor */
+.dining{background:#EDE4D6;background-image:repeating-linear-gradient(90deg,rgba(0,0,0,.035) 0 1px,transparent 1px 46px)}
+.dark .dining{background:#1A1F25;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 1px,transparent 1px 46px)}
+.tbl{position:absolute;background:#B9895B;border-radius:12px;box-shadow:inset 0 0 0 3px rgba(0,0,0,.08),0 4px 0 rgba(0,0,0,.12);transform:translate(-50%,-50%);z-index:1}
+.dark .tbl{background:#6E5034}
+.plate{position:absolute;width:22px;height:22px;border-radius:50%;background:#FBF7F0;box-shadow:inset 0 0 0 4px #EDE5D8;transform:translate(-50%,-50%);z-index:2}
+.dark .plate{background:#D9D2C6;box-shadow:inset 0 0 0 4px #BFB6A8}
+/* café: round tables on a tiled floor */
+.cafe{background:#EFE9DF;background-image:linear-gradient(45deg,rgba(0,0,0,.03) 25%,transparent 25%,transparent 75%,rgba(0,0,0,.03) 75%),linear-gradient(45deg,rgba(0,0,0,.03) 25%,transparent 25%,transparent 75%,rgba(0,0,0,.03) 75%);background-size:28px 28px;background-position:0 0,14px 14px}
+.dark .cafe{background-color:#191D22;background-image:linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.035) 75%),linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.035) 75%)}
+.rtbl{position:absolute;border-radius:50%;background:#C69A6B;box-shadow:inset 0 0 0 5px rgba(0,0,0,.08),0 4px 0 rgba(0,0,0,.12);transform:translate(-50%,-50%);z-index:1;display:grid;place-items:center;color:#3B2716;font:700 12px 'Barlow Condensed';letter-spacing:.08em}
+.dark .rtbl{background:#73553A;color:#F3E6D4}
+/* bowling: maple lanes with gutters and a pin triangle */
+.lanes{background:#2B2F36;display:flex;gap:10px;padding:10px 14px;height:220px}
+.lane{flex:1;position:relative;border-radius:6px;background:#E2C597;box-shadow:inset 8px 0 0 #50555E,inset -8px 0 0 #50555E;background-image:repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 2px,transparent 2px 9px)}
+.dark .lane{background-color:#6A5236}
+.pins{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:grid;grid-template-columns:repeat(4,8px);gap:3px 3px;justify-items:center}
+.pins i{width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.lane .lab2{position:absolute;left:0;right:0;top:54px;text-align:center;font:700 12px 'Barlow Condensed';letter-spacing:.12em;color:#3B2716;text-transform:uppercase}
+.dark .lane .lab2{color:#F3E6D4}
+.order{position:absolute;left:12px;right:12px;bottom:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 4px}
+.order .o{display:flex;flex-direction:column;align-items:center;gap:1px;font:700 11px 'Barlow Condensed';color:#3B2716}
+.dark .order .o{color:#F3E6D4}
+.order .av{width:30px;height:30px;font-size:12px;box-shadow:0 0 0 2px #fff}
+/* escape room: floor plan with walls and a door */
+.rooms{background:#E6E1D8;display:flex;gap:10px;padding:12px;height:196px}
+.dark .rooms{background:#191D22}
+.room{flex:1;position:relative;border:6px solid #3A4048;border-radius:4px;background:repeating-linear-gradient(0deg,transparent 0 23px,rgba(0,0,0,.05) 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,rgba(0,0,0,.05) 23px 24px);background-color:#F5F1EA}
+.dark .room{background-color:#242A31;border-color:#7A8794}
+.door{position:absolute;bottom:-6px;left:50%;width:40px;height:6px;margin-left:-20px;background:#F0B94A}
+.prop{position:absolute;color:#58636E;font-size:20px}
+.dark .prop{color:#A2AEBA}
+.team{position:absolute;left:8px;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.team .av{width:32px;height:32px;font-size:12px;box-shadow:0 0 0 2px #fff;position:relative}
+.scene-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;font:600 13px 'Barlow Condensed';letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.dots{display:flex;gap:6px;align-items:center}
+.dots i{width:8px;height:8px;border-radius:2px;background:var(--line)}
+.dots i.on{background:var(--amb);width:20px}

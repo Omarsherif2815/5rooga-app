@@ -20,7 +20,7 @@ the app's `.env` or in this repo.
 | `DATABASE_URL` | The Realtime Database URL (the same value as in the app's `.env`) | payments, AI, notify |
 | `GEMINI_API_KEY` | A Gemini API key from Google AI Studio | the two AI endpoints |
 | `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_CARD_INTEGRATION_ID`, `PAYMOB_HMAC_SECRET` | Paymob **test** keys (see "Paymob (test mode)" below) | card payments |
-| `GEMINI_MODEL` | Optional. Tried first; then `gemini-2.5-flash`. When Google answers 404 (model not found) the server asks Google which models the key can use (`models.list`), picks the newest "flash" model that supports `generateContent`, remembers it while it runs and retries once. The Vercel log says which model answered | the two AI endpoints |
+| `GEMINI_MODEL` | Optional. Tried first; then `gemini-flash-latest`, then `gemini-2.5-flash`. Thinking is turned off (2.5) or set to minimal (newer models) so the short JSON answers come back fast. When Google answers 404 (model not found) the server asks Google which models the key can use (`models.list`), picks a "flash" model that supports `generateContent` (stable before preview, then newest), remembers it while it runs and retries once. The Vercel log says which model answered | the two AI endpoints |
 
 A missing variable never crashes a function. `/api/health` still answers and shows `false` for the
 missing part; the other endpoints answer **503** with a clear code (`NOT_SET_UP` for Firebase,
@@ -155,7 +155,7 @@ preview and the organizer taps Apply.
   ```
 - **Errors:** 403 `NOT_ORGANIZER`, 404 `NOT_FOUND`, 409 `TOO_FEW_PEOPLE` (fewer than two going),
   502 `AI_NO_MODEL` (Google answered 404, even for the model picked from `models.list`), 502 `AI_FAILED` (Gemini failed or gave
-  an unreadable answer), 504 `AI_TIMEOUT` (more than 15 s),
+  an unreadable answer), 504 `AI_TIMEOUT` (more than 25 s; `vercel.json` gives the AI functions 30 s),
   503 `AI_NOT_SET_UP` (no `GEMINI_API_KEY`). The app says which cause happened (not set up,
   signed out, timeout, model not found, outing not found, server error, no connection); the
   manual list is always there.

@@ -214,7 +214,7 @@ void main() {
       arguments: FakeData.fridayDinner.id,
     );
 
-    expect(find.text('Guests'), findsOneWidget);
+    expect(find.text('GUESTS · CALL ON THE DAY'), findsOneWidget);
     expect(find.text(FakeData.phones['sara']!), findsOneWidget);
     expect(find.text(FakeData.phones['ali']!), findsOneWidget);
     expect(find.bySemanticsLabel('Call Sara'), findsOneWidget);

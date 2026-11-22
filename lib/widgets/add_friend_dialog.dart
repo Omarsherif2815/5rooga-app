@@ -120,7 +120,11 @@ class _AddFriendDialogState extends State<_AddFriendDialog> {
   Widget build(BuildContext context) {
     final matches = _matches;
     return AlertDialog(
-      title: const Text('Add a friend'),
+      title: Text(
+        'ADD A FRIEND',
+        semanticsLabel: 'Add a friend',
+        style: context.text.headlineSmall,
+      ),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
@@ -131,7 +135,7 @@ class _AddFriendDialogState extends State<_AddFriendDialog> {
               'Search by name or username. They get a friend request, and '
               'once they accept you can invite each other to outings.',
               style: context.text.bodyMedium?.copyWith(
-                color: context.colors.onSurfaceVariant,
+                color: context.matchDay.muted,
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -145,6 +149,7 @@ class _AddFriendDialogState extends State<_AddFriendDialog> {
               onSubmitted: (_) => _search(),
               decoration: InputDecoration(
                 labelText: 'Name or username',
+                prefixIcon: const Icon(Icons.person_search_outlined),
                 errorText: _error,
                 errorMaxLines: 2,
                 suffixIcon: _busy
@@ -167,7 +172,7 @@ class _AddFriendDialogState extends State<_AddFriendDialog> {
               Text(
                 'No one matches that.',
                 style: context.text.bodyMedium?.copyWith(
-                  color: context.colors.onSurfaceVariant,
+                  color: context.matchDay.muted,
                 ),
               ),
             ],
@@ -236,6 +241,11 @@ class _MatchTile extends StatelessWidget {
       }),
       trailing: switch (match.status) {
         FriendStatus.none => FilledButton.tonal(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            textStyle: context.text.labelLarge?.copyWith(fontSize: 15),
+          ),
           onPressed: busy ? null : onSend,
           child: const Text('Add'),
         ),

@@ -84,7 +84,7 @@ void main() {
       find.text('Omar\'s cash is confirmed. Everyone has paid.'),
       findsOneWidget,
     );
-    expect(find.text('Everyone has paid. Settled.'), findsOneWidget);
+    expect(find.text('EVERYONE HAS PAID. SETTLED.'), findsOneWidget);
     expect(find.text('Mark as settled'), findsNothing);
   });
 }

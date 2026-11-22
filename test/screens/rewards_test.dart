@@ -15,6 +15,7 @@ import 'package:rooga/services/db_api.dart';
 import 'package:rooga/services/services.dart';
 import 'package:rooga/services/users_api.dart';
 import 'package:rooga/theme/app_theme.dart';
+import 'package:rooga/widgets/flip_digits.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers.dart';
@@ -57,17 +58,23 @@ MockClient database({Object? history, bool Function()? offline}) =>
       });
     });
 
+/// The balance, shown in flip-board digits.
+Finder flip(String points) =>
+    find.byWidgetPredicate((w) => w is FlipDigits && w.text == points);
+
 void main() {
   group('demo', () {
     testWidgets('shows the balance and the history', (tester) async {
       await pumpRoute(tester, Routes.rewards);
 
-      expect(find.text('Rewards'), findsOneWidget);
-      expect(find.text('240'), findsOneWidget);
+      expect(find.text('REWARDS'), findsOneWidget);
+      expect(flip('240'), findsOneWidget);
+      expect(find.text('20 EGP OFF READY'), findsOneWidget);
+      expect(find.text('60 more points for the next 10 EGP'), findsOneWidget);
       expect(find.text('Movie night'), findsOneWidget);
-      expect(find.text('−200 pts'), findsOneWidget);
-      expect(find.text('+264 pts'), findsOneWidget);
-      expect(find.text('+176 pts'), findsOneWidget);
+      expect(find.text('−200'), findsOneWidget);
+      expect(find.text('+264'), findsOneWidget);
+      expect(find.text('+176'), findsOneWidget);
       // Never colour alone: each row says what happened.
       expect(find.textContaining('Used · '), findsOneWidget);
       expect(find.textContaining('Earned · '), findsNWidgets(2));
@@ -78,7 +85,7 @@ void main() {
       tester,
     ) async {
       await pumpRoute(tester, Routes.home);
-      await tester.tap(find.text('5ROOGA POINTS'));
+      await tester.tap(find.text('240 PTS'));
       await tester.pumpAndSettle();
 
       expect(find.byType(RewardsScreen), findsOneWidget);
@@ -123,12 +130,12 @@ void main() {
         ),
       );
 
-      expect(find.text('76'), findsOneWidget, reason: 'the balance');
+      expect(flip('76'), findsOneWidget, reason: 'the balance');
       final padel = tester.getTopLeft(find.text('Padel')).dy;
       final dinner = tester.getTopLeft(find.text('Friday dinner')).dy;
       expect(padel, lessThan(dinner));
-      expect(find.text('−100 pts'), findsOneWidget);
-      expect(find.text('+76 pts'), findsOneWidget);
+      expect(find.text('−100'), findsOneWidget);
+      expect(find.text('+76'), findsOneWidget);
     });
 
     testWidgets('empty state', (tester) async {

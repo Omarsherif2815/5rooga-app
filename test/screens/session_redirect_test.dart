@@ -197,14 +197,14 @@ void main() {
       await startApp(tester, auth);
 
       expect(find.byType(AuthFormScreen), findsOneWidget);
-      expect(find.text('Finish your profile'), findsOneWidget);
+      expect(find.text('FINISH YOUR PROFILE'), findsOneWidget);
       expect(find.byKey(const Key('email')), findsNothing);
       expect(find.byTooltip('Back'), findsNothing);
 
       // Back can't leave the step.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Finish your profile'), findsOneWidget);
+      expect(find.text('FINISH YOUR PROFILE'), findsOneWidget);
 
       // Sign out is the way out.
       await tester.ensureVisible(find.text('Sign out'));
@@ -228,7 +228,7 @@ void main() {
       await tester.runAsync(auth.syncProfile);
       await tester.pumpAndSettle();
 
-      expect(find.text('Finish your profile'), findsOneWidget);
+      expect(find.text('FINISH YOUR PROFILE'), findsOneWidget);
       expect(canGoBack(tester), isFalse);
       await finish(tester, auth);
     });
@@ -252,7 +252,7 @@ void main() {
       );
       // The very first frame, before any profile has loaded: never the
       // demo's Café Nile.
-      expect(find.text('Strike Alley Maadi · venue manager'), findsOneWidget);
+      expect(find.text('Strike Alley Maadi · Maadi'), findsOneWidget);
       expect(find.textContaining('Café Nile'), findsNothing);
       await tester.pumpAndSettle();
       await finish(tester, auth);

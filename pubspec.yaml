@@ -70,7 +70,8 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # IBM Plex fonts, bundled so google_fonts never fetches them at runtime.
+  # Barlow + Barlow Condensed (Match Day design) and the older IBM Plex,
+  # bundled so google_fonts never fetches them at runtime.
   assets:
     - google_fonts/
     # App settings (DATABASE_URL, ...). Not committed; see .env.example.

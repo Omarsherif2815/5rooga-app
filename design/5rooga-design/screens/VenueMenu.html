@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5rooga venue menu and settings</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="../assets/5rooga-v4.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600;700&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#2E6A4F}a:hover{color:#22533D}.dr{display:flex;align-items:center;gap:8px;min-height:60px;border-bottom:1px solid var(--line)}.dr:last-child{border-bottom:0}.dr .nm{font:700 17px/1.05 'Barlow Condensed';text-transform:uppercase}.hrs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--sbl)}.hrs div{padding:8px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font:600 12px/1.15 'Barlow Condensed';text-align:center;color:var(--onsb)}.hrs div+div{border-left:1px solid var(--sbl)}.hrs b{color:var(--amb);font-size:13px;letter-spacing:.08em}</style>
+</helmet>
+<div class="board" style="width:1362px;height:1920px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><div class="trow">
+
+<div class="col"><div class="lab"><b>26</b>Menu editor <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top" style="padding-top:12px"><div class="grow stack"><span class="ov">Café Nile · 42 dishes · 1 sold out</span><h1 class="ttl l">Menu</h1></div><button class="btn sm bs" style="margin-right:12px"><span class="ms s" aria-hidden="true">swap_vert</span>Reorder</button></div>
+  <div class="chips" style="padding:0 20px 10px;flex:none"><button class="fc on">Mains · 6</button><button class="fc">Table · 4</button><button class="fc">Sweets · 5</button><button class="fc"><span class="ms s" aria-hidden="true">edit</span>Sections</button></div>
+  <div class="body" style="gap:8px">
+    <div class="between"><span class="ov">Mains</span><span class="ov">Available today</span></div>
+    <div class="group" style="padding:0 12px 0 4px">
+      <div class="dr"><button class="ib" aria-label="Drag to reorder Koshary bowl" style="width:32px;color:var(--mu)"><span class="ms" aria-hidden="true">drag_indicator</span></button><div class="img" style="width:46px;height:46px;border-radius:10px;font-size:9px">IMG</div><div class="grow stack"><span class="nm">Koshary bowl</span><span class="num sm mu">95 EGP · VEGETARIAN</span></div><button class="tog" aria-label="Koshary bowl available today, on"></button></div>
+      <div class="dr"><button class="ib" aria-label="Drag to reorder Hawawshi" style="width:32px;color:var(--mu)"><span class="ms" aria-hidden="true">drag_indicator</span></button><div class="img" style="width:46px;height:46px;border-radius:10px;font-size:9px">IMG</div><div class="grow stack"><span class="nm">Hawawshi</span><span class="num sm mu">135 EGP · SPICY</span></div><button class="tog" aria-label="Hawawshi available today, on"></button></div>
+      <div class="dr"><button class="ib" aria-label="Drag to reorder Grilled kofta plate" style="width:32px;color:var(--mu)"><span class="ms" aria-hidden="true">drag_indicator</span></button><div class="img" style="width:46px;height:46px;border-radius:10px;font-size:9px">IMG</div><div class="grow stack"><span class="nm">Grilled kofta plate</span><span class="num sm mu">240 EGP</span></div><button class="tog" aria-label="Grilled kofta plate available today, on"></button></div>
+      <div class="dr"><button class="ib" aria-label="Drag to reorder Molokhia" style="width:32px;color:var(--mu)"><span class="ms" aria-hidden="true">drag_indicator</span></button><div class="img" style="width:46px;height:46px;border-radius:10px;font-size:9px;opacity:.6">IMG</div><div class="grow stack"><span class="nm">Molokhia with chicken</span><span class="num sm wa-t">210 EGP · SOLD OUT TODAY</span></div><button class="tog off" aria-label="Molokhia available today, off"></button></div>
+      <div class="dr"><button class="ib" aria-label="Drag to reorder Feteer meshaltet" style="width:32px;color:var(--mu)"><span class="ms" aria-hidden="true">drag_indicator</span></button><div class="img" style="width:46px;height:46px;border-radius:10px;font-size:9px">IMG</div><div class="grow stack"><span class="nm">Feteer meshaltet</span><span class="num sm mu">165 EGP · VEGETARIAN</span></div><button class="tog" aria-label="Feteer available today, on"></button></div>
+    </div>
+  </div>
+  <button class="fab" style="bottom:88px"><span class="ms" aria-hidden="true">add</span>Add dish</button>
+  <nav class="nav v3" aria-label="Venue"><a href="#"><span class="ms" aria-hidden="true">event_note</span>Bookings</a><a class="on" href="#"><span class="ms f" aria-hidden="true">restaurant_menu</span>Menu</a><a href="#"><span class="ms" aria-hidden="true">storefront</span>Venue</a></nav>
+</div></div>
+
+<div class="col"><div class="lab"><b>27</b>Dish editor <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="img" style="height:200px;width:100%;position:relative">Dish photo · Hawawshi<span class="shade"></span>
+    <div style="position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between"><button class="ib" aria-label="Back" style="background:rgba(255,255,255,.92);color:#15202B"><span class="ms" aria-hidden="true">arrow_back</span></button><button class="btn sm ba">Save</button></div>
+    <div style="position:absolute;left:16px;bottom:16px;display:flex;gap:8px"><button class="btn sm" style="background:rgba(10,15,20,.6);color:#fff"><span class="ms s" aria-hidden="true">photo_camera</span>Camera</button><button class="btn sm" style="background:rgba(10,15,20,.6);color:#fff"><span class="ms s" aria-hidden="true">photo_library</span>Gallery</button></div>
+  </div>
+  <div class="body" style="padding-top:16px;gap:12px">
+    <div class="fld"><label for="m1">Name</label><div class="in"><input id="m1" value="Hawawshi"></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="fld"><label for="m2">Price · whole EGP</label><div class="in"><input id="m2" class="num" inputmode="numeric" value="135"><span class="num mu" style="padding-right:10px">EGP</span></div></div>
+      <div class="fld"><label for="m3">Section</label><div class="in"><select id="m3"><option>Mains</option></select></div></div>
+    </div>
+    <div class="fld"><label for="m4">Description</label><div class="in"><textarea id="m4" rows="2">Spiced minced beef baked in baladi bread</textarea></div></div>
+    <div class="rowf"><button class="fc on" aria-pressed="true"><span class="ms s" aria-hidden="true">local_fire_department</span>Spicy</button><button class="fc" aria-pressed="false"><span class="ms s" aria-hidden="true">eco</span>Vegetarian</button></div>
+    <div class="card between" style="padding:10px 14px"><div class="stack"><span class="h3">Available today</span><span class="xs mu">Off shows “Sold out” to guests</span></div><button class="tog" aria-label="Available today, on"></button></div>
+    <button class="btn bt" style="color:var(--er);align-self:flex-start;padding:0;height:44px"><span class="ms s" aria-hidden="true">delete</span>Remove dish</button>
+  </div>
+</div></div>
+
+<div class="col"><div class="lab"><b>28</b>Venue settings <i>{{t.name}}</i></div>
+<div class="ph {{t.cls}}">
+  <div class="top" style="padding-top:8px;min-height:56px"><h1 class="ttl l grow">Venue</h1><button class="btn sm ba" style="margin-right:12px">Save</button></div>
+  <div class="body" style="gap:11px">
+    <div class="sboard">
+      <div class="sbh"><span>Your account</span><b>Set up by admin</b></div>
+      <div class="rowf" style="padding:10px 10px 10px 14px;gap:10px"><span class="ms" aria-hidden="true" style="color:var(--amb)">badge</span><span class="grow sm">manager@cafenile.eg</span><button class="btn sm bsb" style="height:40px">Password</button></div>
+      <div class="sbh" style="border-top:1px solid var(--sbl)"><span>Working hours</span><button class="btn bt" style="height:32px;padding:0;color:var(--amb)">Edit</button></div>
+      <div class="hrs"><div><b>SAT</b>9 AM<br>1 AM</div><div><b>SUN</b>9 AM<br>1 AM</div><div><b>MON</b>9 AM<br>1 AM</div><div><b>TUE</b>9 AM<br>1 AM</div><div><b>WED</b>9 AM<br>1 AM</div><div><b>THU</b>9 AM<br>2 AM</div><div><b>FRI</b>1 PM<br>2 AM</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="fld"><label for="v1">Venue name</label><div class="in"><input id="v1" value="Café Nile"></div></div>
+      <div class="fld"><label for="v2">Area</label><div class="in"><input id="v2" value="Zamalek"></div></div>
+    </div>
+    <div class="rowf" style="gap:8px"><div class="img" style="width:56px;height:48px;border-radius:10px;font-size:9px">Cover</div><button class="btn sm bs" style="flex:1;padding:0 8px">Cover</button><button class="btn sm btint" style="flex:1.4;padding:0 8px"><span class="ms s" aria-hidden="true">my_location</span>Use my location</button></div>
+    <div class="sect g8"><span class="flab">Payment before the booking</span>
+      <div class="seg" role="radiogroup"><button role="radio" aria-checked="false">At venue</button><button class="on" role="radio" aria-checked="true">Deposit</button><button role="radio" aria-checked="false">Full</button></div>
+      <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px">
+        <div class="fld"><label for="v3">Deposit / person</label><div class="in"><input id="v3" class="num" value="100"><span class="num mu" style="padding-right:10px">EGP</span></div></div>
+        <div class="fld"><label for="v4">InstaPay address</label><div class="in"><input id="v4" class="num" value="cafenile@instapay"></div></div>
+      </div></div>
+    <button class="btn bt" style="color:var(--er);align-self:flex-start;padding:0;height:40px"><span class="ms s" aria-hidden="true">logout</span>Sign out</button>
+  </div>
+  <nav class="nav v3" aria-label="Venue"><a href="#"><span class="ms" aria-hidden="true">event_note</span>Bookings</a><a href="#"><span class="ms" aria-hidden="true">restaurant_menu</span>Menu</a><a class="on" href="#"><span class="ms f" aria-hidden="true">storefront</span>Venue</a></nav>
+</div></div>
+
+</div></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1362,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return { themes: [{ name: 'Light', cls: '' }, { name: 'Dark', cls: 'dark' }] }; }
+}
+</script>
+</body>
+</html>

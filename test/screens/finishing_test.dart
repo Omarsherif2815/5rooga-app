@@ -35,7 +35,7 @@ void main() {
     testWidgets('offers both demo ways in', (tester) async {
       await pumpRoute(tester, Routes.auth);
 
-      expect(find.text('5rooga'), findsOneWidget);
+      expect(find.bySemanticsLabel('5rooga'), findsOneWidget);
       expect(find.text('Try the demo as Youssef'), findsOneWidget);
       expect(find.text('Try the demo as Café Nile'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -79,38 +79,37 @@ void main() {
       final (outings, id) = organisedDinner();
       await pumpRoute(tester, Routes.bill, arguments: id, outings: outings);
 
-      expect(
-        find.text('Nobody pays 0. Everyone pays their part.'),
-        findsOneWidget,
-      );
-      await tapText(tester, 'Review');
+      // Nobody pays 0 yet.
       expect(find.text('Who pays 0?'), findsOneWidget);
+      await tapText(tester, 'Who pays 0?');
+      expect(find.text('WHO PAYS 0?'), findsOneWidget);
 
-      final omarSwitch = find.widgetWithText(SwitchListTile, 'Omar');
+      final omarSwitch = find.widgetWithText(CheckboxListTile, 'Omar');
       await tester.tap(omarSwitch);
       await tester.pumpAndSettle();
       await tapText(tester, 'Treat');
-      await tapText(tester, 'Save and split again');
+      await tapText(tester, 'Save · 1 person pays 0');
 
-      expect(find.text('Omar pays 0 · Treat'), findsOneWidget);
-      expect(find.text('Treat · covered by the group'), findsOneWidget);
+      expect(find.text('Who pays 0? · 1'), findsOneWidget);
+      // Omar's row shows why he pays 0.
+      expect(find.text('TREAT'), findsOneWidget);
     });
 
     testWidgets('others see who pays 0, read-only', (tester) async {
       await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
 
-      await tapText(tester, 'See who');
+      await tapText(tester, 'Who pays 0? · 1');
       expect(
         find.textContaining('Only Sara, the organizer, can change this.'),
         findsOneWidget,
       );
-      expect(find.text('Save and split again'), findsNothing);
+      expect(find.textContaining('Save ·'), findsNothing);
       expect(find.text('Pays 0 · Birthday'), findsOneWidget);
       expect(find.text('Already paid · Pays their part'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(BottomSheet),
-          matching: find.byType(Switch),
+          matching: find.byType(Checkbox),
         ),
         findsNothing,
       );
@@ -121,14 +120,14 @@ void main() {
     testWidgets('invite more friends to an outing I organise', (tester) async {
       await pumpRoute(tester, Routes.outing, arguments: 'padel-doubles');
 
-      expect(find.text('Thursday, 9:00 PM · table for 4'), findsNothing);
+      expect(find.text('Organised by you · 4 going'), findsOneWidget);
       await tester.tap(find.byTooltip('Edit outing'));
       await tester.pumpAndSettle();
       await tapText(tester, 'Sara');
       await tapText(tester, 'Save changes');
 
       expect(find.text('Outing updated.'), findsOneWidget);
-      expect(find.textContaining('table for 5'), findsOneWidget);
+      expect(find.text('Organised by you · 5 going'), findsOneWidget);
     });
 
     testWidgets('no Edit button on outings someone else organises', (
@@ -152,7 +151,7 @@ void main() {
   testWidgets('declining an invite removes it from Home', (tester) async {
     await pumpRoute(tester, Routes.home);
 
-    await tapText(tester, 'Bowling night');
+    await tapText(tester, 'BOWLING NIGHT');
     await tapText(tester, 'Not now');
 
     expect(find.text('You turned down Bowling night.'), findsOneWidget);
@@ -166,8 +165,8 @@ void main() {
       await tester.enterText(find.byType(SearchBar), 'maadi');
       await tester.pumpAndSettle();
 
-      expect(find.text('Strike Alley Maadi'), findsOneWidget);
-      expect(find.text('Café Nile'), findsNothing);
+      expect(find.text('STRIKE ALLEY MAADI'), findsOneWidget);
+      expect(find.text('CAFÉ NILE'), findsNothing);
       expect(
         find.text('1 place your group can book through 5rooga.'),
         findsOneWidget,
@@ -177,7 +176,7 @@ void main() {
     testWidgets('filter by type, and say when nothing matches', (tester) async {
       await pumpRoute(tester, Routes.explore);
 
-      final chip = find.widgetWithText(FilterChip, 'Escape room');
+      final chip = find.text('ESCAPE ROOM');
       await tester.ensureVisible(chip);
       await tester.pumpAndSettle();
       await tester.tap(chip);
@@ -190,7 +189,7 @@ void main() {
       await tester.enterText(find.byType(SearchBar), 'zamalek');
       await tester.pumpAndSettle();
       expect(
-        find.text('No places match. Try another word or clear the filters.'),
+        find.text('No escape room places match “zamalek”'),
         findsOneWidget,
       );
     });

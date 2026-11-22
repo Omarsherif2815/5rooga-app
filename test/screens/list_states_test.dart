@@ -102,7 +102,7 @@ void main() {
     ) async {
       final api = await _open(tester, Routes.home);
       expect(find.bySemanticsLabel('Loading your outings'), findsOneWidget);
-      expect(find.textContaining('No outings yet'), findsNothing);
+      expect(find.text('Plan your first outing'), findsNothing);
 
       // Nothing arrives (offline): after a while it says so.
       await tester.pump(OutingsProvider.listTimeout);
@@ -117,10 +117,7 @@ void main() {
 
       api.index.add({});
       await tester.pump();
-      expect(
-        find.text('No outings yet. Tap "New outing" to plan one.'),
-        findsOneWidget,
-      );
+      expect(find.text('Plan your first outing'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -131,7 +128,7 @@ void main() {
       api.index.add({'-N1'});
       await tester.pump();
       expect(find.bySemanticsLabel('Loading your outings'), findsOneWidget);
-      expect(find.textContaining('No outings yet'), findsNothing);
+      expect(find.text('Plan your first outing'), findsNothing);
 
       api.outing.add(
         Outing.fromJson('-N1', {
@@ -146,8 +143,8 @@ void main() {
       );
       await tester.pump();
       expect(find.bySemanticsLabel('Loading your outings'), findsNothing);
-      expect(find.text('Friday dinner'), findsWidgets);
-      expect(find.textContaining('No outings yet'), findsNothing);
+      expect(find.text('FRIDAY DINNER'), findsWidgets);
+      expect(find.text('Plan your first outing'), findsNothing);
     });
   });
 
@@ -184,7 +181,7 @@ void main() {
 
       api.bookings.add([]);
       await tester.pump();
-      expect(find.text('No bookings yet.'), findsOneWidget);
+      expect(find.text('NO BOOKINGS YET'), findsOneWidget);
       expect(api.listens, 0, reason: "a manager's list is the bookings");
     });
 

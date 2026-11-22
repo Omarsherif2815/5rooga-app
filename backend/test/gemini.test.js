@@ -1,18 +1,28 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { askJson, forgetPickedModel, modelsToTry, pickNewestFlash } from '../lib/gemini.js';
+import {
+  askJson,
+  forgetPickedModel,
+  modelsToTry,
+  pickNewestFlash,
+  thinkingFor,
+} from '../lib/gemini.js';
 
 // A fake Google client: `answers` maps a model name to an error to throw or
 // a JSON text to return; `list` is what models.list() gives (or an Error).
 // Records the models it was asked with and how often the list was read.
 function fakeAi(answers, list = []) {
   const asked = [];
+  const configs = [];
   const calls = { list: 0 };
   const make = () => ({
     models: {
-      async generateContent({ model }) {
+      async generateContent({ model, config }) {
         asked.push(model);
+        configs.push(config);
         const answer = answers[model];
+        // A function decides from the config (e.g. refuses the thinking setting).
+        if (typeof answer === 'function') return answer(config);
         if (answer instanceof Error) throw answer;
         if (answer === undefined) throw googleError(404);
         return { text: answer };
@@ -25,7 +35,7 @@ function fakeAi(answers, list = []) {
       },
     },
   });
-  return { make, asked, calls };
+  return { make, asked, configs, calls };
 }
 
 function googleError(status) {
@@ -75,73 +85,114 @@ afterEach(() => {
   }
 });
 
-test('GEMINI_MODEL is tried first, then the default model', () => {
-  assert.deepEqual(modelsToTry(), ['gemini-2.5-flash']);
+const DEFAULTS = ['gemini-flash-latest', 'gemini-2.5-flash'];
+
+test('GEMINI_MODEL is tried first, then the default models', () => {
+  assert.deepEqual(modelsToTry(), DEFAULTS);
   process.env.GEMINI_MODEL = 'my-model';
-  assert.deepEqual(modelsToTry(), ['my-model', 'gemini-2.5-flash']);
+  assert.deepEqual(modelsToTry(), ['my-model', ...DEFAULTS]);
 });
 
-test('the newest flash model that can generateContent is picked', () => {
-  // Version 3 beats 2.0 and "latest"; tts is skipped; 4 can't generateContent;
-  // the shorter "gemini-3-flash-preview" beats "gemini-3-flash-lite-preview".
-  assert.equal(pickNewestFlash(googleList), 'gemini-3-flash-preview');
-  assert.equal(pickNewestFlash(googleList, ['gemini-3-flash-preview']), 'gemini-3-flash-lite-preview');
+test('stable flash models come before previews, then the newest', () => {
+  // Stable "gemini-flash-latest" beats the newer previews; tts is skipped;
+  // 4 can't generateContent.
+  assert.equal(pickNewestFlash(googleList), 'gemini-2.0-flash');
+  const previews = googleList.filter((m) => /preview/.test(m.name));
+  // Among previews: version 3, and the shorter name before "lite".
+  assert.equal(pickNewestFlash(previews), 'gemini-3-flash-preview');
+  assert.equal(
+    pickNewestFlash(previews, ['gemini-3-flash-preview']),
+    'gemini-3-flash-lite-preview',
+  );
   assert.equal(pickNewestFlash([listed('gemini-3-pro-preview')]), null);
 });
 
+test('thinking is turned off or set to the minimum for each model', () => {
+  assert.deepEqual(thinkingFor('gemini-2.5-flash'), { thinkingBudget: 0 });
+  assert.deepEqual(thinkingFor('gemini-2.5-flash-lite'), { thinkingBudget: 0 });
+  assert.equal(thinkingFor('gemini-2.5-pro'), undefined);
+  assert.equal(thinkingFor('gemini-2.0-flash'), undefined);
+  assert.deepEqual(thinkingFor('gemini-3-flash-preview'), { thinkingLevel: 'MINIMAL' });
+  assert.deepEqual(thinkingFor('gemini-flash-latest'), { thinkingLevel: 'MINIMAL' });
+  assert.deepEqual(thinkingFor('gemini-3-pro-preview'), { thinkingLevel: 'LOW' });
+});
+
 test('the first model that answers is used without listing models', async () => {
-  const ai = fakeAi({ 'gemini-2.5-flash': '{"ok":true}' });
+  const ai = fakeAi({ 'gemini-flash-latest': '{"ok":true}' });
   assert.deepEqual(await askJson('hi', {}, ai.make), { ok: true });
-  assert.deepEqual(ai.asked, ['gemini-2.5-flash']);
+  assert.deepEqual(ai.asked, ['gemini-flash-latest']);
+  assert.deepEqual(ai.configs[0].thinkingConfig, { thinkingLevel: 'MINIMAL' });
+  assert.equal(ai.configs[0].responseMimeType, 'application/json');
   assert.equal(ai.calls.list, 0);
+});
+
+test('a model that refuses the thinking setting is asked again without it', async () => {
+  const ai = fakeAi({
+    'gemini-flash-latest': (config) => {
+      if (config.thinkingConfig) throw googleError(400);
+      return { text: '{"ok":1}' };
+    },
+  });
+  assert.deepEqual(await askJson('hi', {}, ai.make), { ok: 1 });
+  assert.deepEqual(ai.asked, ['gemini-flash-latest', 'gemini-flash-latest']);
+  assert.equal(ai.configs[1].thinkingConfig, undefined);
+});
+
+test('a 404 on the alias falls back to gemini-2.5-flash with thinking off', async () => {
+  const ai = fakeAi({ 'gemini-2.5-flash': '{"ok":2}' });
+  assert.deepEqual(await askJson('hi', {}, ai.make), { ok: 2 });
+  assert.deepEqual(ai.asked, DEFAULTS);
+  assert.deepEqual(ai.configs[1].thinkingConfig, { thinkingBudget: 0 });
 });
 
 test('a 404 lists the models, retries once with the pick and remembers it', async () => {
   process.env.GEMINI_MODEL = 'old-model';
-  const ai = fakeAi({ 'gemini-3-flash-preview': '{"n":3}' }, googleList);
+  const list = googleList.filter((m) => /preview/.test(m.name));
+  const ai = fakeAi({ 'gemini-3-flash-preview': '{"n":3}' }, list);
   assert.deepEqual(await askJson('hi', {}, ai.make), { n: 3 });
-  assert.deepEqual(ai.asked, ['old-model', 'gemini-2.5-flash', 'gemini-3-flash-preview']);
+  assert.deepEqual(ai.asked, ['old-model', ...DEFAULTS, 'gemini-3-flash-preview']);
   assert.equal(ai.calls.list, 1);
 
   // The next question uses the remembered model (GEMINI_MODEL still first).
   delete process.env.GEMINI_MODEL;
-  assert.deepEqual(modelsToTry(), ['gemini-3-flash-preview']);
+  assert.deepEqual(modelsToTry(), ['gemini-3-flash-preview', ...DEFAULTS]);
   assert.deepEqual(await askJson('again', {}, ai.make), { n: 3 });
   assert.equal(ai.calls.list, 1);
 });
 
 test('when no model is found the answer is 502 AI_NO_MODEL', async () => {
-  const ai = fakeAi({}, googleList);
+  const ai = fakeAi({}, googleList.filter((m) => /preview/.test(m.name)));
   await assert.rejects(askJson('hi', {}, ai.make), {
     status: 502,
     code: 'AI_NO_MODEL',
     message: "The AI model wasn't found (Google: 404). Set GEMINI_MODEL to a current model.",
   });
   // The default, then one retry with the picked model.
-  assert.deepEqual(ai.asked, ['gemini-2.5-flash', 'gemini-3-flash-preview']);
+  assert.deepEqual(ai.asked, [...DEFAULTS, 'gemini-3-flash-preview']);
 });
 
 test('a failing models.list still answers 502 AI_NO_MODEL', async () => {
   const ai = fakeAi({}, googleError(500));
   await assert.rejects(askJson('hi', {}, ai.make), { status: 502, code: 'AI_NO_MODEL' });
-  assert.deepEqual(ai.asked, ['gemini-2.5-flash']);
+  assert.deepEqual(ai.asked, DEFAULTS);
 });
 
 test('other errors stop without listing or trying another model', async () => {
   process.env.GEMINI_MODEL = 'my-model';
-  const ai = fakeAi({ 'my-model': googleError(400), 'gemini-2.5-flash': '{}' }, googleList);
+  const ai = fakeAi({ 'my-model': googleError(400), 'gemini-flash-latest': '{}' }, googleList);
   await assert.rejects(askJson('hi', {}, ai.make), {
     status: 502,
     code: 'AI_FAILED',
     message: "The AI couldn't answer (Google: 400).",
   });
-  assert.deepEqual(ai.asked, ['my-model']);
+  // Asked once with the thinking setting and once without, then it stops.
+  assert.deepEqual(ai.asked, ['my-model', 'my-model']);
   assert.equal(ai.calls.list, 0);
 });
 
 test('a timeout is 504 AI_TIMEOUT', async () => {
   const timeout = new Error('slow');
   timeout.name = 'TimeoutError';
-  const ai = fakeAi({ 'gemini-2.5-flash': timeout });
+  const ai = fakeAi({ 'gemini-flash-latest': timeout });
   await assert.rejects(askJson('hi', {}, ai.make), { status: 504, code: 'AI_TIMEOUT' });
 });

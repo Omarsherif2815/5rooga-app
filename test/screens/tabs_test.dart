@@ -14,7 +14,7 @@ void main() {
 
       await tester.tap(find.text('Vote on a place for Escape room'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Puzzle Box'));
+      await tester.tap(find.text('PUZZLE BOX'));
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -24,21 +24,22 @@ void main() {
   });
 
   group('Outings', () {
-    testWidgets('Upcoming lists your outings, and search filters them', (
+    testWidgets('Active lists your outings, and search filters them', (
       tester,
     ) async {
       await pumpRoute(tester, Routes.outings);
 
-      expect(find.text('Friday dinner'), findsOneWidget);
-      expect(find.text('Padel doubles'), findsOneWidget);
-      expect(find.text('Escape room'), findsOneWidget);
+      // Active outings are fixture cards with the name in caps.
+      expect(find.text('FRIDAY DINNER'), findsOneWidget);
+      expect(find.text('PADEL DOUBLES'), findsOneWidget);
+      expect(find.text('ESCAPE ROOM'), findsOneWidget);
       // An invite not joined yet isn't one of your outings.
-      expect(find.text('Bowling night'), findsNothing);
+      expect(find.text('BOWLING NIGHT'), findsNothing);
 
       await tester.enterText(find.byType(SearchBar), 'padel');
       await tester.pumpAndSettle();
-      expect(find.text('Padel doubles'), findsOneWidget);
-      expect(find.text('Friday dinner'), findsNothing);
+      expect(find.text('PADEL DOUBLES'), findsOneWidget);
+      expect(find.text('FRIDAY DINNER'), findsNothing);
 
       await tester.enterText(find.byType(SearchBar), 'xyz');
       await tester.pumpAndSettle();
@@ -46,7 +47,7 @@ void main() {
     });
 
     testWidgets(
-      'Past shows settled and cancelled outings, with what you paid',
+      'Past results show settled and cancelled outings, with what you paid',
       (tester) async {
         final outings = OutingsProvider([
           FakeData.fridayDinner.copyWith(status: OutingStatus.settled),
@@ -54,33 +55,43 @@ void main() {
           FakeData.escapeRoom,
         ]);
         await pumpRoute(tester, Routes.outings, outings: outings);
-        expect(find.text('Escape room'), findsOneWidget);
-        expect(find.text('Friday dinner'), findsNothing);
+        expect(find.text('ACTIVE · 1'), findsOneWidget);
+        expect(find.text('ESCAPE ROOM'), findsOneWidget);
+        expect(find.text('FRIDAY DINNER'), findsNothing);
 
-        await tester.tap(find.text('Past'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Escape room'), findsNothing);
+        await tester.scrollUntilVisible(
+          find.text('PAST RESULTS'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text('Friday dinner'), findsOneWidget);
         expect(find.text('Padel doubles'), findsOneWidget);
-        expect(find.text('Cancelled'), findsOneWidget);
+        expect(find.text('CANCELLED'), findsOneWidget);
         expect(find.text('Your share '), findsOneWidget);
         expect(find.text('780 EGP'), findsOneWidget);
       },
     );
+
+    testWidgets('the amber button opens New outing', (tester) async {
+      await pumpRoute(tester, Routes.outings);
+      await tester.tap(find.text('NEW OUTING'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Name'), findsOneWidget);
+    });
   });
 
   group('Explore', () {
     testWidgets('shows the places with their rules', (tester) async {
       await pumpRoute(tester, Routes.explore);
 
-      expect(find.text('Café Nile'), findsOneWidget);
+      expect(find.text('CAFÉ NILE'), findsOneWidget);
       // Café Nile and Sakia Rooftop both take a pre-order.
-      expect(find.text('Order ahead in the app'), findsWidgets);
-      expect(find.text('200 EGP deposit'), findsOneWidget);
+      expect(find.textContaining('Order ahead'), findsWidgets);
+      expect(find.textContaining('200 EGP deposit'), findsWidgets);
       // Sakia Rooftop takes full payment before the booking (#28).
-      expect(find.text('Pay in full before'), findsOneWidget);
-      expect(find.text('Menu from 62 EGP'), findsOneWidget);
+      expect(find.textContaining('Pay in full before'), findsWidgets);
+      // The average dish.
+      expect(find.textContaining('≈ '), findsWidgets);
     });
 
     testWidgets('"Plan an outing here" starts with that place picked', (
@@ -89,24 +100,18 @@ void main() {
       await pumpRoute(tester, Routes.explore);
 
       await tester.scrollUntilVisible(
-        find.text('The Locked Room'),
+        find.text('THE LOCKED ROOM'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      final card = find.ancestor(
-        of: find.text('The Locked Room'),
-        matching: find.byType(Card),
-      );
-      final button = find.descendant(
-        of: card,
-        matching: find.byType(FilledButton),
-      );
-      await tester.ensureVisible(button);
+      await tester.tap(find.text('THE LOCKED ROOM'));
       await tester.pumpAndSettle();
-      await tester.tap(button);
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Plan an outing here'),
+      );
       await tester.pumpAndSettle();
 
-      expect(find.text('New outing'), findsOneWidget);
+      expect(find.text('NEW OUTING'), findsOneWidget);
       final tile = tester.widget<CheckboxListTile>(
         find.widgetWithText(CheckboxListTile, 'The Locked Room'),
       );
@@ -118,14 +123,14 @@ void main() {
     testWidgets('shows points', (tester) async {
       await pumpRoute(tester, Routes.profile);
 
-      expect(find.text('Youssef'), findsOneWidget);
+      expect(find.text('YOUSSEF'), findsOneWidget);
       expect(find.text('240'), findsOneWidget);
-      // The app is dark only: no appearance switch.
-      expect(find.text('Appearance'), findsNothing);
-      expect(
-        Theme.of(tester.element(find.text('240'))).brightness,
-        Brightness.dark,
+      // Profile › Theme: Light / Dark / System, light by default.
+      expect(find.text('Theme'), findsOneWidget);
+      final choice = tester.widget<SegmentedButton<ThemeMode>>(
+        find.byType(SegmentedButton<ThemeMode>),
       );
+      expect(choice.selected, {ThemeMode.light});
     });
   });
 
@@ -145,7 +150,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('+0.11 EGP'), findsOneWidget);
-      expect(find.text('Left to pay'), findsOneWidget);
+      expect(find.bySemanticsLabel('Your share 780 EGP'), findsOneWidget);
     });
 
     testWidgets('a deposit shows as already paid', (tester) async {
@@ -159,7 +164,7 @@ void main() {
       expect(find.text("How Sara's share is worked out"), findsOneWidget);
       expect(find.text('Deposit already paid'), findsOneWidget);
       expect(find.text('−200 EGP'), findsOneWidget);
-      expect(find.text('645 EGP'), findsWidgets);
+      expect(find.bySemanticsLabel("Sara's share 645 EGP"), findsOneWidget);
     });
   });
 }

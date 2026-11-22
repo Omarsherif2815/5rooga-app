@@ -80,7 +80,7 @@ void main() {
       outings: outings,
       services: Services(backend: _backend(handler)),
     );
-    await tapText(tester, 'Review');
+    await tapText(tester, 'Who pays 0?');
     await tester.enterText(
       find.byType(TextField),
       "It's Omar's birthday, Sara covers Mariam",
@@ -95,19 +95,17 @@ void main() {
     );
 
     expect(find.text('Omar pays 0 (Birthday).'), findsOneWidget);
-    expect(find.text('Omar · Birthday'), findsOneWidget);
+    expect(find.text('Omar pays 0'), findsOneWidget);
     expect(find.textContaining('Guest'), findsNothing);
-    expect(
-      find.text('Not applied: Sara covers Mariam (not supported)'),
-      findsOneWidget,
-    );
+    expect(find.text('Sara covers Mariam (not supported)'), findsOneWidget);
+    expect(find.text('NOT APPLIED'), findsOneWidget);
 
     await tapText(tester, 'Apply');
 
     expect(find.text('The bill is split again.'), findsOneWidget);
     // The bill's exceptions card shows the AI's note.
     expect(find.text('Omar pays 0 (Birthday).'), findsOneWidget);
-    expect(find.text('EXCEPTIONS (AI)'), findsOneWidget);
+    expect(find.text('WHO PAYS 0 · AI'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -127,7 +125,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Apply'), findsNothing);
-    expect(find.text('Save and split again'), findsOneWidget);
+    expect(find.text('Save · nobody pays 0'), findsOneWidget);
   });
 
   testWidgets('no backend: says AI is not set up, manual list works', (
@@ -135,10 +133,10 @@ void main() {
   ) async {
     final (outings, id) = organisedDinner();
     await pumpRoute(tester, Routes.bill, arguments: id, outings: outings);
-    await tapText(tester, 'Review');
+    await tapText(tester, 'Who pays 0?');
 
     expect(find.text(aiOffText(demo: true)), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
-    expect(find.text('Save and split again'), findsOneWidget);
+    expect(find.text('Save · nobody pays 0'), findsOneWidget);
   });
 }

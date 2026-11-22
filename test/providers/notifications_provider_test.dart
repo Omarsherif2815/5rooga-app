@@ -181,16 +181,19 @@ void main() {
     await tester.tap(find.byTooltip('Notifications, 2 unread'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('NOTIFICATIONS'), findsOneWidget);
     expect(find.text('Omar invited you to Bowling night'), findsOneWidget);
     expect(find.text('The bill for Friday dinner is ready'), findsOneWidget);
-    expect(find.text('New'), findsNWidgets(2));
+    // Two under "New" (with a "2 new" count), one under "Earlier".
+    expect(find.text('2 NEW'), findsOneWidget);
+    expect(find.text('EARLIER'), findsOneWidget);
     expect(requests.where((r) => r.method == 'PATCH'), isEmpty);
     expect(find.text('Send me a test notification'), findsNothing);
 
     await tester.tap(find.text('Mark all as read'));
     await tester.pumpAndSettle();
-    expect(find.text('New'), findsNothing);
+    expect(find.text('NEW'), findsNothing);
+    expect(find.text('2 NEW'), findsNothing);
     expect(notifications.unreadCount, 0);
     expect(requests.where((r) => r.method == 'PATCH'), hasLength(1));
     final button = tester.widget<TextButton>(

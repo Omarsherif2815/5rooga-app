@@ -24,6 +24,7 @@ Future<void> showExceptionsSheet(BuildContext context, Outing outing) {
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
+    backgroundColor: context.colors.surfaceContainerLowest,
     builder: (context) => _ExceptionsSheet(outing: outing),
   );
 }
@@ -96,14 +97,28 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
       ..showSnackBar(const SnackBar(content: Text('The bill is split again.')));
   }
 
+  /// "Save · 1 person pays 0".
+  static String _saveLabel(int count) => switch (count) {
+    0 => 'Save · nobody pays 0',
+    1 => 'Save · 1 person pays 0',
+    _ => 'Save · $count people pay 0',
+  };
+
   @override
   Widget build(BuildContext context) {
     final outing = widget.outing;
+    final md = context.matchDay;
     final canEdit = outing.canEditExceptions;
     final going = outing.goingMembers;
     // The same check as OutingsProvider.setExceptions.
     final everyoneFree = going.every((m) => _reasons.containsKey(m.id));
     final organizer = outing.member(outing.organizerId).name;
+
+    final rows = <Widget>[];
+    for (final m in going) {
+      if (rows.isNotEmpty) rows.add(Divider(height: 1, color: md.line));
+      rows.add(_row(context, outing, m, canEdit));
+    }
 
     return SafeArea(
       child: ConstrainedBox(
@@ -112,14 +127,26 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
         ),
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screen,
-            0,
-            AppSpacing.screen,
-            AppSpacing.lg,
-          ),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           children: [
-            Text('Who pays 0?', style: context.text.titleLarge),
+            Row(
+              children: [
+                _IconTile(icon: Icons.cake_outlined),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    'WHO PAYS 0?',
+                    semanticsLabel: 'Who pays 0?',
+                    style: context.amountStyle(26),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               canEdit
@@ -128,22 +155,39 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
                   ? "The bill is closed, so this can't change any more."
                   : 'Only $organizer, the organizer, can change this. Their '
                         'part is split equally between everyone else.',
-              style: context.text.bodySmall,
+              style: context.text.bodyMedium?.copyWith(
+                color: context.colors.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             if (canEdit) ...[
               _describeIt(context, outing),
-              const Divider(height: AppSpacing.xl),
-              Text('Or pick people', style: context.text.titleSmall),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                'OR CHOOSE YOURSELF',
+                semanticsLabel: 'Or choose yourself',
+                style: context.overline(),
+              ),
+              const SizedBox(height: AppSpacing.xs),
             ],
-            for (final m in going) _row(context, outing, m, canEdit),
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: md.line),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(children: rows),
+              ),
+            ),
             if (canEdit) ...[
               if (everyoneFree)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.sm),
                   child: Text(
                     'At least one person has to pay.',
-                    style: context.text.bodyMedium?.copyWith(
+                    style: context.text.bodyLarge?.copyWith(
                       color: context.colors.error,
                     ),
                   ),
@@ -154,7 +198,7 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
                   minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
                 ),
                 onPressed: everyoneFree ? null : () => _save(_reasons),
-                child: const Text('Save and split again'),
+                child: Text(_saveLabel(_reasons.length)),
               ),
             ],
           ],
@@ -167,6 +211,7 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
   Widget _describeIt(BuildContext context, Outing outing) {
     final services = context.read<Services>();
     final api = services.backend;
+    final md = context.matchDay;
     final suggestion = _suggestion;
     // Only people going can pay 0 (the backend checks this too).
     final found = {
@@ -175,18 +220,19 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
               const <MapEntry<String, String>>[])
         if (outing.goingIds.contains(e.key)) e.key: e.value,
     };
+    final muted = context.text.bodyMedium?.copyWith(
+      color: context.colors.onSurfaceVariant,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Describe it', style: context.text.titleSmall),
-        const SizedBox(height: AppSpacing.sm),
         if (api == null)
-          Text(aiOffText(demo: services.isDemo), style: context.text.bodySmall)
+          Text(aiOffText(demo: services.isDemo), style: muted)
         else ...[
           TextField(
             controller: _text,
             maxLength: 300,
-            minLines: 1,
+            minLines: 2,
             maxLines: 3,
             decoration: const InputDecoration(
               labelText: 'Who pays 0, and why?',
@@ -194,10 +240,11 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
             ),
           ),
           Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: FilledButton.tonal(
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, AppSizes.minTouchTarget),
+                textStyle: context.amountStyle(15),
               ),
               onPressed: _asking ? null : () => _ask(api),
               child: Text(_asking ? 'Reading…' : 'Suggest'),
@@ -209,65 +256,114 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
             padding: const EdgeInsets.only(top: AppSpacing.sm),
             child: Text(
               message,
-              style: context.text.bodyMedium?.copyWith(
+              style: context.text.bodyLarge?.copyWith(
                 color: context.colors.error,
               ),
             ),
           ),
-        if (suggestion != null)
+        if (suggestion != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          Text('Here’s what I understood:', style: context.text.bodyMedium),
+          const SizedBox(height: AppSpacing.sm),
           Container(
-            margin: const EdgeInsets.only(top: AppSpacing.md),
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             decoration: BoxDecoration(
-              color: context.colors.surfaceContainer,
-              borderRadius: BorderRadius.circular(AppRadius.control),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: found.isEmpty ? md.line : context.colors.primary,
+                width: found.isEmpty ? 1 : 2,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  found.isEmpty
-                      ? 'Nobody to mark as paying 0 in that. Pick people '
-                            'below.'
-                      : suggestion.note ?? 'Suggested:',
-                  style: context.text.bodyMedium,
-                ),
-                if (found.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: [
-                      for (final e in found.entries)
-                        Chip(
-                          label: Text(
-                            '${outing.displayName(e.key)} · ${e.value}',
+                for (final e in found.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Row(
+                      children: [
+                        PersonAvatar(
+                          name: outing.member(e.key).name,
+                          colorIndex: outing.member(e.key).colorIndex,
+                          size: 30,
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Text(
+                            '${outing.displayName(e.key)} pays 0',
+                            style: context.text.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
-                    ],
-                  ),
-                ],
-                for (final text in suggestion.ignored)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.sm),
-                    child: Text(
-                      'Not applied: $text',
-                      style: context.text.bodySmall,
+                        _Tag(text: e.value, icon: Icons.cake_outlined),
+                      ],
                     ),
                   ),
+                Text(
+                  found.isEmpty
+                      ? 'Nobody to mark as paying 0 in that. Choose people '
+                            'below.'
+                      : suggestion.note ?? 'Suggested:',
+                  style: muted,
+                ),
                 if (found.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        textStyle: context.amountStyle(15),
+                      ),
+                      onPressed: () => _save(found, note: suggestion.note),
+                      icon: const Icon(Icons.check, size: 18),
+                      label: const Text('Apply'),
                     ),
-                    onPressed: () => _save(found, note: suggestion.note),
-                    child: const Text('Apply'),
                   ),
                 ],
               ],
             ),
           ),
+          for (final text in suggestion.ignored)
+            Container(
+              margin: const EdgeInsets.only(top: AppSpacing.sm),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: md.line),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          text,
+                          style: context.text.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      _Tag(
+                        text: 'Not applied',
+                        icon: Icons.do_not_disturb_on_outlined,
+                        neutral: true,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'I can only set someone to pay 0, not move single dishes '
+                    'between people.',
+                    style: muted,
+                  ),
+                ],
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -277,14 +373,19 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
     final paid = outing.statusOf(m.id).isSettled;
     final name = outing.displayName(m.id);
 
-    final avatar = PersonAvatar(name: m.name, colorIndex: m.colorIndex);
+    final avatar = PersonAvatar(
+      name: m.name,
+      colorIndex: m.colorIndex,
+      size: 30,
+    );
     final status = reason == null ? 'Pays their part' : 'Pays 0 · $reason';
+    const padding = EdgeInsetsDirectional.symmetric(horizontal: 14);
 
-    // Rows nobody can change are plain text (a disabled switch would make
+    // Rows nobody can change are plain text (a disabled checkbox would make
     // the text too faint to read).
     if (!canEdit || paid) {
       return ListTile(
-        contentPadding: EdgeInsets.zero,
+        contentPadding: padding,
         leading: avatar,
         title: Text(name),
         subtitle: Text(paid ? 'Already paid · $status' : status),
@@ -294,23 +395,28 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
+        CheckboxListTile(
+          contentPadding: padding,
+          controlAffinity: ListTileControlAffinity.leading,
           secondary: avatar,
           title: Text(name),
           subtitle: Text(status),
           value: reason != null,
           onChanged: (on) => setState(() {
-            if (on) {
+            if (on ?? false) {
               _reasons[m.id] = exceptionReasonChoices.first;
             } else {
               _reasons.remove(m.id);
             }
           }),
         ),
-        if (canEdit && reason != null)
+        if (reason != null)
           Padding(
-            padding: const EdgeInsets.only(left: 52, bottom: AppSpacing.sm),
+            padding: const EdgeInsetsDirectional.only(
+              start: 56,
+              end: 14,
+              bottom: AppSpacing.sm,
+            ),
             child: Wrap(
               spacing: AppSpacing.sm,
               children: [
@@ -324,6 +430,67 @@ class _ExceptionsSheetState extends State<_ExceptionsSheet> {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// A 40 dp navy tile with an amber icon.
+class _IconTile extends StatelessWidget {
+  const _IconTile({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    return ExcludeSemantics(
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: md.scoreboard,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, size: 20, color: md.amber),
+      ),
+    );
+  }
+}
+
+/// A small tinted tag (icon + word in capitals), amber or neutral.
+class _Tag extends StatelessWidget {
+  const _Tag({required this.text, required this.icon, this.neutral = false});
+
+  final String text;
+  final IconData icon;
+  final bool neutral;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final background = neutral ? md.fill : md.amberTint;
+    final foreground = neutral ? md.muted : md.amberText;
+    return Container(
+      height: 26,
+      padding: const EdgeInsetsDirectional.only(start: 6, end: 9),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: foreground),
+          const SizedBox(width: 4),
+          Text(
+            text.toUpperCase(),
+            semanticsLabel: text,
+            style: context
+                .amountStyle(13, color: foreground, weight: FontWeight.w600)
+                .copyWith(letterSpacing: 13 * .06, height: 1),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -23,10 +23,10 @@ void main() {
       await pumpRoute(tester, Routes.menu, arguments: 'friday-dinner');
 
       expect(find.text('Popular at your table'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'Starters'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'Drinks'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'STARTERS'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'DRINKS'), findsOneWidget);
       // Already in my order: the mixed grill and the lemon mint.
-      expect(find.text('2 items · 380 EGP'), findsOneWidget);
+      expect(find.bySemanticsLabel('2 items · 380 EGP'), findsOneWidget);
 
       await tester.scrollUntilVisible(
         find.text('Sold out today'),
@@ -40,26 +40,29 @@ void main() {
     testWidgets('a section chip jumps to that section', (tester) async {
       await pumpRoute(tester, Routes.menu, arguments: 'friday-dinner');
 
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Desserts'));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'DESSERTS'));
       await tester.pumpAndSettle();
-      expect(find.text('Molten cake'), findsWidgets);
+      expect(find.text('MOLTEN CAKE'), findsWidgets);
     });
 
     testWidgets('dish details show the description and labels', (tester) async {
       await pumpRoute(tester, Routes.menu, arguments: 'friday-dinner');
 
-      await tapText(tester, 'Mezze platter');
+      await tapText(tester, 'MEZZE PLATTER');
       expect(
         find.text('Hummus, baba ghanoush, falafel and warm bread.'),
         findsWidgets,
       );
       expect(find.widgetWithText(Chip, 'Good to share'), findsOneWidget);
       expect(find.text('Add for me'), findsOneWidget);
-      expect(find.text('Share with the table'), findsOneWidget);
+      expect(find.text('Share with table'), findsOneWidget);
       expect(
         find.text('Shared dishes are split equally between all 4 people.'),
         findsOneWidget,
       );
+      await tapText(tester, 'Share with table');
+      expect(find.text('Add to the table'), findsOneWidget);
+      expect(find.text('Split 4 ways'), findsOneWidget);
     });
 
     testWidgets('the venue\'s changes show on members\' menus', (tester) async {
@@ -74,7 +77,7 @@ void main() {
 
       // The Fries row (the last 'Fries': it's also a popular pick).
       final friesRow = find.ancestor(
-        of: find.text('Fries').last,
+        of: find.text('FRIES').last,
         matching: find.byType(InkWell),
       );
       await tester.ensureVisible(friesRow.first);
@@ -101,7 +104,7 @@ void main() {
       expect(find.text('Mariam invited you to Bowling night'), findsNothing);
 
       await tapText(tester, 'Pay your deposit for Friday dinner');
-      expect(find.text('Outing'), findsOneWidget);
+      expect(find.text('FRIDAY DINNER'), findsOneWidget);
     });
 
     testWidgets('joining an invite can be undone', (tester) async {
@@ -118,11 +121,11 @@ void main() {
   testWidgets('a vote can be undone', (tester) async {
     await pumpRoute(tester, Routes.outing, arguments: 'escape-room');
 
-    await tapText(tester, 'Puzzle Box');
-    expect(find.text('4 of 4 voted'), findsOneWidget);
+    await tapText(tester, 'PUZZLE BOX');
+    expect(find.text('4 OF 4 VOTED'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(find.text('3 of 4 voted'), findsOneWidget);
+    expect(find.text('3 OF 4 VOTED'), findsOneWidget);
   });
 
   testWidgets('the payment panel asks how to pay after Pay (#29)', (
@@ -131,7 +134,7 @@ void main() {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
 
     expect(find.byType(SegmentedButton<Object>), findsNothing);
-    await tapText(tester, 'Pay 780 EGP');
+    await tapText(tester, 'Pay my share');
     await tapText(tester, 'Cash at the venue');
     expect(find.text('Pay in cash?'), findsOneWidget);
   });

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../logic/dates.dart';
@@ -9,19 +10,17 @@ import '../../providers/payments_provider.dart';
 import '../../providers/venues_provider.dart';
 import '../../router.dart';
 import '../../services/backend_api.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/avatar_stack.dart';
 import '../../widgets/confirm_sheet.dart';
 import '../../widgets/live_outing.dart';
+import '../../widgets/match_timeline.dart';
 import '../../widgets/pay_method_sheet.dart';
 import '../../widgets/status_chip.dart';
-import '../../widgets/ticket_card.dart';
 import 'edit_outing_sheet.dart';
-import 'outing_steps.dart';
 import 'stage_cards.dart';
 
-/// "Outing": when and where, which step it is at, the card for that step,
+/// "Outing": a navy header (status, where and when, the name and the
+/// steps), the line-up drawn as the venue, the card for the current step,
 /// and one clear next action at the bottom.
 class OutingScreen extends StatelessWidget {
   const OutingScreen({super.key});
@@ -45,179 +44,211 @@ class OutingScreen extends StatelessWidget {
     bool hasReached(OutingStage s) =>
         stages.contains(s) && stages.indexOf(s) <= reached;
     final hasBill = outing.items.isNotEmpty;
+    final cancelled = outing.status == OutingStatus.cancelled;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Outing'),
-        actions: [
-          if (outing.isOrganizer && outing.status != OutingStatus.cancelled)
-            IconButton(
-              tooltip: 'Edit outing',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => showEditOutingSheet(context, outing),
-            ),
-          const SizedBox(width: AppSpacing.xs),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screen,
-          AppSpacing.sm,
-          AppSpacing.screen,
-          AppSpacing.xl,
-        ),
-        children: [
-          _HeaderTicket(outing: outing),
-          const SizedBox(height: AppSpacing.cardGap + 2),
-          OutingSteps(
-            stages: stages,
-            current: outing.stage,
-            tappable: {if (hasBill) OutingStage.bill},
-            onStepTap: (_) =>
-                Navigator.pushNamed(context, Routes.bill, arguments: outing.id),
-          ),
-          for (final card in [
-            if (outing.isVoting) VoteCard(outing: outing),
-            // Only people going have a share (not an invite, not declined).
-            if (hasBill && outing.isGoing) MyShareCard(outing: outing),
-            if (outing.stage == OutingStage.request ||
-                outing.stage == OutingStage.booked)
-              BookedCard(outing: outing),
-            if (outing.stage == OutingStage.order) OrderCard(outing: outing),
-            if (hasReached(OutingStage.deposits)) DepositsCard(outing: outing),
-          ]) ...[const SizedBox(height: AppSpacing.cardGap + 2), card],
-        ],
-      ),
-      bottomNavigationBar: _BottomBar(outing: outing),
-    );
-  }
-}
-
-/// Date box, name, place and time above the cut; organiser below it.
-class _HeaderTicket extends StatelessWidget {
-  const _HeaderTicket({required this.outing});
-
-  final Outing outing;
-
-  @override
-  Widget build(BuildContext context) {
-    final organizer = outing.isOrganizer
-        ? 'you'
-        : outing.member(outing.organizerId).name;
-    final secondary = context.text.bodyMedium?.copyWith(
-      color: context.colors.onSurfaceVariant,
-    );
-    final date = outing.date;
-    final people = outing.goingIds.length;
-
-    return TicketCard(
-      first: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.sm,
-        ),
-        child: Row(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Light status bar icons on the navy header.
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        // The top row stays put (back is always in reach); the rest of the
+        // navy header scrolls with the page.
+        body: Column(
           children: [
-            _DateBox(date: date),
-            const SizedBox(width: AppSpacing.lg),
+            _TopBar(outing: outing),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: ListView(
+                padding: EdgeInsets.zero,
                 children: [
-                  Text(outing.name, style: context.text.headlineSmall),
-                  const SizedBox(height: 2),
-                  Text(
-                    outing.venue == null
-                        ? 'Voting between ${outing.candidates.length} places'
-                        : '${outing.venueName} · ${outing.venueArea}',
-                    style: secondary,
+                  _Header(outing: outing),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final card in [
+                          if (!outing.isVoting && !cancelled)
+                            OutingScene(outing: outing),
+                          if (outing.isVoting) VoteCard(outing: outing),
+                          if (outing.stage == OutingStage.order)
+                            OrderCard(outing: outing),
+                          // Only people going have a share (not an invite, not
+                          // declined).
+                          if (hasBill && outing.isGoing)
+                            MyShareCard(outing: outing),
+                          if (outing.stage == OutingStage.request ||
+                              outing.stage == OutingStage.booked)
+                            BookedCard(outing: outing),
+                          if (outing.status == OutingStatus.confirmed &&
+                              outing.orderLines.isNotEmpty)
+                            LiveTableCard(outing: outing),
+                          if (hasReached(OutingStage.deposits))
+                            DepositsCard(outing: outing),
+                        ]) ...[card, const SizedBox(height: 14)],
+                      ],
+                    ),
                   ),
-                  Text(
-                    date == null
-                        ? 'Date to be decided · $people people'
-                        : '${Dates.weekdayAndTime(date)} · table for $people',
-                    style: secondary,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  AvatarStack(members: outing.members),
                 ],
               ),
             ),
           ],
         ),
+        bottomNavigationBar: _BottomBar(outing: outing),
       ),
-      second: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.xs,
-          AppSpacing.lg,
-          AppSpacing.lg,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  text: 'Organised by ',
-                  children: [
-                    TextSpan(
-                      text: organizer,
-                      style: TextStyle(
-                        color: context.colors.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                style: secondary,
+    );
+  }
+}
+
+/// The top of the navy header: back, the status chip and, for the
+/// organizer, Edit.
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.outing});
+
+  final Outing outing;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    return ColoredBox(
+      color: md.scoreboard,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 8, 0),
+          child: Row(
+            children: [
+              BackButton(color: md.onScoreboard),
+              const Spacer(),
+              if (outing.isLive) ...[
+                const StatusChip(ChipStatus.live),
+                const SizedBox(width: 6),
+              ],
+              StatusChip(
+                ChipStatus.forOuting(outing.status),
+                onScoreboard: true,
               ),
-            ),
-            if (outing.isLive) const StatusChip(ChipStatus.live),
-          ],
+              if (outing.isOrganizer && outing.status != OutingStatus.cancelled)
+                IconButton(
+                  tooltip: 'Edit outing',
+                  color: md.onScoreboard,
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => showEditOutingSheet(context, outing),
+                )
+              else
+                const SizedBox(width: 12),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// "THU / 12 / NOV" in a primary-coloured box, or "DATE / TBD".
-class _DateBox extends StatelessWidget {
-  const _DateBox({required this.date});
+/// The rest of the navy header: venue · date · kick-off, the name in big
+/// capitals, who organises, and the steps as a timeline (tap it for the
+/// bill once there is one).
+class _Header extends StatelessWidget {
+  const _Header({required this.outing});
 
-  final DateTime? date;
+  final Outing outing;
 
   @override
   Widget build(BuildContext context) {
-    final date = this.date;
-    final onPrimary = context.colors.onPrimary;
-    final small = context.text.labelSmall?.copyWith(color: onPrimary);
+    final md = context.matchDay;
+    final date = outing.date;
+    final info = [
+      outing.venue == null
+          ? 'Voting between ${outing.candidates.length} places'
+          : outing.venueName,
+      if (date == null) 'Date to be decided',
+      if (date != null) ...[Dates.short(date), 'Kick-off ${Dates.time(date)}'],
+    ].join(' · ');
+    final organizer = outing.isOrganizer
+        ? 'you'
+        : outing.member(outing.organizerId).name;
+    final people = outing.goingIds.length;
 
-    return Semantics(
-      label: date == null ? 'Date to be decided' : Dates.short(date),
-      excludeSemantics: true,
-      child: Container(
-        width: 64,
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: context.colors.primary,
-          borderRadius: BorderRadius.circular(AppRadius.control),
-        ),
+    // The steps that apply to this outing: the current one amber, red when
+    // the venue said no.
+    final stages = outing.stages;
+    final reached = stages.indexOf(outing.stage);
+    final finished = outing.status == OutingStatus.settled;
+    final timeline = MatchTimeline(
+      onScoreboard: true,
+      steps: [
+        for (var i = 0; i < stages.length; i++)
+          TimelineStep(
+            stages[i].label,
+            i < reached || (i == reached && finished)
+                ? TimelineState.done
+                : i == reached
+                ? outing.status == OutingStatus.rejected
+                      ? TimelineState.failed
+                      : TimelineState.now
+                : TimelineState.todo,
+          ),
+      ],
+    );
+    final hasBill = outing.items.isNotEmpty;
+
+    return ColoredBox(
+      color: md.scoreboard,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 20),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              date == null ? 'DATE' : Dates.weekdayShort(date).toUpperCase(),
-              style: small,
+              info.toUpperCase(),
+              semanticsLabel: info,
+              style: context
+                  .amountStyle(
+                    13,
+                    color: md.scoreboardMuted,
+                    weight: FontWeight.w600,
+                  )
+                  .copyWith(letterSpacing: 13 * .06),
             ),
+            const SizedBox(height: 6),
+            Semantics(
+              header: true,
+              child: Text(
+                outing.name.toUpperCase(),
+                semanticsLabel: outing.name,
+                style: context
+                    .amountStyle(
+                      outing.name.length > 16 ? 38 : 50,
+                      color: md.onScoreboard,
+                    )
+                    .copyWith(height: .95),
+              ),
+            ),
+            const SizedBox(height: 6),
             Text(
-              date == null ? '?' : '${date.day}',
-              style: context.amountStyle(28, color: onPrimary),
+              'Organised by $organizer · $people going',
+              style: context.text.bodyMedium?.copyWith(
+                color: md.scoreboardMuted,
+              ),
             ),
-            Text(
-              date == null ? 'TBD' : Dates.monthShort(date).toUpperCase(),
-              style: small,
-            ),
+            const SizedBox(height: 14),
+            if (hasBill)
+              Semantics(
+                button: true,
+                hint: 'Opens the bill',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () => Navigator.pushNamed(
+                    context,
+                    Routes.bill,
+                    arguments: outing.id,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: timeline,
+                  ),
+                ),
+              )
+            else
+              timeline,
           ],
         ),
       ),
@@ -408,34 +439,31 @@ class _BottomBar extends StatelessWidget {
           Navigator.pushNamed(context, Routes.bill, arguments: outing.id);
     }
 
-    final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.button),
-    );
-    const buttonSize = Size.fromHeight(AppSizes.buttonHeight);
-    const buttonPadding = EdgeInsets.symmetric(horizontal: AppSpacing.md);
+    final md = context.matchDay;
+    // Money moves on amber, every other next step on green.
+    final money = label != null && label.startsWith('Pay ');
+    const buttonPadding = EdgeInsets.symmetric(horizontal: 12);
 
     return DecoratedBox(
       decoration: BoxDecoration(
         color: context.colors.surface,
-        border: Border(top: BorderSide(color: context.colors.outlineVariant)),
+        border: Border(top: BorderSide(color: md.line)),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (hint != null)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     hint,
                     textAlign: TextAlign.center,
-                    style: context.text.bodyMedium?.copyWith(
-                      color: context.colors.onSurfaceVariant,
-                    ),
+                    style: context.text.bodyMedium?.copyWith(color: md.muted),
                   ),
                 ),
               if (label != null || secondLabel != null)
@@ -445,9 +473,8 @@ class _BottomBar extends StatelessWidget {
                       Expanded(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            minimumSize: buttonSize,
+                            minimumSize: const Size.fromHeight(52),
                             padding: buttonPadding,
-                            shape: buttonShape,
                           ),
                           onPressed: onSecond,
                           icon: Icon(secondIcon),
@@ -455,14 +482,15 @@ class _BottomBar extends StatelessWidget {
                         ),
                       ),
                     if (secondLabel != null && label != null)
-                      const SizedBox(width: AppSpacing.md),
+                      const SizedBox(width: 12),
                     if (label != null)
                       Expanded(
                         child: FilledButton(
                           style: FilledButton.styleFrom(
-                            minimumSize: buttonSize,
+                            minimumSize: const Size.fromHeight(52),
                             padding: buttonPadding,
-                            shape: buttonShape,
+                            backgroundColor: money ? md.amber : null,
+                            foregroundColor: money ? MatchDayColors.ink : null,
                           ),
                           onPressed: onPressed,
                           child: Text(label),

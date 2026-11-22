@@ -33,26 +33,26 @@ void main() {
 
     await tapText(tester, 'Sign out');
     await tapText(tester, 'Try the demo as Café Nile');
-    expect(find.text('Bookings'), findsWidgets);
-    expect(find.text('Café Nile · venue manager'), findsOneWidget);
+    expect(find.text('BOOKINGS'), findsWidgets);
+    expect(find.text('Café Nile · Zamalek'), findsOneWidget);
 
-    await tapText(tester, 'Venue');
+    await tapText(tester, 'VENUE');
     await tapText(tester, 'Sign out');
     await tapText(tester, 'Try the demo as Youssef');
-    expect(find.text('Upcoming'), findsOneWidget);
+    expect(find.text('UPCOMING'), findsOneWidget);
   });
 
   testWidgets('bookings list shows Friday dinner', (tester) async {
     await pumpRoute(tester, Routes.manage);
 
-    expect(find.text('Friday dinner'), findsOneWidget);
+    expect(find.text('FRIDAY DINNER'), findsOneWidget);
+    expect(find.text('THU'), findsWidgets);
     expect(
-      find.text('Thu 12 Nov · 8:00 PM · 4 people · table 7'),
+      find.text('4 PEOPLE · TABLE 7 · 4 OF 4 ORDERED · 2 OF 4 DEPOSITS PAID'),
       findsOneWidget,
     );
-    expect(find.text('4 of 4 ordered · 2 of 4 deposits paid'), findsOneWidget);
     // Sara chose to pay cash.
-    expect(find.text('1 cash payment to confirm'), findsOneWidget);
+    expect(find.text('1 CASH PAYMENT TO CONFIRM'), findsOneWidget);
     expect(
       find.byTooltip('Bookings, 1 cash payment to confirm'),
       findsOneWidget,
@@ -65,16 +65,16 @@ void main() {
   ) async {
     await pumpRoute(tester, Routes.manageBooking, arguments: 'friday-dinner');
 
-    expect(find.text('Kitchen order'), findsOneWidget);
+    expect(find.text('KITCHEN · TABLE 7'), findsOneWidget);
     expect(find.text('Mixed grill'), findsOneWidget);
     expect(find.text('Food and drinks'), findsOneWidget);
     expect(find.text('2,140 EGP'), findsOneWidget);
     // Venue screens use real names, never "You".
     expect(find.text('You'), findsNothing);
 
-    await tester.scrollUntilVisible(find.text('Payments'), 200);
+    await tester.scrollUntilVisible(find.text('PAYMENTS'), 200);
     expect(find.text('Birthday · pays 0'), findsOneWidget);
-    expect(find.text('908 EGP of 2,333 EGP received'), findsOneWidget);
+    expect(find.text('908 EGP OF 2,333 EGP RECEIVED'), findsOneWidget);
   });
 
   testWidgets('the orders board: flipping "Served" updates what is left', (
@@ -88,13 +88,14 @@ void main() {
       outings: outings,
     );
 
-    expect(find.text('11 of 11 left to serve'), findsOneWidget);
+    expect(find.text('0 OF 11 SERVED'), findsOneWidget);
     expect(find.text('Shared · added by Sara'), findsOneWidget);
-    expect(find.text('Served'), findsNWidgets(11));
+    expect(find.text('MARK SERVED'), findsNWidgets(11));
 
-    await tester.tap(find.byType(Switch).first);
+    await tester.tap(find.text('MARK SERVED').first);
     await tester.pumpAndSettle();
-    expect(find.text('10 of 11 left to serve'), findsOneWidget);
+    expect(find.text('1 OF 11 SERVED'), findsOneWidget);
+    expect(find.text('SERVED'), findsOneWidget);
     expect(outings.byId('friday-dinner').served, {'youssef~grill'});
   });
 
@@ -112,8 +113,8 @@ void main() {
     await tapText(tester, 'Yes, received');
 
     expect(find.text('Sara\'s cash payment is confirmed.'), findsOneWidget);
-    expect(find.text('Paid in cash'), findsOneWidget);
-    expect(find.text('1,553 EGP of 2,333 EGP received'), findsOneWidget);
+    expect(find.text('PAID IN CASH'), findsOneWidget);
+    expect(find.text('1,553 EGP OF 2,333 EGP RECEIVED'), findsOneWidget);
   });
 
   testWidgets('the member\'s bill shows "Paid in cash" after the venue '
@@ -126,7 +127,7 @@ void main() {
       outings: outings,
     );
 
-    expect(find.text('Paid in cash'), findsOneWidget);
+    expect(find.text('PAID IN CASH'), findsOneWidget);
     expect(find.text('Cash · venue to confirm'), findsNothing);
   });
 
@@ -141,12 +142,18 @@ void main() {
       await tester.enterText(fields.at(1), '95');
       await tester.enterText(fields.at(2), 'Warm pastry pudding with nuts.');
       await tester.pumpAndSettle();
+      // The section is a dropdown: open it, then pick.
+      await tapText(tester, 'Mains');
       await tapText(tester, 'Desserts');
-      await tapText(tester, 'Vegetarian');
+      await tapText(tester, 'VEGETARIAN');
       await tapText(tester, 'Save dish');
 
-      await tester.scrollUntilVisible(find.text('Om Ali'), 200);
-      expect(find.text('Om Ali'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('OM ALI'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('OM ALI'), findsOneWidget);
     });
 
     testWidgets('Save stays off until name and price are valid', (
@@ -191,29 +198,37 @@ void main() {
     testWidgets('remove a dish, then undo', (tester) async {
       await pumpRoute(tester, Routes.manageMenu);
 
-      await tapText(tester, 'Fries');
+      await tapText(tester, 'FRIES');
       await tapText(tester, 'Remove dish');
       expect(find.text('Fries removed.'), findsOneWidget);
-      expect(find.text('Fries'), findsNothing);
+      expect(find.text('FRIES'), findsNothing);
 
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
-      expect(find.text('Fries'), findsOneWidget);
+      expect(find.text('FRIES'), findsOneWidget);
     });
 
     testWidgets('mark a dish sold out from the list', (tester) async {
       await pumpRoute(tester, Routes.manageMenu);
 
       // Mango juice starts sold out.
-      await tester.scrollUntilVisible(find.text('Mango juice'), 200);
-      expect(find.text('Sold out'), findsOneWidget);
-      final toggle = find.bySemanticsLabel('Fries available today');
+      await tester.scrollUntilVisible(
+        find.text('MANGO JUICE'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.textContaining('SOLD OUT TODAY'), findsOneWidget);
+      final toggle = find.bySemanticsLabel('Fries available today').last;
       await tester.ensureVisible(toggle);
       await tester.pumpAndSettle();
       await tester.tap(toggle);
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Mango juice'), 200);
-      expect(find.text('Sold out'), findsNWidgets(2));
+      await tester.scrollUntilVisible(
+        find.text('MANGO JUICE'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.textContaining('SOLD OUT TODAY'), findsNWidgets(2));
     });
   });
 
@@ -222,7 +237,7 @@ void main() {
       tester,
     ) async {
       await pumpRoute(tester, Routes.manageSettings);
-      final ctx = tester.element(find.text('Rules for guests'));
+      final ctx = tester.element(find.text('RULES FOR GUESTS'));
       Venue nile() => ctx.read<VenuesProvider>().byId('cafe-nile');
       expect(nile().paymentPolicy, PaymentPolicy.deposit);
 
@@ -256,11 +271,15 @@ void main() {
       // A member planning a new outing sees the new rules.
       await tapText(tester, 'Sign out');
       await tapText(tester, 'Try the demo as Youssef');
-      await tapText(tester, 'New outing');
-      expect(
-        find.text('Restaurant · Zamalek · 150 EGP deposit'),
-        findsOneWidget,
+      await tapText(tester, 'NEW OUTING');
+      // Café Nile's row now says the new deposit.
+      final rules = find.textContaining('Restaurant · Zamalek');
+      await tester.scrollUntilVisible(
+        rules,
+        200,
+        scrollable: find.byType(Scrollable).first,
       );
+      expect(find.textContaining('150 EGP deposit'), findsWidgets);
     });
   });
 }

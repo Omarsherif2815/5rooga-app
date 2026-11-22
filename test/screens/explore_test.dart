@@ -50,8 +50,10 @@ Future<http.Response> answer(http.Request request) async {
 String countText(int n) =>
     '$n ${n == 1 ? 'place' : 'places'} your group can book through 5rooga.';
 
+/// Taps a type tile or price chip by its caps label ("BUDGET").
 Future<void> tapChip(WidgetTester tester, String label) async {
-  final chip = find.widgetWithText(FilterChip, label);
+  // The first match: the board's header repeats the filters in caps.
+  final chip = find.text(label).first;
   await tester.ensureVisible(chip);
   await tester.pumpAndSettle();
   await tester.tap(chip);
@@ -70,11 +72,11 @@ void main() {
       await pumpRoute(tester, Routes.explore);
       final cheap = FakeData.venues.where((v) => v.priceLevel == 1);
 
-      await tapChip(tester, 'Budget');
+      await tapChip(tester, 'BUDGET');
       expect(find.text(countText(cheap.length)), findsOneWidget);
-      expect(find.text('Sakia Rooftop'), findsOneWidget);
-      expect(find.text('Café Nile'), findsNothing);
-      expect(find.text('The Locked Room'), findsNothing);
+      expect(find.text('SAKIA ROOFTOP'), findsOneWidget);
+      expect(find.text('CAFÉ NILE'), findsNothing);
+      expect(find.text('THE LOCKED ROOM'), findsNothing);
     });
 
     testWidgets('two prices together show both; off again shows all', (
@@ -83,31 +85,36 @@ void main() {
       await pumpRoute(tester, Routes.explore);
       final midOrTreat = FakeData.venues.where((v) => v.priceLevel >= 2);
 
-      await tapChip(tester, 'Mid');
-      await tapChip(tester, 'Treat');
+      await tapChip(tester, 'MID');
+      await tapChip(tester, 'TREAT');
       expect(find.text(countText(midOrTreat.length)), findsOneWidget);
-      expect(find.text('Café Nile'), findsOneWidget);
-      expect(find.text('Sakia Rooftop'), findsNothing);
+      expect(find.text('CAFÉ NILE'), findsOneWidget);
+      expect(find.text('SAKIA ROOFTOP'), findsNothing);
 
-      await tapChip(tester, 'Mid');
-      await tapChip(tester, 'Treat');
+      await tapChip(tester, 'MID');
+      await tapChip(tester, 'TREAT');
+      // All six places: the count is under the board.
+      await tester.scrollUntilVisible(
+        find.text(countText(FakeData.venues.length)),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text(countText(FakeData.venues.length)), findsOneWidget);
     });
 
     testWidgets('works with the type filter', (tester) async {
       await pumpRoute(tester, Routes.explore);
 
-      await tapChip(tester, 'Escape room');
-      await tapChip(tester, 'Budget');
-      expect(
-        find.text('No places match. Try another word or clear the filters.'),
-        findsOneWidget,
-      );
+      await tapChip(tester, 'ESCAPE ROOM');
+      await tapChip(tester, 'BUDGET');
+      expect(find.text('No escape room places match'), findsOneWidget);
+      expect(find.text('0 RESULTS'), findsOneWidget);
     });
 
     testWidgets('each place says its price', (tester) async {
       await pumpRoute(tester, Routes.explore);
       expect(find.text('Restaurant · Zamalek · Mid'), findsOneWidget);
+      expect(find.text('BUDGET'), findsOneWidget, reason: 'the price chip');
     });
   });
 
@@ -118,14 +125,16 @@ void main() {
 
     await tester.enterText(find.byType(SearchBar), 'nowhere at all');
     await tester.pumpAndSettle();
-    expect(
-      find.text('No places match. Try another word or clear the filters.'),
-      findsOneWidget,
-    );
-    expect(find.byType(Card), findsNothing);
+    expect(find.text('No places match “nowhere at all”'), findsOneWidget);
+    expect(find.text('Try another word or clear the filters.'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Clear filters'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Clear filters'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(countText(FakeData.venues.length)),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text(countText(FakeData.venues.length)), findsOneWidget);
     expect(find.text('nowhere at all'), findsNothing);
   });
@@ -145,17 +154,21 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
     offline = false;
-    await tester.tap(find.widgetWithText(FilledButton, 'Retry'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('Café Nile'), findsOneWidget);
+    expect(find.text('CAFÉ NILE'), findsOneWidget);
     expect(find.text(countText(2)), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
   });
 
   group('Near me', () {
+    final allNames = [for (final v in FakeData.venues) v.name.toUpperCase()];
+    final nearestCaps = [for (final n in nearestFirst) n.toUpperCase()];
+
     /// The places' names, top to bottom.
     List<String> shownOrder(WidgetTester tester) {
-      final names = [for (final v in FakeData.venues) v.name];
+      // Names are shown in caps on the board.
+      final names = [for (final v in FakeData.venues) v.name.toUpperCase()];
       final shown = names.where((n) => find.text(n).evaluate().isNotEmpty);
       return shown.toList()..sort(
         (a, b) => tester
@@ -174,7 +187,7 @@ void main() {
 
     testWidgets('hidden without a LocationService', (tester) async {
       await pumpRoute(tester, Routes.explore);
-      expect(find.widgetWithText(FilterChip, 'Near me'), findsNothing);
+      expect(find.text('NEAR ME'), findsNothing);
     });
 
     testWidgets('setHere sorts by distance and rows show "x.x km"', (
@@ -182,13 +195,13 @@ void main() {
     ) async {
       final venues = VenuesProvider();
       await pumpTall(tester, venues);
-      expect(shownOrder(tester), [for (final v in FakeData.venues) v.name]);
+      expect(shownOrder(tester), allNames);
 
       venues.setHere(30.0609, 31.2234); // at Café Nile
       await tester.pumpAndSettle();
-      expect(shownOrder(tester), nearestFirst);
-      expect(find.text('Restaurant · Zamalek · Mid · 0.0 km'), findsOneWidget);
-      expect(find.text('Padel court · Zamalek · Mid · 0.9 km'), findsOneWidget);
+      expect(shownOrder(tester), nearestCaps);
+      expect(find.text('0.0 KM'), findsOneWidget);
+      expect(find.text('0.9 KM'), findsOneWidget);
     });
 
     testWidgets('tapping Near me puts the nearest first', (tester) async {
@@ -197,18 +210,18 @@ void main() {
       await pumpTall(tester, venues);
       expect(location.asked, 0, reason: 'asks only when tapped');
 
-      await tapChip(tester, 'Near me');
+      await tapChip(tester, 'NEAR ME');
       expect(location.asked, 1);
-      expect(shownOrder(tester), nearestFirst);
-      final chip = tester.widget<FilterChip>(
-        find.widgetWithText(FilterChip, 'Near me'),
+      expect(shownOrder(tester), nearestCaps);
+      final tile = tester.widget<CategoryTile>(
+        find.widgetWithText(CategoryTile, 'NEAR ME'),
       );
-      expect(chip.selected, isTrue);
+      expect(tile.selected, isTrue);
 
       // Off again: the usual order, distances still shown.
-      await tapChip(tester, 'Near me');
-      expect(shownOrder(tester), [for (final v in FakeData.venues) v.name]);
-      expect(find.text('Restaurant · Zamalek · Mid · 0.0 km'), findsOneWidget);
+      await tapChip(tester, 'NEAR ME');
+      expect(shownOrder(tester), allNames);
+      expect(find.text('0.0 KM'), findsOneWidget);
     });
 
     testWidgets('denied keeps the usual order and says how to fix it', (
@@ -218,25 +231,30 @@ void main() {
       final venues = VenuesProvider(null, null, null, null, location);
       await pumpTall(tester, venues);
 
-      await tapChip(tester, 'Near me');
+      await tapChip(tester, 'NEAR ME');
       expect(location.asked, 1);
-      expect(find.text('Turn on location to sort by distance'), findsOneWidget);
-      expect(shownOrder(tester), [for (final v in FakeData.venues) v.name]);
-      expect(find.textContaining(' km'), findsNothing);
-      final chip = tester.widget<FilterChip>(
-        find.widgetWithText(FilterChip, 'Near me'),
+      expect(
+        find.text('Location is off, so we can’t sort by distance.'),
+        findsOneWidget,
       );
-      expect(chip.selected, isFalse);
+      expect(find.text('Allow location'), findsOneWidget);
+      expect(shownOrder(tester), allNames);
+      expect(find.textContaining(' KM'), findsNothing);
+      final tile = tester.widget<CategoryTile>(
+        find.widgetWithText(CategoryTile, 'NEAR ME'),
+      );
+      expect(tile.selected, isFalse);
     });
 
     testWidgets('Near me works with the filters', (tester) async {
       final venues = VenuesProvider()..setHere(30.0609, 31.2234);
       await pumpTall(tester, venues);
 
-      await tapChip(tester, 'Mid');
+      await tapChip(tester, 'MID');
       final mid = [
         for (final n in nearestFirst)
-          if (FakeData.venues.firstWhere((v) => v.name == n).priceLevel == 2) n,
+          if (FakeData.venues.firstWhere((v) => v.name == n).priceLevel == 2)
+            n.toUpperCase(),
       ];
       expect(shownOrder(tester), mid);
     });
@@ -287,7 +305,7 @@ void main() {
       return answer(request);
     });
     await pumpRoute(tester, Routes.explore, venues: venues);
-    expect(find.text('Café Nile'), findsOneWidget);
+    expect(find.text('CAFÉ NILE'), findsOneWidget);
 
     offline = true;
     await tester.runAsync(venues.load);
@@ -296,7 +314,7 @@ void main() {
       find.text("Couldn't refresh the places. Check your connection."),
       findsOneWidget,
     );
-    expect(find.text('Café Nile'), findsOneWidget);
+    expect(find.text('CAFÉ NILE'), findsOneWidget);
 
     offline = false;
     await tester.tap(find.widgetWithText(TextButton, 'Retry'));
@@ -316,7 +334,7 @@ void main() {
     await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(gets, greaterThan(before));
-    expect(find.text('Café Nile'), findsOneWidget);
+    expect(find.text('CAFÉ NILE'), findsOneWidget);
   });
 
   group('offline with saved places', () {
@@ -352,7 +370,7 @@ void main() {
         find.text('Offline. Showing places saved 12:40 PM'),
         findsOneWidget,
       );
-      expect(find.text('Café Nile'), findsOneWidget);
+      expect(find.text('CAFÉ NILE'), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
     });
   });

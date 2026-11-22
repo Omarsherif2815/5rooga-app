@@ -18,7 +18,7 @@ void main() {
     final venues = VenuesProvider(null, null, null, null, FakeLocation(here));
     await pumpRoute(tester, Routes.manageSettings, venues: venues);
 
-    expect(find.text('Your page'), findsOneWidget);
+    expect(find.text('YOUR PAGE'), findsOneWidget);
     expect(find.text('Location'), findsOneWidget);
     // Café Nile already has one; the demo has no cover photos.
     expect(find.text('Set. Guests see how far away you are.'), findsOneWidget);

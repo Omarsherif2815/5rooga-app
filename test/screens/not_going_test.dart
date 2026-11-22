@@ -95,7 +95,7 @@ void main() {
       ]);
       await pumpRoute(tester, Routes.bill, arguments: '-N1', outings: outings);
       expect(tester.takeException(), isNull);
-      expect(find.text('The bill'), findsOneWidget);
+      expect(find.text('THE BILL'), findsOneWidget);
       expect(find.byType(PaymentPanel), findsNothing);
     });
   });
@@ -124,7 +124,7 @@ void main() {
         outings: outings,
       );
 
-      expect(find.text('2 of 2 ordered'), findsOneWidget);
+      expect(find.text('2 OF 2 ORDERED'), findsOneWidget);
       expect(find.text('Omar'), findsNothing, reason: 'not going yet');
       expect(
         find.text("1 friend hasn't answered the invite yet."),
@@ -148,17 +148,17 @@ void main() {
       ]);
       await pumpRoute(tester, Routes.bill, arguments: '-N1', outings: outings);
       expect(find.text('2 people'), findsOneWidget, reason: 'Omar pending');
-      await _tapText(tester, 'Review');
-      expect(find.text('Who pays 0?'), findsOneWidget);
-      expect(find.widgetWithText(SwitchListTile, 'Omar'), findsNothing);
+      await _tapText(tester, 'Who pays 0?');
+      expect(find.text('WHO PAYS 0?'), findsOneWidget);
+      expect(find.widgetWithText(CheckboxListTile, 'Omar'), findsNothing);
 
-      await tester.tap(find.widgetWithText(SwitchListTile, 'You'));
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'You'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(SwitchListTile, 'Sara'));
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Sara'));
       await tester.pumpAndSettle();
       expect(find.text('At least one person has to pay.'), findsOneWidget);
       final save = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Save and split again'),
+        find.widgetWithText(FilledButton, 'Save · 2 people pay 0'),
       );
       expect(save.onPressed, isNull);
     });
