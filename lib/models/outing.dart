@@ -640,6 +640,36 @@ class Outing {
     ]);
   }
 
+  /// Total of the shared dishes added by everyone going except [id]
+  /// (before service and VAT). [id] pays an equal part of these too.
+  Money sharedTotalExcept(String id) {
+    final place = venue;
+    if (place == null) return Money.zero;
+    return Money.sum([
+      for (final member in goingIds)
+        if (member != id)
+          for (final line
+              in (sharedOrders[member] ?? const <String, int>{}).entries)
+            place.menuItem(line.key).price * line.value,
+    ]);
+  }
+
+  /// [id]'s own items plus an equal part of every shared dish (before
+  /// service and VAT): what their order comes to so far.
+  Money orderPartOf(String id) {
+    final people = goingIds.isEmpty ? 1 : goingIds.length;
+    final place = venue;
+    final mine = place == null
+        ? Money.zero
+        : Money.sum([
+            for (final line
+                in (sharedOrders[id] ?? const <String, int>{}).entries)
+              place.menuItem(line.key).price * line.value,
+          ]);
+    final shared = mine + sharedTotalExcept(id);
+    return ownOrderTotal(id) + Money(shared.piastres ~/ people);
+  }
+
   /// The bill to split, built from the items, deposits and exceptions of
   /// everyone going. Someone who isn't going has no share (see
   /// `BillSplit.shareOf`). If the people who pay 0 would be everyone going

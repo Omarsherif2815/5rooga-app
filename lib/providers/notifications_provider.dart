@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/json.dart';
@@ -14,8 +16,20 @@ import '../services/db_api.dart';
 /// bars of the manager's tabs for venue managers).
 /// Without a database (demo mode and widget tests) there are no updates,
 /// so the bell has no badge.
+///
+/// While someone is signed in the list is read again every [refreshEvery]
+/// (#37), so the badge stays right even where push doesn't arrive (an
+/// emulator without Google Play services). A push received with the app
+/// open reloads it at once.
 class NotificationsProvider extends ChangeNotifier {
-  NotificationsProvider([this._db]);
+  NotificationsProvider([
+    this._db,
+    this.refreshEvery = const Duration(seconds: 20),
+  ]);
+
+  /// How often the list is read again while signed in; zero = never.
+  final Duration refreshEvery;
+  Timer? _timer;
 
   /// How many updates the screen shows (the newest ones).
   static const maxShown = 50;
@@ -46,6 +60,11 @@ class NotificationsProvider extends ChangeNotifier {
     final uid = session?.uid;
     if (uid == _uid) return;
     _uid = uid;
+    _timer?.cancel();
+    _timer = null;
+    if (uid != null && refreshEvery > Duration.zero) {
+      _timer = Timer.periodic(refreshEvery, (_) => load());
+    }
     Future.microtask(uid == null ? _clear : load);
   }
 
@@ -101,6 +120,7 @@ class NotificationsProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _timer?.cancel();
     super.dispose();
   }
 }

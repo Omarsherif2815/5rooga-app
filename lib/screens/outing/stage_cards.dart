@@ -390,7 +390,8 @@ class OrderCard extends StatelessWidget {
     final String title;
     if (mine) {
       overline = 'Your order';
-      title = '${outing.ownOrderTotal(me).format()} before service and VAT';
+      // Own dishes plus an equal part of every shared dish.
+      title = '${outing.orderPartOf(me).format()} before service and VAT';
     } else {
       overline = 'Your turn';
       title = missing == 1

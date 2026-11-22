@@ -40,6 +40,10 @@ Status: 📝 to do · 🔨 in progress · ✅ done.
 | 31 | First sign-in after sign-up: fill your profile, mobile number required | ✅ |
 | 32 | Notifications: "Mark all as read" instead of "Send test notification" | ✅ |
 | 33 | AI suggestions: "The AI took too long to answer" | ✅ |
+| 34 | Order review leaves out your part of shared dishes someone else added | ✅ |
+| 35 | Venue gets no notification when a member sends a deposit by InstaPay | ✅ |
+| 36 | Not every member gets "Bill settled" | ✅ |
+| 37 | Manager's bell count doesn't update live on a new request | ✅ |
 
 ---
 
@@ -428,6 +432,42 @@ Checked on the phone: Suggest places and Who pays 0? both answer.
 
 ---
 
+
+## Findings from the 3-device test on Nov 22 (#34-#37)
+
+Full pipeline tested live: Omar (phone) created "Team dinner" at Café Nile and invited Youssef
+(emulator 5554); both ordered (a shared Mezze platter); the request reached the Café Nile manager
+(emulator 5556), who accepted at T4 and saw both mobiles with Call; both paid deposits by InstaPay
+and the manager confirmed (Booked); the manager marked dishes served and Youssef saw it live; Omar
+closed the bill (761 + 91 service + 119 VAT − 400 deposits = 571 EGP: Omar 254, Youssef 317);
+Youssef paid cash, Omar InstaPay, the manager confirmed both and it settled on all three devices.
+Live updates arrive within a few seconds.
+
+## 34. Order review leaves out shared dishes others added
+
+**Seen:** Youssef shared a Mezze platter (240 EGP). Omar's order review showed only his own
+236 EGP (≈ 301 EGP with service and VAT), and the outing card said "Your order · 285 EGP" for
+Youssef without his shared half. The real split is right (Omar's share was 454 EGP including
+120 EGP of the Mezze); only these estimates leave it out.
+**Fix:** count your equal part of every shared dish in the review and the order card.
+
+## 35. No notification for InstaPay deposits
+
+**Seen:** when Omar and Youssef tapped "Yes, I sent it" for their deposits, the manager got no
+"Payment to confirm" notification (it did for the final payments, and for a deposit on Nov 14).
+**Fix:** check the deposit path sends the notify event (cashPending for deposits).
+
+## 36. "Bill settled" didn't reach every member
+
+**Seen:** Omar got "Bill settled"; Youssef (who paid cash, confirmed last-but-one) did not.
+**Fix:** check who the settled event goes to when the venue confirms the last payment.
+
+## 37. Manager's bell count
+
+**Seen:** the Bookings bell stayed at "2 unread" when the new request arrived, although the
+Notifications list had it. **Fix:** refresh the unread count when a notification arrives.
+
+---
 ## Suggested order
 
 1. #4 Remove Theme preview and #2 Dark mode only (small, removes code).

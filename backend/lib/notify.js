@@ -107,8 +107,9 @@ export const EVENTS = {
       const how = o.paymentStatuses?.[c.uid] === 'instapayPending' ? 'by InstaPay' : 'cash';
       return `${personName(o, c.uid)} will pay ${how} for ${o.name}.`;
     },
-    // Several people can pay cash, so each gets their own inbox entry.
-    subject: (c) => c.uid,
+    // Several people can pay cash, so each gets their own inbox entry; a
+    // deposit has its own too, so paying the bill later doesn't replace it.
+    subject: (c, o) => (sentDeposit(o, c) ? `${c.uid}_deposit` : c.uid),
   },
   cashConfirmed: {
     who: isManager,
@@ -125,8 +126,9 @@ export const EVENTS = {
   settled: {
     who: isManager,
     ready: status('settled'),
-    // The manager too when the last share was paid online (payments/online.js).
-    to: (o, c) => [o.organizerId, c.manager],
+    // Everyone going, and the manager (the one who confirmed the last
+    // payment is left out, like every sender).
+    to: (o, c) => [...goingIds(o), c.manager],
     route: '/bill',
     title: 'Bill settled',
     body: (o) => `Everyone has paid for ${o.name}.`,
@@ -195,8 +197,8 @@ export function message(event, outing, outingId, c, forManager = false) {
 }
 
 // Deterministic inbox id, so a retry overwrites instead of adding a copy.
-export function inboxId(event, outingId, c) {
-  const subject = EVENTS[event].subject?.(c);
+export function inboxId(event, outingId, c, outing = {}) {
+  const subject = EVENTS[event].subject?.(c, outing);
   return subject ? `${event}_${outingId}_${subject}` : `${event}_${outingId}`;
 }
 
@@ -225,7 +227,7 @@ export async function notifyEvent(database, push, uid, request, { internal = fal
   canTrigger(event, outing, c);
   const people = recipients(event, outing, c);
   const at = now.toISOString();
-  const id = inboxId(event, outingId, c);
+  const id = inboxId(event, outingId, c, outing);
 
   // Members get one entry; the manager (if they are a recipient) their own.
   const members = people.filter((p) => p !== manager);

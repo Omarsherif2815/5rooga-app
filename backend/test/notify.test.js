@@ -58,7 +58,7 @@ const table = [
   { event: 'billClosed', o: { status: 'billClosed', closedBill }, ok: 'you', no: 'm1', gets: ['sara', 'ali', 'm1'], wrong: { o: { status: 'confirmed' } } },
   { event: 'cashPending', o: { status: 'billClosed', paymentStatuses: { sara: 'cashPending' } }, ok: 'sara', no: 'mariam', gets: ['m1'], wrong: { o: { paymentStatuses: {} } } },
   { event: 'cashConfirmed', o: { status: 'billClosed', paymentStatuses: { sara: 'paidCash' } }, to: ['sara'], ok: 'm1', no: 'you', gets: ['sara'], wrong: { o: { paymentStatuses: { sara: 'cashPending' } } } },
-  { event: 'settled', o: { status: 'settled' }, ok: 'm1', no: 'sara', gets: ['you'], wrong: { o: { status: 'billClosed' } } },
+  { event: 'settled', o: { status: 'settled' }, ok: 'm1', no: 'sara', gets: ['you', 'sara', 'omar', 'ali'], wrong: { o: { status: 'billClosed' } } },
   { event: 'memberDeclined', o: { status: 'pendingVenue', declined: { mariam: true } }, ok: 'mariam', no: 'stranger', gets: ['m1'], wrong: { o: { status: 'order' } } },
   { event: 'cancelled', o: { status: 'cancelled' }, ok: 'you', no: 'sara', gets: ['sara', 'omar', 'ali', 'm1'], wrong: { o: { status: 'confirmed' } } },
 ];
@@ -108,7 +108,13 @@ test('the venue manager hears about the bookings at their venue (#24)', () => {
   throwsCode(() => canTrigger('cashPending', deposit, ctx('sara')), 409, 'WRONG_STATE');
   // The last online share settles the bill: the organizer and the manager hear it.
   const settled = outing({ status: 'settled' });
-  assert.deepEqual(recipients('settled', settled, { uid: 'sara', manager: 'm1', to: [], internal: true }), ['you', 'm1']);
+  // Everyone going and the manager, except Sara whose online payment settled it.
+  assert.deepEqual(recipients('settled', settled, { uid: 'sara', manager: 'm1', to: [], internal: true }), [
+    'you',
+    'omar',
+    'ali',
+    'm1',
+  ]);
   // Only the person who said no can say so.
   throwsCode(() => canTrigger('memberDeclined', outing({ status: 'confirmed' }), ctx('mariam')), 409, 'WRONG_STATE');
 });
@@ -380,4 +386,12 @@ test('POST /api/notify/test needs a signed-in caller', async () => {
   await testHandler({ method: 'POST', headers: {}, body: {} }, res);
   assert.equal(status, 401);
   assert.equal(json.error, 'NO_TOKEN');
+});
+
+test('an InstaPay deposit and the later bill payment get separate inbox entries', () => {
+  const c = { uid: 'sara', manager: 'm1', to: [] };
+  const deposit = { status: 'deposits', depositsPending: { sara: true } };
+  const bill = { status: 'billClosed', paymentStatuses: { sara: 'cashPending' } };
+  assert.equal(inboxId('cashPending', 'o1', c, deposit), 'cashPending_o1_sara_deposit');
+  assert.equal(inboxId('cashPending', 'o1', c, bill), 'cashPending_o1_sara');
 });

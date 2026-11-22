@@ -213,6 +213,7 @@ class _MenuPageState extends State<_MenuPage> {
           people: _sharers(outing),
           own: _own,
           shared: _shared,
+          othersShared: outing.sharedTotalExcept(outing.currentUserId),
           onChange: (itemId, delta, {required bool shared}) {
             setState(() {
               final lines = shared ? _shared : _own;
@@ -1089,6 +1090,7 @@ class _ReviewSheet extends StatelessWidget {
     required this.people,
     required this.own,
     required this.shared,
+    this.othersShared = Money.zero,
     required this.onChange,
     required this.confirmLabel,
   });
@@ -1105,6 +1107,9 @@ class _ReviewSheet extends StatelessWidget {
   final int people;
   final Map<String, int> own;
   final Map<String, int> shared;
+
+  /// Shared dishes the others added: you pay an equal part of these too.
+  final Money othersShared;
   final void Function(String itemId, int delta, {required bool shared})
   onChange;
 
@@ -1115,7 +1120,9 @@ class _ReviewSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final md = context.matchDay;
     final ownTotal = _linesTotal(venue, own);
-    final sharedPart = Money(_linesTotal(venue, shared).piastres ~/ people);
+    final sharedPart = Money(
+      (_linesTotal(venue, shared) + othersShared).piastres ~/ people,
+    );
     final items = (ownTotal + sharedPart).piastres;
     // Service 12% on the items, then VAT 14% on items + service.
     final service = items * 12 ~/ 100;

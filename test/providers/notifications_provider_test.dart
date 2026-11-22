@@ -61,8 +61,9 @@ Map<String, Object?> database([String uid = 'uid-sara']) => {
 /// goes to [requests].
 NotificationsProvider provider(
   Map<String, Object?> db,
-  List<http.Request> requests,
-) {
+  List<http.Request> requests, {
+  Duration refreshEvery = Duration.zero,
+}) {
   final client = MockClient((request) async {
     requests.add(request);
     final path = request.url.path.replaceAll(RegExp(r'^/|\.json$'), '');
@@ -76,10 +77,35 @@ NotificationsProvider provider(
   });
   return NotificationsProvider(
     DbApi(baseUrl: 'https://rooga-test.firebaseio.com', client: client),
+    refreshEvery,
   );
 }
 
 void main() {
+  test('a new update shows up without a push (#37)', () async {
+    final db = database();
+    final notifications = provider(
+      db,
+      [],
+      refreshEvery: const Duration(milliseconds: 50),
+    )..useSession(sessionFor('uid-sara'));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(notifications.unreadCount, 2);
+
+    // The backend writes a new update; nobody pushes or opens the screen.
+    (db['notifications/uid-sara']! as Map<String, Object?>)['settled_o1'] = {
+      'event': 'settled',
+      'title': 'Bill settled',
+      'body': 'Everyone has paid for Friday dinner.',
+      'route': '/bill',
+      'outingId': 'o1',
+      'at': '2026-12-06T11:45:00.000Z',
+    };
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(notifications.unreadCount, 3);
+    notifications.dispose();
+  });
+
   test('demo mode has no updates and nothing unread', () async {
     final notifications = NotificationsProvider();
     notifications.useSession(sessionFor('uid-sara'));
