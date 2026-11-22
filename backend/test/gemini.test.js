@@ -126,16 +126,29 @@ test('the first model that answers is used without listing models', async () => 
   assert.equal(ai.calls.list, 0);
 });
 
-test('a model that refuses the thinking setting is asked again without it', async () => {
+test('a model that refuses MINIMAL thinking is asked again with LOW', async () => {
   const ai = fakeAi({
     'gemini-flash-latest': (config) => {
-      if (config.thinkingConfig) throw googleError(400);
+      if (config.thinkingConfig?.thinkingLevel === 'MINIMAL') throw googleError(400);
       return { text: '{"ok":1}' };
     },
   });
   assert.deepEqual(await askJson('hi', {}, ai.make), { ok: 1 });
   assert.deepEqual(ai.asked, ['gemini-flash-latest', 'gemini-flash-latest']);
-  assert.equal(ai.configs[1].thinkingConfig, undefined);
+  // Never without a setting: a 3.x model would then think at the slow default.
+  assert.deepEqual(ai.configs[1].thinkingConfig, { thinkingLevel: 'LOW' });
+});
+
+test('a 2.5 model that refuses budget 0 is asked once without a setting', async () => {
+  const ai = fakeAi({
+    'gemini-flash-latest': googleError(404),
+    'gemini-2.5-flash': (config) => {
+      if (config.thinkingConfig) throw googleError(400);
+      return { text: '{"ok":7}' };
+    },
+  });
+  assert.deepEqual(await askJson('hi', {}, ai.make), { ok: 7 });
+  assert.equal(ai.configs.at(-1).thinkingConfig, undefined);
 });
 
 test('a 404 on the alias falls back to gemini-2.5-flash with thinking off', async () => {
@@ -186,9 +199,11 @@ test('other errors stop without listing or trying another model', async () => {
   await assert.rejects(askJson('hi', {}, ai.make), {
     status: 502,
     code: 'AI_FAILED',
-    message: "The AI couldn't answer (Google: 400). Tried: my-model 400.",
+    message:
+      "The AI couldn't answer (Google: 400). Tried: my-model refused thinking MINIMAL, " +
+      'my-model refused thinking LOW, my-model 400.',
   });
-  // Asked once with the thinking setting and once without, then it stops.
+  // Asked with MINIMAL, then LOW thinking, then it stops.
   assert.deepEqual(ai.asked, ['my-model', 'my-model']);
   assert.equal(ai.calls.list, 0);
 });

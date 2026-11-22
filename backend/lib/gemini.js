@@ -20,7 +20,7 @@ import { HttpError } from './http.js';
 // gives up a little earlier and can still answer with a clear error.
 const TIMEOUT_MS = 25000;
 // One model's turn: short answers come back in a few seconds.
-const MODEL_TIMEOUT_MS = 6000;
+const MODEL_TIMEOUT_MS = 9000;
 export const DEFAULT_MODEL = 'gemini-flash-latest';
 const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
@@ -52,17 +52,23 @@ export function modelsToTry() {
   return [...new Set(models)];
 }
 
-// The thinking setting for `model`: as little thinking as the model allows.
-// - 2.0 / 1.5 models don't think: nothing to set.
+// The thinking settings to try for `model`, least thinking first. When the
+// model refuses one (400), the next is tried; [] = nothing to set.
+// - 2.0 / 1.5 models don't think.
 // - 2.5 Flash and Flash-Lite: budget 0 turns thinking off (2.5 Pro can't).
-// - Newer models (3.x, the "latest" aliases): the lowest thinking level.
-// Returns undefined when there is nothing to set.
+// - Newer models (3.x, the "latest" aliases): MINIMAL, then LOW. Never
+//   "nothing": without a setting they think at the default (high) level,
+//   which is what made answers time out.
+export function thinkingOptions(model) {
+  if (/gemini-(1\.|2\.0)/.test(model)) return [];
+  if (/gemini-2\.5/.test(model)) return /pro/.test(model) ? [] : [{ thinkingBudget: 0 }];
+  if (/pro/.test(model)) return [{ thinkingLevel: 'LOW' }];
+  return [{ thinkingLevel: 'MINIMAL' }, { thinkingLevel: 'LOW' }];
+}
+
+// The first (least) thinking setting for `model`, or undefined.
 export function thinkingFor(model) {
-  if (/gemini-(1\.|2\.0)/.test(model)) return undefined;
-  if (/gemini-2\.5/.test(model)) {
-    return /pro/.test(model) ? undefined : { thinkingBudget: 0 };
-  }
-  return { thinkingLevel: /pro/.test(model) ? 'LOW' : 'MINIMAL' };
+  return thinkingOptions(model)[0];
 }
 
 // The version number in a name like "gemini-2.5-flash" (2.5); 0 when none.
@@ -110,9 +116,10 @@ async function findModels(ai, skip) {
   return rankFlash(models, skip).slice(0, LISTED_TO_TRY);
 }
 
-// Asks one model. If Google refuses the thinking setting (400), asks the same
-// model once more without it.
-async function ask(ai, model, prompt, schema, signal) {
+// Asks one model with the least thinking it accepts: when Google refuses a
+// thinking setting (400) the next one is tried; a 2.5 model that refuses
+// budget 0 is asked once without a setting. `notes` collects what was refused.
+async function ask(ai, model, prompt, schema, signal, notes = []) {
   const config = {
     responseMimeType: 'application/json',
     responseSchema: schema,
@@ -121,19 +128,27 @@ async function ask(ai, model, prompt, schema, signal) {
     // No hidden retries: a busy model gives its turn to the next one.
     httpOptions: { retryOptions: { attempts: 1 } },
   };
-  const thinking = thinkingFor(model);
-  if (!thinking) return ai.models.generateContent({ model, contents: prompt, config });
-  try {
-    return await ai.models.generateContent({
-      model,
-      contents: prompt,
-      config: { ...config, thinkingConfig: thinking },
-    });
-  } catch (e) {
-    if (e?.status !== 400) throw e;
-    console.error('Gemini refused the thinking setting', model, e?.message);
-    return ai.models.generateContent({ model, contents: prompt, config });
+  const options = thinkingOptions(model);
+  if (!options.length) return ai.models.generateContent({ model, contents: prompt, config });
+  // 2.5 models may still answer without a setting; newer ones would think too long.
+  const last = /gemini-2\.5/.test(model) ? [undefined] : [];
+  let error;
+  for (const thinking of [...options, ...last]) {
+    try {
+      return await ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: thinking ? { ...config, thinkingConfig: thinking } : config,
+      });
+    } catch (e) {
+      if (e?.status !== 400) throw e;
+      const name = thinking ? Object.values(thinking)[0] : 'none';
+      console.error('Gemini refused thinking', name, 'for', model, e?.message);
+      notes.push(`${model} refused thinking ${name}`);
+      error = e;
+    }
   }
+  throw error;
 }
 
 // Tries each model in order, each with its own time limit inside the
@@ -147,7 +162,7 @@ async function tryModels(ai, models, prompt, schema, signal, attempts = []) {
     const turn = AbortSignal.any([signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)]);
     const started = Date.now();
     try {
-      const response = await ask(ai, model, prompt, schema, turn);
+      const response = await ask(ai, model, prompt, schema, turn, attempts);
       console.log('Gemini answered with', model, 'in', Date.now() - started, 'ms');
       response.model = model;
       return { response };
