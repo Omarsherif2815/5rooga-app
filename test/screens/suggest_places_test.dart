@@ -99,7 +99,10 @@ void main() {
     await openSheet(
       tester,
       (_) async => http.Response(
-        jsonEncode({'error': 'AI_TIMEOUT', 'message': 'Too slow.'}),
+        jsonEncode({
+          'error': 'AI_TIMEOUT',
+          'message': 'The AI took too long to answer.',
+        }),
         504,
       ),
     );
