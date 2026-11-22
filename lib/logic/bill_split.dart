@@ -25,7 +25,22 @@ class PersonShare {
   /// What is left for this person to pay. Negative would mean the venue
   /// owes them money (their deposit was bigger than their share).
   Money get toPay => beforeDeposit - deposit;
+
+  /// What the venue gives this person back when their deposit was bigger
+  /// than their share (#38); zero otherwise.
+  Money get owedBack => toPay.isNegative ? -toPay : Money.zero;
 }
+
+/// What the members still pay the venue: the positive shares only (#38).
+Money toCollect(Iterable<PersonShare> shares) => Money.sum([
+  for (final s in shares)
+    if (s.toPay.isPositive) s.toPay,
+]);
+
+/// What the venue gives back to members whose deposit was bigger than
+/// their share (#38).
+Money toGiveBack(Iterable<PersonShare> shares) =>
+    Money.sum([for (final s in shares) s.owedBack]);
 
 /// The result of [splitBill].
 class BillSplit {
@@ -47,6 +62,12 @@ class BillSplit {
 
   Money get total => subtotal + service + vat;
   Money get leftToPay => total - depositsPaid;
+
+  /// What the members still pay: never below 0 (#38).
+  Money get toCollectTotal => toCollect(shares);
+
+  /// What the venue gives back in total (#38).
+  Money get toGiveBackTotal => toGiveBack(shares);
 
   /// [personId]'s share. Someone not on the bill (e.g. an invitee who
   /// hasn't joined, or who declined) pays nothing.

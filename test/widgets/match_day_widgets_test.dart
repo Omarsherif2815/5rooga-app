@@ -101,7 +101,7 @@ void main() {
     });
 
     testWidgets('every status has its own label', (tester) async {
-      expect(ChipStatus.values.map((s) => s.label).toSet().length, 19);
+      expect(ChipStatus.values.map((s) => s.label).toSet().length, 20);
     });
   });
 

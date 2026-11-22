@@ -187,7 +187,9 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final md = context.matchDay;
-    final left = split.leftToPay.format();
+    // Never a negative number: what the members still pay (#38).
+    final left = split.toCollectTotal.format();
+    final back = split.toGiveBackTotal;
     return Container(
       color: md.scoreboard,
       padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 18),
@@ -217,6 +219,13 @@ class _Header extends StatelessWidget {
               semanticsLabel: 'Left to pay $left',
             ),
           ),
+          if (back.isPositive) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              '${outing.likelyVenue.name} gives back ${back.format()}',
+              style: context.text.bodyMedium?.copyWith(color: md.amber),
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           Text(
             [
@@ -295,7 +304,12 @@ class _CloseBillCard extends StatelessWidget {
       title: 'Close the bill?',
       lines: [
         ('Total', split.total.format()),
-        ('Left to pay', split.leftToPay.format()),
+        ('Left to pay', split.toCollectTotal.format()),
+        if (split.toGiveBackTotal.isPositive)
+          (
+            '${outing.likelyVenue.name} gives back',
+            split.toGiveBackTotal.format(),
+          ),
       ],
       note: "The shares can't change after this.",
       confirmLabel: 'Close the bill',
@@ -396,6 +410,8 @@ class _PersonRow extends StatelessWidget {
         ? _ReasonChip(
             reason: outing.exceptionReasons[share.personId] ?? 'Exception',
           )
+        : share.owedBack.isPositive
+        ? const StatusChip(ChipStatus.owedBack)
         : StatusChip(_chipFor(outing.statusOf(share.personId)));
 
     return MergeSemantics(
@@ -429,7 +445,11 @@ class _PersonRow extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 chip,
                 const SizedBox(width: AppSpacing.md),
-                AmountText(share.toPay, size: 18),
+                // Someone owed money back sees what they get, not a minus.
+                AmountText(
+                  share.owedBack.isPositive ? share.owedBack : share.toPay,
+                  size: 18,
+                ),
               ],
             ),
           ),

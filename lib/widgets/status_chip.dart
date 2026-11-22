@@ -36,6 +36,10 @@ enum ChipStatus {
   /// Paid, without saying how.
   paid('Paid', Icons.check_circle_outline, _ChipKind.ok),
 
+  /// The venue gives this person money back: their deposit was bigger than
+  /// their share (#38).
+  owedBack('Gets money back', Icons.undo, _ChipKind.amber),
+
   /// An exception: this person pays 0.
   birthday('Birthday', Icons.cake_outlined, _ChipKind.amber),
 

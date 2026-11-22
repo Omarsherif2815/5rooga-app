@@ -71,8 +71,9 @@ class _PaymentPanelState extends State<PaymentPanel> {
       ),
     );
 
-    // Live, paying opens once the organizer has closed the bill.
-    if (!hasPaid && !payments.canPay(outingId)) {
+    // Live, paying opens once the organizer has closed the bill. Once it is
+    // closed (or settled), someone with nothing to pay sees why instead.
+    if (!hasPaid && !payments.canPay(outingId) && outing.closedBill == null) {
       return shell(_WaitingForBill(outing: outing));
     }
 
@@ -130,7 +131,11 @@ class _PaymentPanelState extends State<PaymentPanel> {
                         ? 'Waiting for the payment…'
                         : busy
                         ? 'Opening the card page…'
-                        : _payLabel(quote, myStatus),
+                        : _payLabel(
+                            quote,
+                            myStatus,
+                            venueName: outing.likelyVenue.name,
+                          ),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -154,7 +159,11 @@ class _PaymentPanelState extends State<PaymentPanel> {
         '${PointsRules.blockValue.format()} · card only';
   }
 
-  static String _payLabel(PaymentQuote quote, PaymentStatus status) {
+  static String _payLabel(
+    PaymentQuote quote,
+    PaymentStatus status, {
+    required String venueName,
+  }) {
     switch (status) {
       case PaymentStatus.cashPending:
         return 'Cash pending · venue to confirm';
@@ -168,6 +177,9 @@ class _PaymentPanelState extends State<PaymentPanel> {
         return 'Paid ${quote.amountToPay.format()} by card';
       case PaymentStatus.notPaid:
         break;
+    }
+    if (quote.share.isNegative) {
+      return '$venueName owes you ${(-quote.share).format()}';
     }
     if (!quote.share.isPositive) return 'Nothing to pay';
     return 'Pay my share';

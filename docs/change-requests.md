@@ -44,6 +44,7 @@ Status: 📝 to do · 🔨 in progress · ✅ done.
 | 35 | Venue gets no notification when a member sends a deposit by InstaPay | ✅ |
 | 36 | Not every member gets "Bill settled" | ✅ |
 | 37 | Manager's bell count doesn't update live on a new request | ✅ |
+| 38 | When deposits are more than the bill, the venue owes money back: show it clearly | ✅ |
 
 ---
 
@@ -468,6 +469,19 @@ Youssef without his shared half. The real split is right (Omar's share was 454 E
 Notifications list had it. **Fix:** refresh the unread count when a notification arrives.
 
 ---
+## 38. Deposits bigger than the bill
+
+**Seen (Nov 22, "Check run"):** the meal came to 381 EGP but 400 EGP of deposits were paid.
+The bill showed "Left to pay −19 EGP"; Youssef (half a portion of fries, 40 EGP) showed
+"Not paid · −160 EGP" and "Nothing to pay"; the manager saw "−19 EGP still due" and, after
+settling, "Youssef · not paid · −160 EGP". It settled correctly, but nobody is told that the venue
+owes Youssef 160 EGP back.
+**Fix:** a share below 0 reads "Café Nile owes you 160 EGP" (member) and "Give Youssef 160 EGP
+back" (manager), with no "Not paid" chip; "Left to pay" never shows a negative number (0, plus
+"Venue owes back 19 EGP").
+
+---
+
 ## Suggested order
 
 1. #4 Remove Theme preview and #2 Dark mode only (small, removes code).

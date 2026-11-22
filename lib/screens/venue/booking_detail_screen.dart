@@ -1343,13 +1343,15 @@ class _PaymentsCard extends StatelessWidget {
     final md = context.matchDay;
     // The closed bill's shares once there is one, else the split so far.
     final shares = outing.shares;
-    final leftToPay =
-        outing.closedBill?.leftToPay ?? splitBill(outing.bill).leftToPay;
+    // What the members pay the venue: never negative (#38).
+    final leftToPay = toCollect(shares);
+    final giveBack = toGiveBack(shares);
     // Live, cash is confirmed only once the bill is closed.
     final canConfirmCash = outings.paymentsOpen(outing);
     final paidSoFar = Money.sum([
       for (final s in shares)
-        if (outing.statusOf(s.personId).isSettled) s.toPay,
+        if (outing.statusOf(s.personId).isSettled && s.toPay.isPositive)
+          s.toPay,
     ]);
     final stillDue = leftToPay - paidSoFar;
     final settled = outing.status == OutingStatus.settled;
@@ -1403,10 +1405,15 @@ class _PaymentsCard extends StatelessWidget {
               ),
               name:
                   '${outing.nameOf(s.personId)} · '
-                  '${s.isException ? (outing.exceptionReasons[s.personId] ?? 'Exception').toLowerCase() : _how(outing.statusOf(s.personId))}',
+                  '${s.isException
+                      ? (outing.exceptionReasons[s.personId] ?? 'Exception').toLowerCase()
+                      : s.owedBack.isPositive
+                      ? 'gets back'
+                      : _how(outing.statusOf(s.personId))}',
               trailing: Text(
-                s.toPay.formatNumber(),
-                semanticsLabel: s.toPay.format(),
+                (s.owedBack.isPositive ? s.owedBack : s.toPay).formatNumber(),
+                semanticsLabel: (s.owedBack.isPositive ? s.owedBack : s.toPay)
+                    .format(),
                 style: context.amountStyle(17, color: md.onScoreboard),
               ),
             ),
@@ -1428,6 +1435,15 @@ class _PaymentsCard extends StatelessWidget {
               ),
             ),
           ),
+          if (giveBack.isPositive)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: Text(
+                'You give back ${giveBack.format()}: deposits were more '
+                'than some shares.',
+                style: context.text.bodyMedium?.copyWith(color: md.amber),
+              ),
+            ),
         ],
       );
     }
@@ -1467,10 +1483,16 @@ class _PaymentsCard extends StatelessWidget {
                   subtitle: s.isException
                       ? '${outing.exceptionReasons[s.personId] ?? 'Exception'}'
                             ' · pays 0'
+                      : s.owedBack.isPositive
+                      ? 'Give ${outing.nameOf(s.personId)} '
+                            '${s.owedBack.format()} back'
                       : null,
-                  amount: s.toPay.formatNumber(),
+                  amount: (s.owedBack.isPositive ? s.owedBack : s.toPay)
+                      .formatNumber(),
                   trailing: s.isException
                       ? null
+                      : s.owedBack.isPositive
+                      ? const StatusChip(ChipStatus.owedBack)
                       : StatusChip(switch (outing.statusOf(s.personId)) {
                           PaymentStatus.paidOnline => ChipStatus.paidCard,
                           PaymentStatus.paidCash => ChipStatus.paidCash,
