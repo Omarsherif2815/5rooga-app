@@ -168,10 +168,10 @@ test('when no model is found the answer is 502 AI_NO_MODEL', async () => {
     message:
       "The AI model wasn't found (Google: 404). Set GEMINI_MODEL to a current model." +
       ' Tried: gemini-flash-latest 404, gemini-2.5-flash 404, gemini-2.5-flash-lite 404,' +
-      ' gemini-3-flash-preview 404.',
+      ' gemini-3-flash-preview 404, gemini-3-flash-lite-preview 404.',
   });
-  // The default, then one retry with the picked model.
-  assert.deepEqual(ai.asked, [...DEFAULTS, 'gemini-3-flash-preview']);
+  // The defaults, then the best models from Google's list.
+  assert.deepEqual(ai.asked, [...DEFAULTS, 'gemini-3-flash-preview', 'gemini-3-flash-lite-preview']);
 });
 
 test('a failing models.list still answers 502 AI_NO_MODEL', async () => {
@@ -258,4 +258,28 @@ test('busy models make the server try another model from the list', async () => 
   assert.deepEqual(ai.asked, [...DEFAULTS, 'gemini-2.0-flash']);
   // Remembered for the next question.
   assert.equal(modelsToTry()[0], 'gemini-2.0-flash');
+});
+
+test('several listed models are tried until one answers', async () => {
+  // Like the real key: the usual names are gone, the newest listed one is busy.
+  const list = [listed('gemini-3.8-flash'), listed('gemini-3.8-flash-lite')];
+  const ai = fakeAi(
+    { 'gemini-3.8-flash': googleError(503), 'gemini-3.8-flash-lite': '{"ok":5}' },
+    list,
+  );
+  assert.deepEqual(await askJson('hi', {}, ai.make), { ok: 5 });
+  assert.deepEqual(ai.asked, [...DEFAULTS, 'gemini-3.8-flash', 'gemini-3.8-flash-lite']);
+  assert.equal(modelsToTry()[0], 'gemini-3.8-flash-lite');
+});
+
+test('a busy model gets one more try after a short pause', async () => {
+  let calls = 0;
+  const busyOnce = () => {
+    calls++;
+    if (calls === 1) throw googleError(503);
+    return { text: '{"ok":6}' };
+  };
+  const ai = fakeAi({ 'gemini-3.8-flash': busyOnce }, [listed('gemini-3.8-flash')]);
+  assert.deepEqual(await askJson('hi', {}, ai.make), { ok: 6 });
+  assert.deepEqual(ai.asked, [...DEFAULTS, 'gemini-3.8-flash', 'gemini-3.8-flash']);
 });

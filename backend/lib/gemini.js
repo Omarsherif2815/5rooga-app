@@ -71,13 +71,13 @@ function versionOf(name) {
   return match ? Number(match[1]) : 0;
 }
 
-// Picks a "flash" model that can generateContent from `models` (Google's
-// list: { name: 'models/gemini-2.5-flash', supportedActions: [...] }).
+// The "flash" models that can generateContent from `models` (Google's list:
+// { name: 'models/gemini-2.5-flash', supportedActions: [...] }), best first.
 // Text-only: skips speech, image and live models. Stable models come before
 // previews (they are faster and less limited); then the newest version; on a
 // tie the shorter name wins (plain "flash" before "flash-lite").
-// Returns the name without "models/", or null when nothing fits.
-export function pickNewestFlash(models, skip = []) {
+// Names are without "models/".
+export function rankFlash(models, skip = []) {
   const isPreview = (name) => /preview|exp/.test(name);
   const names = models
     .filter((m) => (m.supportedActions ?? []).includes('generateContent'))
@@ -91,15 +91,23 @@ export function pickNewestFlash(models, skip = []) {
       versionOf(b) - versionOf(a) ||
       a.length - b.length,
   );
-  return names[0] ?? null;
+  return names;
 }
 
-// Asks Google for the models this key can use and picks one (see above).
-async function findModel(ai, skip) {
+// The best flash model in `models`, or null when nothing fits.
+export function pickNewestFlash(models, skip = []) {
+  return rankFlash(models, skip)[0] ?? null;
+}
+
+// How many models from Google's list are tried when the usual ones fail.
+const LISTED_TO_TRY = 4;
+
+// Asks Google for the models this key can use; the best few (see rankFlash).
+async function findModels(ai, skip) {
   const models = [];
   const pager = await ai.models.list();
   for await (const model of pager) models.push(model);
-  return pickNewestFlash(models, skip);
+  return rankFlash(models, skip).slice(0, LISTED_TO_TRY);
 }
 
 // Asks one model. If Google refuses the thinking setting (400), asks the same
@@ -141,6 +149,7 @@ async function tryModels(ai, models, prompt, schema, signal, attempts = []) {
     try {
       const response = await ask(ai, model, prompt, schema, turn);
       console.log('Gemini answered with', model, 'in', Date.now() - started, 'ms');
+      response.model = model;
       return { response };
     } catch (e) {
       const slow = e?.name === 'TimeoutError' || e?.name === 'AbortError';
@@ -179,18 +188,30 @@ export async function askJson(prompt, schema, makeAi = (apiKey) => new GoogleGen
   let { response, error } = await tryModels(ai, models, prompt, schema, signal, attempts);
 
   // None of them could answer (missing, busy or slow): ask Google which other
-  // model this key can use, remember it and try it once.
+  // models this key can use and try the best few; remember the one that
+  // answers.
   if (!response && TRY_NEXT.concat('timeout').includes(error?.status)) {
-    let found = null;
+    let found = [];
     try {
-      found = await findModel(ai, models);
+      found = await findModels(ai, models);
     } catch (e) {
       console.error('Gemini models.list error', e?.status, e?.message);
     }
-    if (found) {
-      console.log('Gemini picked model', found);
-      ({ response, error } = await tryModels(ai, [found], prompt, schema, signal, attempts));
-      if (response) pickedModel = found;
+    if (found.length) {
+      console.log('Gemini listed models', found.join(', '));
+      ({ response, error } = await tryModels(ai, found, prompt, schema, signal, attempts));
+      if (response) pickedModel = response.model;
+    }
+  }
+
+  // Everything was busy (503): Google asks to try again shortly. One more
+  // try of the first busy model after a short pause, if there is time.
+  if (!response && error?.status === 503 && !signal.aborted) {
+    const busy = attempts.find((a) => a.endsWith(' 503'))?.split(' ')[0];
+    if (busy) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      ({ response, error } = await tryModels(ai, [busy], prompt, schema, signal, attempts));
+      if (response) pickedModel = busy;
     }
   }
 
