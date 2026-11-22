@@ -34,10 +34,10 @@ String aiErrorText(Object error) => switch (error) {
     "The server isn't set up for AI yet.",
   BackendException(code: 'NO_TOKEN' || 'BAD_TOKEN') =>
     "You're signed out. Sign in again, then try again.",
-  BackendException(code: 'AI_TIMEOUT') ||
+  // The server's text says which models it tried and what Google answered.
+  BackendException(code: 'AI_TIMEOUT' || 'AI_BUSY', :final message) =>
+    '$message Try again.',
   TimeoutException() => 'The AI took too long to answer. Try again.',
-  BackendException(code: 'AI_BUSY') =>
-    "The AI is busy right now (Google's limit). Try again in a minute.",
   BackendException(code: 'AI_NO_MODEL') =>
     "The server's AI model wasn't found (Google 404). The server needs a "
         'current GEMINI_MODEL.',

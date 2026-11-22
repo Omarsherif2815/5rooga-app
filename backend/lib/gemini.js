@@ -20,7 +20,7 @@ import { HttpError } from './http.js';
 // gives up a little earlier and can still answer with a clear error.
 const TIMEOUT_MS = 25000;
 // One model's turn: short answers come back in a few seconds.
-const MODEL_TIMEOUT_MS = 8000;
+const MODEL_TIMEOUT_MS = 6000;
 export const DEFAULT_MODEL = 'gemini-flash-latest';
 const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
@@ -132,7 +132,7 @@ async function ask(ai, model, prompt, schema, signal) {
 // overall `signal`. Returns { response } or { error } (the last Google error;
 // a slow model counts as status 'timeout'). Moves on when a model is missing,
 // busy, over its limit or too slow; stops on other errors (e.g. a bad key).
-async function tryModels(ai, models, prompt, schema, signal) {
+async function tryModels(ai, models, prompt, schema, signal, attempts = []) {
   let error;
   for (const model of models) {
     if (signal.aborted) break;
@@ -147,13 +147,21 @@ async function tryModels(ai, models, prompt, schema, signal) {
       if (slow && signal.aborted) break;
       console.error('Gemini error', model, slow ? 'timeout' : e?.status, e?.message);
       error = slow ? { status: 'timeout' } : e;
+      attempts.push(`${model} ${slow ? 'slow' : (e?.status ?? '?')}`);
       if (!slow && !TRY_NEXT.includes(e?.status)) break;
     }
   }
   if (signal.aborted) {
-    throw new HttpError(504, 'AI_TIMEOUT', 'The AI took too long to answer.');
+    throw new HttpError(504, 'AI_TIMEOUT', `The AI took too long to answer.${tried(attempts)}`);
   }
   return { error };
+}
+
+// " Tried: gemini-flash-latest 503, gemini-2.5-flash 404." for error
+// messages, so the app (and the Vercel log) show what Google said. Model
+// names and status codes only, nothing secret.
+function tried(attempts) {
+  return attempts.length ? ` Tried: ${attempts.join(', ')}.` : '';
 }
 
 // Sends `prompt` and returns the parsed JSON answer.
@@ -166,21 +174,23 @@ export async function askJson(prompt, schema, makeAi = (apiKey) => new GoogleGen
   }
   const ai = makeAi(process.env.GEMINI_API_KEY);
   const signal = AbortSignal.timeout(TIMEOUT_MS);
-  const tried = modelsToTry();
-  let { response, error } = await tryModels(ai, tried, prompt, schema, signal);
+  const models = modelsToTry();
+  const attempts = [];
+  let { response, error } = await tryModels(ai, models, prompt, schema, signal, attempts);
 
-  // Every model was missing: ask Google which one to use, remember it, retry once.
-  if (!response && error?.status === 404) {
+  // None of them could answer (missing, busy or slow): ask Google which other
+  // model this key can use, remember it and try it once.
+  if (!response && TRY_NEXT.concat('timeout').includes(error?.status)) {
     let found = null;
     try {
-      found = await findModel(ai, tried);
+      found = await findModel(ai, models);
     } catch (e) {
       console.error('Gemini models.list error', e?.status, e?.message);
     }
     if (found) {
       console.log('Gemini picked model', found);
-      pickedModel = found;
-      ({ response, error } = await tryModels(ai, [found], prompt, schema, signal));
+      ({ response, error } = await tryModels(ai, [found], prompt, schema, signal, attempts));
+      if (response) pickedModel = found;
     }
   }
 
@@ -189,24 +199,24 @@ export async function askJson(prompt, schema, makeAi = (apiKey) => new GoogleGen
       throw new HttpError(
         503,
         'AI_BUSY',
-        "The AI is busy right now (Google's limit). Try again in a minute.",
+        `The AI is busy right now (Google's limit). Try again in a minute.${tried(attempts)}`,
       );
     }
     if (error?.status === 'timeout') {
-      throw new HttpError(504, 'AI_TIMEOUT', 'The AI took too long to answer.');
+      throw new HttpError(504, 'AI_TIMEOUT', `The AI took too long to answer.${tried(attempts)}`);
     }
     if (error?.status === 404) {
       throw new HttpError(
         502,
         'AI_NO_MODEL',
-        "The AI model wasn't found (Google: 404). Set GEMINI_MODEL to a current model.",
+        `The AI model wasn't found (Google: 404). Set GEMINI_MODEL to a current model.${tried(attempts)}`,
       );
     }
     // A wrong key or another Google problem shows here with its status (e.g. 400).
     throw new HttpError(
       502,
       'AI_FAILED',
-      `The AI couldn't answer (Google: ${error?.status ?? 'no answer'}).`,
+      `The AI couldn't answer (Google: ${error?.status ?? 'no answer'}).${tried(attempts)}`,
     );
   }
   try {

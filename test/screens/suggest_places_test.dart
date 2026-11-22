@@ -129,7 +129,18 @@ void main() {
     expect(text('AI_NOT_SET_UP'), "The server isn't set up for AI yet.");
     expect(text('NOT_SET_UP'), "The server isn't set up for AI yet.");
     expect(text('BAD_TOKEN'), contains('signed out'));
-    expect(text('AI_TIMEOUT'), contains('too long'));
+    // Timeouts and busy answers show the server's own text (it lists the
+    // models it tried).
+    expect(
+      aiErrorText(
+        BackendException(
+          'AI_TIMEOUT',
+          'The AI took too long to answer. Tried: m1 slow.',
+        ),
+      ),
+      'The AI took too long to answer. Tried: m1 slow. Try again.',
+    );
+    expect(text('AI_BUSY'), 'Boom. Try again.');
     expect(aiErrorText(TimeoutException('slow')), contains('too long'));
     expect(text('AI_FAILED'), 'Server error: Boom.');
     expect(text('AI_NO_MODEL'), contains('model'));

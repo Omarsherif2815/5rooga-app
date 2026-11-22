@@ -165,7 +165,10 @@ test('when no model is found the answer is 502 AI_NO_MODEL', async () => {
   await assert.rejects(askJson('hi', {}, ai.make), {
     status: 502,
     code: 'AI_NO_MODEL',
-    message: "The AI model wasn't found (Google: 404). Set GEMINI_MODEL to a current model.",
+    message:
+      "The AI model wasn't found (Google: 404). Set GEMINI_MODEL to a current model." +
+      ' Tried: gemini-flash-latest 404, gemini-2.5-flash 404, gemini-2.5-flash-lite 404,' +
+      ' gemini-3-flash-preview 404.',
   });
   // The default, then one retry with the picked model.
   assert.deepEqual(ai.asked, [...DEFAULTS, 'gemini-3-flash-preview']);
@@ -183,7 +186,7 @@ test('other errors stop without listing or trying another model', async () => {
   await assert.rejects(askJson('hi', {}, ai.make), {
     status: 502,
     code: 'AI_FAILED',
-    message: "The AI couldn't answer (Google: 400).",
+    message: "The AI couldn't answer (Google: 400). Tried: my-model 400.",
   });
   // Asked once with the thinking setting and once without, then it stops.
   assert.deepEqual(ai.asked, ['my-model', 'my-model']);
@@ -215,8 +218,15 @@ test('every model over its limit is 503 AI_BUSY', async () => {
     'gemini-2.5-flash': googleError(429),
     'gemini-2.5-flash-lite': googleError(429),
   });
-  await assert.rejects(askJson('hi', {}, ai.make), { status: 503, code: 'AI_BUSY' });
-  assert.equal(ai.calls.list, 0);
+  await assert.rejects(askJson('hi', {}, ai.make), {
+    status: 503,
+    code: 'AI_BUSY',
+    message:
+      "The AI is busy right now (Google's limit). Try again in a minute. Tried: " +
+      'gemini-flash-latest 429, gemini-2.5-flash 429, gemini-2.5-flash-lite 429.',
+  });
+  // It also looked for another model (the fake list is empty).
+  assert.equal(ai.calls.list, 1);
 });
 
 test('a model that hangs gives its turn to the next one', async () => {
@@ -232,4 +242,20 @@ test('a model that hangs gives its turn to the next one', async () => {
   assert.deepEqual(await askJson('hi', {}, ai.make), { ok: 3 });
   // The hung model waited its 8 s turn, then the next one answered.
   assert.deepEqual(ai.asked, DEFAULTS.slice(0, 2));
+});
+
+test('busy models make the server try another model from the list', async () => {
+  const ai = fakeAi(
+    {
+      'gemini-flash-latest': googleError(503),
+      'gemini-2.5-flash': googleError(503),
+      'gemini-2.5-flash-lite': googleError(503),
+      'gemini-2.0-flash': '{"ok":4}',
+    },
+    googleList,
+  );
+  assert.deepEqual(await askJson('hi', {}, ai.make), { ok: 4 });
+  assert.deepEqual(ai.asked, [...DEFAULTS, 'gemini-2.0-flash']);
+  // Remembered for the next question.
+  assert.equal(modelsToTry()[0], 'gemini-2.0-flash');
 });
