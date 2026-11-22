@@ -7,18 +7,26 @@
 //
 // Models: GEMINI_MODEL if set, then the model remembered from earlier, then
 // DEFAULT_MODEL ("gemini-flash-latest", which Google keeps pointing at a
-// current Flash model), then gemini-2.5-flash. When Google says every one of
-// them doesn't exist (404), the server asks Google which models this key can
-// use (models.list), picks one, remembers it while the server runs and tries
-// once more.
+// current Flash model), then gemini-2.5-flash and gemini-2.5-flash-lite.
+// Each model gets MODEL_TIMEOUT_MS and no hidden retries: when it is missing
+// (404), busy (503 / 500), over its limit (429; free quotas are per model) or
+// too slow, the next model is asked. When every one was missing, the server
+// asks Google which models this key can use (models.list), picks one,
+// remembers it while the server runs and tries once more.
 import { GoogleGenAI } from '@google/genai';
 import { HttpError } from './http.js';
 
 // The app waits 30 s and Vercel allows 30 s (vercel.json), so the server
 // gives up a little earlier and can still answer with a clear error.
 const TIMEOUT_MS = 25000;
+// One model's turn: short answers come back in a few seconds.
+const MODEL_TIMEOUT_MS = 8000;
 export const DEFAULT_MODEL = 'gemini-flash-latest';
-const FALLBACK_MODEL = 'gemini-2.5-flash';
+const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+
+// Google statuses that mean "ask another model": missing, over the limit,
+// busy, or broken for now.
+const TRY_NEXT = [404, 429, 500, 503];
 
 // The model found with models.list, kept in memory while the server runs.
 let pickedModel = null;
@@ -39,7 +47,7 @@ export function modelsToTry() {
     process.env.GEMINI_MODEL,
     pickedModel,
     DEFAULT_MODEL,
-    FALLBACK_MODEL,
+    ...FALLBACK_MODELS,
   ].filter(Boolean);
   return [...new Set(models)];
 }
@@ -102,6 +110,8 @@ async function ask(ai, model, prompt, schema, signal) {
     responseSchema: schema,
     temperature: 0,
     abortSignal: signal,
+    // No hidden retries: a busy model gives its turn to the next one.
+    httpOptions: { retryOptions: { attempts: 1 } },
   };
   const thinking = thinkingFor(model);
   if (!thinking) return ai.models.generateContent({ model, contents: prompt, config });
@@ -118,25 +128,30 @@ async function ask(ai, model, prompt, schema, signal) {
   }
 }
 
-// Tries each model in order. Returns { response } or { error } (the last
-// Google error). Moves on to the next model only on a 404.
+// Tries each model in order, each with its own time limit inside the
+// overall `signal`. Returns { response } or { error } (the last Google error;
+// a slow model counts as status 'timeout'). Moves on when a model is missing,
+// busy, over its limit or too slow; stops on other errors (e.g. a bad key).
 async function tryModels(ai, models, prompt, schema, signal) {
   let error;
   for (const model of models) {
+    if (signal.aborted) break;
+    const turn = AbortSignal.any([signal, AbortSignal.timeout(MODEL_TIMEOUT_MS)]);
+    const started = Date.now();
     try {
-      const started = Date.now();
-      const response = await ask(ai, model, prompt, schema, signal);
+      const response = await ask(ai, model, prompt, schema, turn);
       console.log('Gemini answered with', model, 'in', Date.now() - started, 'ms');
       return { response };
     } catch (e) {
-      if (e?.name === 'TimeoutError' || e?.name === 'AbortError') {
-        throw new HttpError(504, 'AI_TIMEOUT', 'The AI took too long to answer.');
-      }
-      console.error('Gemini error', model, e?.status, e?.message);
-      error = e;
-      // 404 = this model doesn't exist for this key: try the next one.
-      if (e?.status !== 404) break;
+      const slow = e?.name === 'TimeoutError' || e?.name === 'AbortError';
+      if (slow && signal.aborted) break;
+      console.error('Gemini error', model, slow ? 'timeout' : e?.status, e?.message);
+      error = slow ? { status: 'timeout' } : e;
+      if (!slow && !TRY_NEXT.includes(e?.status)) break;
     }
+  }
+  if (signal.aborted) {
+    throw new HttpError(504, 'AI_TIMEOUT', 'The AI took too long to answer.');
   }
   return { error };
 }
@@ -170,6 +185,16 @@ export async function askJson(prompt, schema, makeAi = (apiKey) => new GoogleGen
   }
 
   if (!response) {
+    if (error?.status === 429) {
+      throw new HttpError(
+        503,
+        'AI_BUSY',
+        "The AI is busy right now (Google's limit). Try again in a minute.",
+      );
+    }
+    if (error?.status === 'timeout') {
+      throw new HttpError(504, 'AI_TIMEOUT', 'The AI took too long to answer.');
+    }
     if (error?.status === 404) {
       throw new HttpError(
         502,

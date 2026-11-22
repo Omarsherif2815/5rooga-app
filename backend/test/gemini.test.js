@@ -85,7 +85,7 @@ afterEach(() => {
   }
 });
 
-const DEFAULTS = ['gemini-flash-latest', 'gemini-2.5-flash'];
+const DEFAULTS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
 test('GEMINI_MODEL is tried first, then the default models', () => {
   assert.deepEqual(modelsToTry(), DEFAULTS);
@@ -141,7 +141,7 @@ test('a model that refuses the thinking setting is asked again without it', asyn
 test('a 404 on the alias falls back to gemini-2.5-flash with thinking off', async () => {
   const ai = fakeAi({ 'gemini-2.5-flash': '{"ok":2}' });
   assert.deepEqual(await askJson('hi', {}, ai.make), { ok: 2 });
-  assert.deepEqual(ai.asked, DEFAULTS);
+  assert.deepEqual(ai.asked, DEFAULTS.slice(0, 2));
   assert.deepEqual(ai.configs[1].thinkingConfig, { thinkingBudget: 0 });
 });
 
@@ -190,9 +190,46 @@ test('other errors stop without listing or trying another model', async () => {
   assert.equal(ai.calls.list, 0);
 });
 
-test('a timeout is 504 AI_TIMEOUT', async () => {
+test('when every model is too slow the answer is 504 AI_TIMEOUT', async () => {
   const timeout = new Error('slow');
   timeout.name = 'TimeoutError';
-  const ai = fakeAi({ 'gemini-flash-latest': timeout });
+  const ai = fakeAi(Object.fromEntries(DEFAULTS.map((m) => [m, timeout])));
   await assert.rejects(askJson('hi', {}, ai.make), { status: 504, code: 'AI_TIMEOUT' });
+});
+
+test('a busy or over-limit model gives its turn to the next one', async () => {
+  const ai = fakeAi({
+    'gemini-flash-latest': googleError(429),
+    'gemini-2.5-flash': googleError(503),
+    'gemini-2.5-flash-lite': '{"lite":true}',
+  });
+  assert.deepEqual(await askJson('hi', {}, ai.make), { lite: true });
+  assert.deepEqual(ai.asked, DEFAULTS);
+  // No hidden retries inside the library.
+  assert.deepEqual(ai.configs[0].httpOptions, { retryOptions: { attempts: 1 } });
+});
+
+test('every model over its limit is 503 AI_BUSY', async () => {
+  const ai = fakeAi({
+    'gemini-flash-latest': googleError(429),
+    'gemini-2.5-flash': googleError(429),
+    'gemini-2.5-flash-lite': googleError(429),
+  });
+  await assert.rejects(askJson('hi', {}, ai.make), { status: 503, code: 'AI_BUSY' });
+  assert.equal(ai.calls.list, 0);
+});
+
+test('a model that hangs gives its turn to the next one', async () => {
+  const hang = (config) =>
+    new Promise((_, reject) => {
+      config.abortSignal.addEventListener('abort', () => {
+        const e = new Error('aborted');
+        e.name = 'AbortError';
+        reject(e);
+      });
+    });
+  const ai = fakeAi({ 'gemini-flash-latest': hang, 'gemini-2.5-flash': '{"ok":3}' });
+  assert.deepEqual(await askJson('hi', {}, ai.make), { ok: 3 });
+  // The hung model waited its 8 s turn, then the next one answered.
+  assert.deepEqual(ai.asked, DEFAULTS.slice(0, 2));
 });

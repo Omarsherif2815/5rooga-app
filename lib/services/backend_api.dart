@@ -36,6 +36,8 @@ String aiErrorText(Object error) => switch (error) {
     "You're signed out. Sign in again, then try again.",
   BackendException(code: 'AI_TIMEOUT') ||
   TimeoutException() => 'The AI took too long to answer. Try again.',
+  BackendException(code: 'AI_BUSY') =>
+    "The AI is busy right now (Google's limit). Try again in a minute.",
   BackendException(code: 'AI_NO_MODEL') =>
     "The server's AI model wasn't found (Google 404). The server needs a "
         'current GEMINI_MODEL.',
