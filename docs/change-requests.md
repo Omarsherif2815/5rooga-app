@@ -39,7 +39,7 @@ Status: 📝 to do · 🔨 in progress · ✅ done.
 | 30 | Sign-in first, with "Don't have an account? Create new account" opening a separate sign-up screen | ✅ |
 | 31 | First sign-in after sign-up: fill your profile, mobile number required | ✅ |
 | 32 | Notifications: "Mark all as read" instead of "Send test notification" | ✅ |
-| 33 | AI suggestions: "The AI took too long to answer" | 📝 |
+| 33 | AI suggestions: "The AI took too long to answer" | ✅ |
 
 ---
 
@@ -418,6 +418,13 @@ so a model is found).
 **Fix:** turn thinking off for these short JSON answers (`thinkingConfig: { thinkingBudget: 0 }`),
 make sure the picked model is remembered, set the function's `maxDuration` so Vercel doesn't stop
 it early, and keep the app's wait a little longer than the server's.
+**Found on Nov 22:** this key has no `gemini-flash-latest` or 2.5 models (404), the newest listed
+model (`gemini-3.8-flash`) was often busy (503), and the SDK's own retries plus default (high)
+thinking used up the time. **Done:** thinking MINIMAL, then LOW (never the default); each model
+gets 9 s and no hidden retries; busy, over-limit or slow models pass to the next; the best few
+models from `models.list` are tried and the one that answers is remembered; a busy model gets one
+more try; errors name the models tried. Vercel allows 30 s, the server 25 s, the app 30 s.
+Checked on the phone: Suggest places and Who pays 0? both answer.
 
 ---
 
