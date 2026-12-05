@@ -1687,10 +1687,13 @@ class OutingsProvider extends ChangeNotifier with LastError {
   }
 
   /// Venue only: marks one order line ([Outing.lineKey]) as served, or
-  /// takes it back. Shown at once; live, if the write fails the outing is
-  /// read again and [lastError] says so.
+  /// takes it back. Nothing changes once the bill is closed. Shown at once;
+  /// live, if the write fails the outing is read again and [lastError] says
+  /// so.
   void markServed(String id, String lineKey, bool served) {
     final changed = _update(id, (o) {
+      // After the bill is closed the kitchen list is read-only (#40).
+      if (o.closedBill != null) return o;
       if (o.served.contains(lineKey) == served) return o;
       return o.copyWith(
         served: served

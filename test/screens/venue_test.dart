@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:rooga/logic/money.dart';
+import 'package:rooga/logic/split.dart';
 import 'package:rooga/models/models.dart';
 import 'package:rooga/providers/outings_provider.dart';
 import 'package:rooga/providers/venues_provider.dart';
@@ -96,6 +97,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 OF 11 SERVED'), findsOneWidget);
     expect(find.text('SERVED'), findsOneWidget);
+    expect(outings.byId('friday-dinner').served, {'youssef~grill'});
+  });
+
+  testWidgets('#40: once the bill is closed the kitchen list is read-only', (
+    tester,
+  ) async {
+    final open = OutingsProvider().byId('friday-dinner');
+    final closed = open.copyWith(
+      status: OutingStatus.billClosed,
+      served: {'youssef~grill'},
+      closedBill: ClosedBill.fromSplit(
+        splitBill(open.bill),
+        closedAt: DateTime.utc(2026, 12, 5),
+      ),
+    );
+    final outings = OutingsProvider([closed]);
+    await pumpRoute(
+      tester,
+      Routes.manageBooking,
+      arguments: 'friday-dinner',
+      outings: outings,
+    );
+
+    expect(find.text('BILL CLOSED'), findsOneWidget);
+    expect(find.text('MARK SERVED'), findsNothing);
+    expect(find.text('SERVED'), findsOneWidget);
+    // The provider ignores a late tap too.
+    outings.markServed('friday-dinner', 'youssef~grill', false);
     expect(outings.byId('friday-dinner').served, {'youssef~grill'});
   });
 

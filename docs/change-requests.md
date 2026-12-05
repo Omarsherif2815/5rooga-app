@@ -46,6 +46,7 @@ Status: 📝 to do · 🔨 in progress · ✅ done.
 | 37 | Manager's bell count doesn't update live on a new request | ✅ |
 | 38 | When deposits are more than the bill, the venue owes money back: show it clearly | ✅ |
 | 39 | Outing page after settling: "you get money back" and a done seat, not "you pay once the bill is closed" | ✅ |
+| 40 | Settled booking still offers "Mark served" in the kitchen list | ✅ |
 
 ---
 
@@ -491,6 +492,16 @@ and Youssef's seat in the table scene shows the waiting clock instead of a done 
 **Fix:** once the bill is closed, a share below 0 reads "Café Nile gives you 160 EGP back" (0:
 "Your deposit covers it. Nothing to pay."), the card uses the closed bill's numbers like the bill
 page, and the seat shows the done mark. Test: `test/screens/owed_back_outing_test.dart`.
+
+---
+
+## 40. Settled booking still offers "Mark served"
+
+Seen on Dec 5 (manager, "Check run", settled). The kitchen list still reads "0 of 2 served"
+with active **Mark served** buttons, although the bill is closed and paid.
+**Fix:** once the bill is closed the kitchen list is read-only: the header reads "Bill closed",
+there are no buttons, served dishes keep their mark, and `markServed` ignores late taps.
+Test: `test/screens/venue_test.dart` (#40).
 
 ---
 

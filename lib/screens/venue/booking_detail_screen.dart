@@ -879,7 +879,8 @@ class _GuestTile extends StatelessWidget {
 
 /// The kitchen ticket: a paper receipt with one row per order line and a
 /// **Mark served** button the kitchen taps as the food goes out (tap
-/// "Served" to undo), and the total at the bottom.
+/// "Served" to undo), and the total at the bottom. Once the bill is closed
+/// the ticket is read-only: no buttons, served dishes keep their mark.
 class _KitchenTicket extends StatelessWidget {
   const _KitchenTicket({required this.outing});
 
@@ -897,7 +898,11 @@ class _KitchenTicket extends StatelessWidget {
     final served = lines.length - outing.remainingToServe;
     final ordered = outing.ordersConfirmedCount;
     final people = outing.goingIds.length;
+    final closed = outing.closedBill != null;
     final title = ['Kitchen', ?outing.tableLabel].join(' · ');
+    final progress = closed
+        ? 'Bill closed'
+        : '$served of ${lines.length} served';
     final note = lines.isEmpty
         ? 'Nothing ordered yet.'
         : ordered < people
@@ -928,8 +933,8 @@ class _KitchenTicket extends StatelessWidget {
               ),
               if (lines.isNotEmpty)
                 Text(
-                  '$served of ${lines.length} served'.toUpperCase(),
-                  semanticsLabel: '$served of ${lines.length} served',
+                  progress.toUpperCase(),
+                  semanticsLabel: progress,
                   style: context.amountStyle(
                     15,
                     weight: FontWeight.w600,
@@ -957,6 +962,7 @@ class _KitchenTicket extends StatelessWidget {
                 ? 'Shared · added by ${outing.nameOf(line.ownerId)}'
                 : outing.nameOf(line.ownerId),
             served: outing.served.contains(line.key),
+            locked: closed,
           ),
         ],
         if (lines.isNotEmpty) ...[
@@ -989,7 +995,8 @@ class _KitchenTicket extends StatelessWidget {
 }
 
 /// One order line: quantity, dish and who it is for, then **Mark served**,
-/// or "Served" (tap to undo).
+/// or "Served" (tap to undo). When [locked] (the bill is closed) there is no
+/// button: a served dish shows its mark, the others show nothing.
 class _ServedLine extends StatelessWidget {
   const _ServedLine({
     required this.outingId,
@@ -997,6 +1004,7 @@ class _ServedLine extends StatelessWidget {
     required this.dish,
     required this.who,
     required this.served,
+    this.locked = false,
   });
 
   final String outingId;
@@ -1004,6 +1012,7 @@ class _ServedLine extends StatelessWidget {
   final String dish;
   final String who;
   final bool served;
+  final bool locked;
 
   static const _done = Color(0xFF2B7A4B);
   static const _button = Color(0xFF18232F);
@@ -1050,52 +1059,72 @@ class _ServedLine extends StatelessWidget {
               ),
             ),
           ),
-          Semantics(
-            button: true,
-            label: served ? '$dish served. Undo' : 'Mark $dish served',
-            excludeSemantics: true,
-            child: InkWell(
-              onTap: toggle,
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                height: 48,
-                child: Center(
-                  child: served
-                      ? Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.check_circle_outline,
-                                size: 16,
-                                color: _done,
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                label.toUpperCase(),
-                                style: context.amountStyle(13, color: _done),
-                              ),
-                            ],
+          if (locked)
+            served
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.check_circle_outline,
+                        size: 16,
+                        color: _done,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        'SERVED',
+                        semanticsLabel: 'Served',
+                        style: context.amountStyle(13, color: _done),
+                      ),
+                    ],
+                  )
+                : const SizedBox.shrink()
+          else
+            Semantics(
+              button: true,
+              label: served ? '$dish served. Undo' : 'Mark $dish served',
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: toggle,
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  height: 48,
+                  child: Center(
+                    child: served
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.check_circle_outline,
+                                  size: 16,
+                                  color: _done,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  label.toUpperCase(),
+                                  style: context.amountStyle(13, color: _done),
+                                ),
+                              ],
+                            ),
+                          )
+                        : Container(
+                            height: 40,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: _button,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              label.toUpperCase(),
+                              style: context.amountStyle(13, color: _amber),
+                            ),
                           ),
-                        )
-                      : Container(
-                          height: 40,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: _button,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            label.toUpperCase(),
-                            style: context.amountStyle(13, color: _amber),
-                          ),
-                        ),
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
