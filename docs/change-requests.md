@@ -45,6 +45,7 @@ Status: 📝 to do · 🔨 in progress · ✅ done.
 | 36 | Not every member gets "Bill settled" | ✅ |
 | 37 | Manager's bell count doesn't update live on a new request | ✅ |
 | 38 | When deposits are more than the bill, the venue owes money back: show it clearly | ✅ |
+| 39 | Outing page after settling: "you get money back" and a done seat, not "you pay once the bill is closed" | ✅ |
 
 ---
 
@@ -479,6 +480,17 @@ owes Youssef 160 EGP back.
 **Fix:** a share below 0 reads "Café Nile owes you 160 EGP" (member) and "Give Youssef 160 EGP
 back" (manager), with no "Not paid" chip; "Left to pay" never shows a negative number (0, plus
 "Venue owes back 19 EGP").
+
+---
+
+## 39. Outing page after settling, when the venue owes you money
+
+Seen on Dec 5 (Youssef, "Check run", settled). The bill page is right ("Café Nile owes you
+160 EGP"), but the outing page still says "You pay once the bill is closed" under "−160 EGP",
+and Youssef's seat in the table scene shows the waiting clock instead of a done mark.
+**Fix:** once the bill is closed, a share below 0 reads "Café Nile gives you 160 EGP back" (0:
+"Your deposit covers it. Nothing to pay."), the card uses the closed bill's numbers like the bill
+page, and the seat shows the done mark. Test: `test/screens/owed_back_outing_test.dart`.
 
 ---
 

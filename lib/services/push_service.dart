@@ -10,6 +10,19 @@ import '../providers/notifications_provider.dart';
 import 'deep_links.dart';
 import 'users_api.dart';
 
+/// Runs when a push arrives while the app is in the background or closed
+/// (registered in main() with `FirebaseMessaging.onBackgroundMessage`, as in
+/// lecture 8). It must be a top-level function. Android already shows the
+/// notification itself and the inbox lives in the database, so there is
+/// nothing to store here: it only logs the event. The tap is handled by
+/// [PushService] (`onMessageOpenedApp` / `getInitialMessage`).
+@pragma('vm:entry-point')
+Future<void> pushInBackground(RemoteMessage message) async {
+  debugPrint(
+    'Push in the background: ${message.data['event'] ?? message.messageId}',
+  );
+}
+
 /// Push notifications (Firebase Cloud Messaging), live mode only.
 ///
 /// main() starts it after the first frame, and only when

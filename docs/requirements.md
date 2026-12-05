@@ -6,7 +6,7 @@ The "How" column says where in the app each row is met.
 
 | # | Requirement (from the project description) | How 5rooga meets it | Status |
 |---|---|---|---|
-| A1 | Consistent modern design, usable forms, input validation, feedback | Ledger design (Material 3, dark only); validated sign-in/up, edit profile, add friend, dish, new outing and reject-reason forms; SnackBars, confirm sheets | ✅ |
+| A1 | Consistent modern design, usable forms, input validation, feedback | Match Day design (Material 3, light and dark, chosen on Profile); validated sign-in/up, edit profile, add friend, dish, new outing and reject-reason forms; SnackBars, confirm sheets | ✅ |
 | A2 | Responsive/adaptive layouts, loading/empty/error states, smooth interactions | Loading, empty and error-with-Retry states on Home, Outings, Bookings, Explore, Rewards, venue pages, Profile and the outing pages (`LiveOuting`); NavigationRail from 600 dp (`nav_scaffold.dart`, tablets and landscape) | ✅ ⚠️ live checks P6-T1, P6-T2 |
 | B1 | Firebase Auth: register, login, logout, persistent session | Auth REST; session in shared_preferences, refreshed before expiry; logout on Profile and Venue settings | ✅ ⚠️ live check P1-T10 |
 | B2 | Editable profile with profile image; roles/permissions | "Complete your profile" after sign-up (a valid Egyptian mobile is required; the venue manager calls guests from the booking); Edit profile (name, mobile, bio, favourite places for the AI, dietary notes); Change password (current + new, Firebase `accounts:update`); photo by camera/gallery; roles member / venue manager (route guards + rules) | ✅ ⚠️ Cloudinary for photos |
@@ -20,7 +20,7 @@ The "How" column says where in the app each row is met.
 | G1 | Camera and/or gallery; upload and display images | Profile, dish and venue cover photos (image_picker → Cloudinary) | ✅ ⚠️ Cloudinary, live check P1-T9 |
 | G2 | One more device capability | GPS: "Near me" on Explore, "Use my location" for a venue | ✅ |
 | H1 | FCM event-driven notifications | Backend `/api/notify` (11 events, venue managers included), called by the app after each event (a booking request outside working hours is turned down with bookingRejected) and by the Paymob webhook when the last online share settles the bill; `/api/friends/request` and `/accept` send friendRequest and friendAccepted | ✅ ⚠️ `flutterfire configure`, `FIREBASE_SERVICE_ACCOUNT`, live check P5-T5 |
-| H2 | Foreground and background handling; tap opens the right screen | Foreground SnackBar with Open; `onMessageOpenedApp` / `getInitialMessage` → `deep_links.dart` → the outing, bill or booking, Friends for friend requests, otherwise the Notifications screen | ✅ ⚠️ live check P5-T8 (Android) |
+| H2 | Foreground and background handling; tap opens the right screen | Foreground SnackBar with Open (`onMessage`); background: the system shows it, and `onBackgroundMessage(pushInBackground)` is registered as in lecture 8; `onMessageOpenedApp` / `getInitialMessage` → `deep_links.dart` → the outing, bill or booking, Friends for friend requests, otherwise the Notifications screen | ✅ ⚠️ live check P5-T8 (Android) |
 | I1 | Hive / SharedPreferences for settings, drafts or cache | Session (shared_preferences); venue cache + cart drafts (Hive) | ✅ |
 | J1 | One complete workflow between two accounts | Member plans and books → manager accepts → orders at the table, "Served" → bill closed → pay by card (Paymob test mode) / InstaPay or cash confirmed by the manager → settled | ✅ ⚠️ live check P4-T11, rehearse `docs/demo-script.md` |
 | J2 | Persisted and updated in real time | Realtime Database + SSE streams + StreamProvider | ✅ ⚠️ two-device check P3-T9 |
@@ -30,7 +30,7 @@ The "How" column says where in the app each row is met.
 
 | Deliverable | Where | Status |
 |---|---|---|
-| Working app + full source in Git | repo (push to GitHub) | ⚠️ phases 1-5 are not committed yet: commit + push |
+| Working app + full source in Git | repo (GitHub, `main`) | ✅ pushed |
 | README: install, config, testing, no secrets | `README.md`, `.env.example`, `backend/README.md` | ✅ ⚠️ fresh-clone check P6-T6 |
 | Short technical report: architecture, data model, APIs, AI, key decisions | `docs/report.md` | ✅ draft ⚠️ the user adds the proposal's diagrams and monetization, then a final read-through |
 | Presentation + live demo with two accounts | `docs/demo-script.md` | ⚠️ draft script; user rehearses twice and records a backup video |

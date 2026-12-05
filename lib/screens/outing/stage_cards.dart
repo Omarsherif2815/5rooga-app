@@ -62,8 +62,16 @@ bool _paid(PaymentStatus s) =>
     s == PaymentStatus.paidCash ||
     s == PaymentStatus.paidInstapay;
 
+/// True once the bill is closed and [id]'s share is 0 or below (their deposit
+/// covered it, so there is nothing to pay; below 0 the venue gives money back).
+bool _nothingToPay(Outing outing, String id) {
+  final share = outing.closedBill?.shares[id];
+  return share != null && !share.toPay.isPositive;
+}
+
 /// The badge on someone's seat, from the real state of the current step:
-/// ordered, deposit paid, bill paid. A birthday always shows the cake.
+/// ordered, deposit paid, bill paid (or nothing to pay). A birthday always
+/// shows the cake.
 SeatBadge? _seatBadge(Outing outing, String id) {
   if (_isBirthday(outing, id)) return SeatBadge.birthday;
   return switch (outing.stage) {
@@ -72,7 +80,9 @@ SeatBadge? _seatBadge(Outing outing, String id) {
     OutingStage.deposits =>
       outing.hasPaidDeposit(id) ? SeatBadge.done : SeatBadge.waiting,
     OutingStage.bill =>
-      _paid(outing.statusOf(id)) ? SeatBadge.done : SeatBadge.waiting,
+      _paid(outing.statusOf(id)) || _nothingToPay(outing, id)
+          ? SeatBadge.done
+          : SeatBadge.waiting,
     OutingStage.vote || OutingStage.request || OutingStage.booked => null,
   };
 }
@@ -1303,8 +1313,12 @@ class MyShareCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final md = context.matchDay;
     final outings = context.watch<OutingsProvider>();
-    final split = splitBill(outings.byId(outing.id).bill);
-    final Money myShare = split.shareOf(outing.currentUserId).toPay;
+    // Once the bill is closed its snapshot is what everyone pays.
+    final me = outing.currentUserId;
+    final Money myShare =
+        (outing.closedBill?.shares[me] ??
+                splitBill(outings.byId(outing.id).bill).shareOf(me))
+            .toPay;
     final status = outing.statusOf(outing.currentUserId);
     final note = switch (status) {
       PaymentStatus.paidOnline => 'Paid by card. Nothing more to do.',
@@ -1313,6 +1327,10 @@ class MyShareCard extends StatelessWidget {
       PaymentStatus.cashPending => 'Paying cash · waiting for the venue.',
       PaymentStatus.instapayPending =>
         'Paid by InstaPay · waiting for the venue to confirm.',
+      PaymentStatus.notPaid when _nothingToPay(outing, outing.currentUserId) =>
+        myShare.isNegative
+            ? '${outing.venueName} gives you ${(-myShare).format()} back.'
+            : 'Your deposit covers it. Nothing to pay.',
       PaymentStatus.notPaid =>
         'Includes service and VAT, minus your deposit. '
             '${outings.paymentsOpen(outing) ? 'Pay now or at the venue.' : 'You pay once the bill is closed.'}',
