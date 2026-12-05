@@ -5,22 +5,28 @@
 // models) or set to minimal (newer models). Thinking is what made answers
 // slow enough to time out.
 //
-// Models: GEMINI_MODEL if set, then the model remembered from earlier, then
-// DEFAULT_MODEL ("gemini-flash-latest", which Google keeps pointing at a
-// current Flash model), then gemini-2.5-flash and gemini-2.5-flash-lite.
+// Models, in order: GEMINI_MODEL if set, then the model that answered last
+// time. If neither answers, the server asks Google which models this key can
+// use (models.list, once) and tries the best flash models from that list; if
+// the list can't be read, DEFAULT_MODEL, gemini-2.5-flash and -lite.
 // Each model gets MODEL_TIMEOUT_MS and no hidden retries: when it is missing
 // (404), busy (503 / 500), over its limit (429; free quotas are per model) or
-// too slow, the next model is asked. When every one was missing, the server
-// asks Google which models this key can use (models.list), picks one,
-// remembers it while the server runs and tries once more.
+// too slow, the next model is asked.
+//
+// The server remembers while it runs: models that were missing (never asked
+// again), models over their limit (rest for a minute), thinking settings a
+// model refused, and the model that answered last.
 import { GoogleGenAI } from '@google/genai';
 import { HttpError } from './http.js';
 
 // The app waits 30 s and Vercel allows 30 s (vercel.json), so the server
 // gives up a little earlier and can still answer with a clear error.
 const TIMEOUT_MS = 25000;
-// One model's turn: short answers come back in a few seconds.
-const MODEL_TIMEOUT_MS = 9000;
+// One model's turn: short answers usually come back in a few seconds, but a
+// crowded model can need longer.
+const MODEL_TIMEOUT_MS = 12000;
+// How long a model over its limit (429) is left alone.
+const REST_MS = 60000;
 export const DEFAULT_MODEL = 'gemini-flash-latest';
 const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
@@ -28,12 +34,25 @@ const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 // busy, or broken for now.
 const TRY_NEXT = [404, 429, 500, 503];
 
-// The model found with models.list, kept in memory while the server runs.
-let pickedModel = null;
+// What the server remembers while it runs (see the top of the file).
+let pickedModel = null; // the model that answered last
+let listedModels = null; // Google's list, best first; null = not read yet
+const missing = new Set(); // models that answered 404
+const resting = new Map(); // model -> time it may be asked again
+const refused = new Map(); // model -> how many thinking settings it refused
 
 // Tests start each case with nothing remembered.
-export function forgetPickedModel() {
+export function forgetModels() {
   pickedModel = null;
+  listedModels = null;
+  missing.clear();
+  resting.clear();
+  refused.clear();
+}
+
+// False for a model that was missing or is resting after its limit.
+function usable(model) {
+  return !missing.has(model) && !((resting.get(model) ?? 0) > Date.now());
 }
 
 // True when the key is there (used by /api/health; never shows the value).
@@ -41,15 +60,14 @@ export function geminiConfigured() {
   return Boolean(process.env.GEMINI_API_KEY);
 }
 
-// The models to try, in order (no repeats).
+// The models to try, in order (no repeats, none missing or resting).
 export function modelsToTry() {
   const models = [
     process.env.GEMINI_MODEL,
     pickedModel,
-    DEFAULT_MODEL,
-    ...FALLBACK_MODELS,
+    ...(listedModels ?? [DEFAULT_MODEL, ...FALLBACK_MODELS]),
   ].filter(Boolean);
-  return [...new Set(models)];
+  return [...new Set(models)].filter(usable);
 }
 
 // The thinking settings to try for `model`, least thinking first. When the
@@ -105,21 +123,27 @@ export function pickNewestFlash(models, skip = []) {
   return rankFlash(models, skip)[0] ?? null;
 }
 
-// How many models from Google's list are tried when the usual ones fail.
-const LISTED_TO_TRY = 4;
-
-// Asks Google for the models this key can use; the best few (see rankFlash).
-async function findModels(ai, skip) {
-  const models = [];
-  const pager = await ai.models.list();
-  for await (const model of pager) models.push(model);
-  return rankFlash(models, skip).slice(0, LISTED_TO_TRY);
+// Asks Google for the models this key can use: the flash models, best first
+// (see rankFlash), or null when the list is empty or can't be read.
+async function listModels(ai) {
+  try {
+    const models = [];
+    const pager = await ai.models.list();
+    for await (const model of pager) models.push(model);
+    const ranked = rankFlash(models);
+    console.log('Gemini listed models', ranked.join(', '));
+    return ranked.length ? ranked : null;
+  } catch (e) {
+    console.error('Gemini models.list error', e?.status, e?.message);
+    return null;
+  }
 }
 
 // Asks one model with the least thinking it accepts: when Google refuses a
-// thinking setting (400) the next one is tried; a 2.5 model that refuses
-// budget 0 is asked once without a setting. `notes` collects what was refused.
-async function ask(ai, model, prompt, schema, signal, notes = []) {
+// thinking setting (400) the next one is tried, and the model starts there
+// next time; a 2.5 model that refuses budget 0 is asked once without a
+// setting. `notes` collects what was refused (for the log).
+async function ask(ai, model, prompt, schema, signal, notes) {
   const config = {
     responseMimeType: 'application/json',
     responseSchema: schema,
@@ -131,9 +155,11 @@ async function ask(ai, model, prompt, schema, signal, notes = []) {
   const options = thinkingOptions(model);
   if (!options.length) return ai.models.generateContent({ model, contents: prompt, config });
   // 2.5 models may still answer without a setting; newer ones would think too long.
-  const last = /gemini-2\.5/.test(model) ? [undefined] : [];
+  const settings = [...options, ...(/gemini-2\.5/.test(model) ? [undefined] : [])];
+  const first = Math.min(refused.get(model) ?? 0, settings.length - 1);
   let error;
-  for (const thinking of [...options, ...last]) {
+  for (let i = first; i < settings.length; i++) {
+    const thinking = settings[i];
     try {
       return await ai.models.generateContent({
         model,
@@ -143,8 +169,8 @@ async function ask(ai, model, prompt, schema, signal, notes = []) {
     } catch (e) {
       if (e?.status !== 400) throw e;
       const name = thinking ? Object.values(thinking)[0] : 'none';
-      console.error('Gemini refused thinking', name, 'for', model, e?.message);
       notes.push(`${model} refused thinking ${name}`);
+      refused.set(model, i + 1);
       error = e;
     }
   }
@@ -153,9 +179,10 @@ async function ask(ai, model, prompt, schema, signal, notes = []) {
 
 // Tries each model in order, each with its own time limit inside the
 // overall `signal`. Returns { response } or { error } (the last Google error;
-// a slow model counts as status 'timeout'). Moves on when a model is missing,
-// busy, over its limit or too slow; stops on other errors (e.g. a bad key).
-async function tryModels(ai, models, prompt, schema, signal, attempts = []) {
+// a slow model counts as status 'timeout'; no error when no model was asked).
+// Moves on when a model is missing, busy, over its limit or too slow; stops
+// on other errors (e.g. a bad key). Remembers what happened (see the top).
+async function tryModels(ai, models, prompt, schema, signal, attempts) {
   let error;
   for (const model of models) {
     if (signal.aborted) break;
@@ -164,59 +191,59 @@ async function tryModels(ai, models, prompt, schema, signal, attempts = []) {
     try {
       const response = await ask(ai, model, prompt, schema, turn, attempts);
       console.log('Gemini answered with', model, 'in', Date.now() - started, 'ms');
-      response.model = model;
+      pickedModel = model;
       return { response };
     } catch (e) {
       const slow = e?.name === 'TimeoutError' || e?.name === 'AbortError';
       if (slow && signal.aborted) break;
-      console.error('Gemini error', model, slow ? 'timeout' : e?.status, e?.message);
       error = slow ? { status: 'timeout' } : e;
       attempts.push(`${model} ${slow ? 'slow' : (e?.status ?? '?')}`);
+      if (e?.status === 404) missing.add(model);
+      if (e?.status === 429) resting.set(model, Date.now() + REST_MS);
       if (!slow && !TRY_NEXT.includes(e?.status)) break;
     }
   }
   if (signal.aborted) {
-    throw new HttpError(504, 'AI_TIMEOUT', `The AI took too long to answer.${tried(attempts)}`);
+    console.error('Gemini gave up after 25 s. Tried:', attempts.join(', '));
+    throw new HttpError(504, 'AI_TIMEOUT', 'The AI took too long to answer.');
   }
   return { error };
 }
 
-// " Tried: gemini-flash-latest 503, gemini-2.5-flash 404." for error
-// messages, so the app (and the Vercel log) show what Google said. Model
-// names and status codes only, nothing secret.
-function tried(attempts) {
-  return attempts.length ? ` Tried: ${attempts.join(', ')}.` : '';
-}
-
 // Sends `prompt` and returns the parsed JSON answer.
-// Throws 503 without a key, 504 on timeout, 502 AI_NO_MODEL when no model is
-// found (404, even after models.list), 502 AI_FAILED for other Google errors
-// or an unusable answer. `makeAi` builds the Google client (tests pass a fake).
+// Throws 503 AI_NOT_SET_UP without a key, 503 AI_BUSY when the models are
+// busy or over their limit, 504 AI_TIMEOUT when they are too slow, 502
+// AI_NO_MODEL when no model is found, 502 AI_FAILED for other Google errors
+// or an unusable answer. The messages are plain; the details (which models
+// were tried and what Google said) go to the Vercel log.
+// `makeAi` builds the Google client (tests pass a fake).
 export async function askJson(prompt, schema, makeAi = (apiKey) => new GoogleGenAI({ apiKey })) {
   if (!geminiConfigured()) {
     throw new HttpError(503, 'AI_NOT_SET_UP', "AI suggestions aren't set up yet.");
   }
   const ai = makeAi(process.env.GEMINI_API_KEY);
   const signal = AbortSignal.timeout(TIMEOUT_MS);
-  const models = modelsToTry();
   const attempts = [];
-  let { response, error } = await tryModels(ai, models, prompt, schema, signal, attempts);
+  const asked = new Set();
+  let response;
+  let error;
+  // Tries the models not asked yet in this request; keeps the last error.
+  const run = async (models) => {
+    const fresh = models.filter((m) => !asked.has(m) && usable(m));
+    fresh.forEach((m) => asked.add(m));
+    const result = await tryModels(ai, fresh, prompt, schema, signal, attempts);
+    response = result.response;
+    error = result.error ?? error;
+  };
 
-  // None of them could answer (missing, busy or slow): ask Google which other
-  // models this key can use and try the best few; remember the one that
-  // answers.
-  if (!response && TRY_NEXT.concat('timeout').includes(error?.status)) {
-    let found = [];
-    try {
-      found = await findModels(ai, models);
-    } catch (e) {
-      console.error('Gemini models.list error', e?.status, e?.message);
-    }
-    if (found.length) {
-      console.log('Gemini listed models', found.join(', '));
-      ({ response, error } = await tryModels(ai, found, prompt, schema, signal, attempts));
-      if (response) pickedModel = response.model;
-    }
+  // The model set by hand, then the one that answered last time.
+  await run([process.env.GEMINI_MODEL, pickedModel].filter(Boolean));
+
+  // Not answered (or nothing to ask yet): read Google's list once, then try
+  // its best models (or the fixed names when the list can't be read).
+  if (!response && (!error || TRY_NEXT.concat('timeout').includes(error.status))) {
+    listedModels ??= await listModels(ai);
+    await run(modelsToTry());
   }
 
   // Everything was busy (503): Google asks to try again shortly. One more
@@ -226,34 +253,23 @@ export async function askJson(prompt, schema, makeAi = (apiKey) => new GoogleGen
     if (busy) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       ({ response, error } = await tryModels(ai, [busy], prompt, schema, signal, attempts));
-      if (response) pickedModel = busy;
     }
   }
 
   if (!response) {
-    if (error?.status === 429) {
-      throw new HttpError(
-        503,
-        'AI_BUSY',
-        `The AI is busy right now (Google's limit). Try again in a minute.${tried(attempts)}`,
-      );
+    console.error('Gemini gave up. Tried:', attempts.join(', ') || 'nothing (all resting)');
+    // Over the limit, busy, or every model still resting.
+    if ([429, 500, 503].includes(error?.status) || (!error && resting.size)) {
+      throw new HttpError(503, 'AI_BUSY', 'The AI is busy right now. Try again in a minute.');
     }
     if (error?.status === 'timeout') {
-      throw new HttpError(504, 'AI_TIMEOUT', `The AI took too long to answer.${tried(attempts)}`);
+      throw new HttpError(504, 'AI_TIMEOUT', 'The AI took too long to answer.');
     }
-    if (error?.status === 404) {
-      throw new HttpError(
-        502,
-        'AI_NO_MODEL',
-        `The AI model wasn't found (Google: 404). Set GEMINI_MODEL to a current model.${tried(attempts)}`,
-      );
+    if (error?.status === 404 || !error) {
+      throw new HttpError(502, 'AI_NO_MODEL', 'No AI model is available for this server.');
     }
-    // A wrong key or another Google problem shows here with its status (e.g. 400).
-    throw new HttpError(
-      502,
-      'AI_FAILED',
-      `The AI couldn't answer (Google: ${error?.status ?? 'no answer'}).${tried(attempts)}`,
-    );
+    // A wrong key or another Google problem (e.g. 400); the log has the status.
+    throw new HttpError(502, 'AI_FAILED', "The AI couldn't answer right now.");
   }
   try {
     return JSON.parse(response.text);

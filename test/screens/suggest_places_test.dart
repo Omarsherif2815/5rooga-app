@@ -108,7 +108,7 @@ void main() {
     );
 
     expect(
-      find.text('The AI took too long to answer. Try again.'),
+      find.text('The AI is busy right now. Try again in a minute.'),
       findsOneWidget,
     );
     expect(find.textContaining('to places'), findsNothing);
@@ -132,20 +132,13 @@ void main() {
     expect(text('AI_NOT_SET_UP'), "The server isn't set up for AI yet.");
     expect(text('NOT_SET_UP'), "The server isn't set up for AI yet.");
     expect(text('BAD_TOKEN'), contains('signed out'));
-    // Timeouts and busy answers show the server's own text (it lists the
-    // models it tried).
-    expect(
-      aiErrorText(
-        BackendException(
-          'AI_TIMEOUT',
-          'The AI took too long to answer. Tried: m1 slow.',
-        ),
-      ),
-      'The AI took too long to answer. Tried: m1 slow. Try again.',
-    );
-    expect(text('AI_BUSY'), 'Boom. Try again.');
-    expect(aiErrorText(TimeoutException('slow')), contains('too long'));
-    expect(text('AI_FAILED'), 'Server error: Boom.');
+    // Timeouts and busy answers say the same plain thing.
+    const busy = 'The AI is busy right now. Try again in a minute.';
+    expect(text('AI_TIMEOUT'), busy);
+    expect(text('AI_BUSY'), busy);
+    expect(aiErrorText(TimeoutException('slow')), busy);
+    expect(text('AI_FAILED'), "The AI couldn't answer. Try again.");
+    expect(text('OTHER'), 'Server error: Boom.');
     expect(text('AI_NO_MODEL'), contains('model'));
     expect(text('NOT_FOUND'), contains("isn't on the server"));
     expect(aiErrorText(http.ClientException('no net')), contains('connection'));

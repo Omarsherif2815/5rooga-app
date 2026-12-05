@@ -503,6 +503,19 @@ with active **Mark served** buttons, although the bill is closed and paid.
 there are no buttons, served dishes keep their mark, and `markServed` ignores late taps.
 Test: `test/screens/venue_test.dart` (#40).
 
+## 41. AI suggestions fail: the server keeps asking models that are gone ✅
+
+Seen on Dec 5 (emulator, Suggest places). The error listed eight models: the three fixed names
+gave 404 every time, the newer ones were busy, over their limit or slow (9 s each), so the 25 s
+ran out. The message itself listed model names, which looks technical.
+**Fix (`backend/lib/gemini.js`):** a cold start reads Google's model list first and tries its
+best flash models instead of the fixed names (those are only used when the list can't be read).
+The server remembers while it runs: the model that answered last (asked first), models that gave
+404 (never asked again), models over their limit (rest for a minute) and thinking settings a model
+refused. Each model gets 12 s. Messages are plain ("The AI is busy right now. Try again in a
+minute."); which models were tried goes to the Vercel log.
+Tests: `backend/test/gemini.test.js`, `test/screens/suggest_places_test.dart`.
+
 ---
 
 ## Suggested order

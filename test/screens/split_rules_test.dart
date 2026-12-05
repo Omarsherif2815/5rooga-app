@@ -124,7 +124,7 @@ void main() {
     );
 
     expect(
-      find.text('The AI took too long to answer. Try again.'),
+      find.text('The AI is busy right now. Try again in a minute.'),
       findsOneWidget,
     );
     expect(find.text('Apply'), findsNothing);
