@@ -25,6 +25,10 @@ abstract final class FakeData {
     'mariam': '01055501234',
   };
 
+  /// Where the dish photos are (Pexels stock photos, uploaded to our
+  /// Cloudinary; the originals are in seed/dish_photos/).
+  static const _dishPhotos = 'https://res.cloudinary.com/p2yklhdq/image/upload';
+
   static const cafeNile = Venue(
     id: 'cafe-nile',
     hours: _restaurantHours,
@@ -41,6 +45,8 @@ abstract final class FakeData {
         id: 'mezze',
         name: 'Mezze platter',
         price: Money.egp(240),
+        photoPath:
+            '$_dishPhotos/v1797277741/rooga/dishes/p67oekbclbw6iu3w4ffk.jpg',
         section: MenuSection.starters,
         description: 'Hummus, baba ghanoush, falafel and warm bread.',
         tags: {DishTag.vegetarian, DishTag.goodToShare},
@@ -49,6 +55,8 @@ abstract final class FakeData {
         id: 'grill',
         name: 'Mixed grill',
         price: Money.egp(285),
+        photoPath:
+            '$_dishPhotos/v1797277729/rooga/dishes/r4umblgqdrgy6t8kxzqf.jpg',
         description: 'Kofta, shish tawook and lamb chops with rice and salad.',
         tags: {DishTag.spicy},
       ),
@@ -56,24 +64,32 @@ abstract final class FakeData {
         id: 'ribeye',
         name: 'Ribeye steak',
         price: Money.egp(465),
+        photoPath:
+            '$_dishPhotos/v1797277746/rooga/dishes/duunobwuipyjs6txrt4h.jpg',
         description: 'With pepper sauce and grilled vegetables.',
       ),
       MenuItem(
         id: 'pasta',
         name: 'Seafood pasta',
         price: Money.egp(312),
+        photoPath:
+            '$_dishPhotos/v1797277743/rooga/dishes/ekn9wsmclppgba246g2z.jpg',
         description: 'Shrimp and calamari in a light tomato sauce.',
       ),
       MenuItem(
         id: 'shawarma',
         name: 'Chicken shawarma plate',
         price: Money.egp(236),
+        photoPath:
+            '$_dishPhotos/v1797277750/rooga/dishes/wh0xkjopn5vxlbycj0th.jpg',
         description: 'With garlic sauce, pickles and fries.',
       ),
       MenuItem(
         id: 'fries',
         name: 'Fries',
         price: Money.egp(62),
+        photoPath:
+            '$_dishPhotos/v1797277726/rooga/dishes/hntjtbeqrgcseh34igyf.jpg',
         section: MenuSection.starters,
         tags: {DishTag.vegetarian, DishTag.goodToShare},
       ),
@@ -81,6 +97,8 @@ abstract final class FakeData {
         id: 'cake',
         name: 'Molten cake',
         price: Money.egp(120),
+        photoPath:
+            '$_dishPhotos/v1797277720/rooga/dishes/kz5nqzgaknd9uc99jvol.jpg',
         section: MenuSection.desserts,
         description: 'Warm chocolate cake with vanilla ice cream.',
         tags: {DishTag.vegetarian},
@@ -89,6 +107,8 @@ abstract final class FakeData {
         id: 'kunafa',
         name: 'Kunafa',
         price: Money.egp(140),
+        photoPath:
+            '$_dishPhotos/v1797277731/rooga/dishes/ruvbmenyaedtystqaheo.jpg',
         section: MenuSection.desserts,
         description: 'With cream and pistachio.',
         tags: {DishTag.vegetarian, DishTag.goodToShare},
@@ -97,18 +117,24 @@ abstract final class FakeData {
         id: 'lemon',
         name: 'Lemon mint',
         price: Money.egp(95),
+        photoPath:
+            '$_dishPhotos/v1797277736/rooga/dishes/ckuapgyg1vn3v30mehmy.jpg',
         section: MenuSection.drinks,
       ),
       MenuItem(
         id: 'latte',
         name: 'Iced latte',
         price: Money.egp(75),
+        photoPath:
+            '$_dishPhotos/v1797277734/rooga/dishes/zgxl7gcfobagyrjggulz.jpg',
         section: MenuSection.drinks,
       ),
       MenuItem(
         id: 'mango',
         name: 'Mango juice',
         price: Money.egp(110),
+        photoPath:
+            '$_dishPhotos/v1797277738/rooga/dishes/wcni9645m2fvgocntnoq.jpg',
         section: MenuSection.drinks,
         available: false,
       ),
@@ -132,18 +158,24 @@ abstract final class FakeData {
         id: 'tea',
         name: 'Mint tea',
         price: Money.egp(45),
+        photoPath:
+            '$_dishPhotos/v1797277758/rooga/dishes/d77b9sijtkdmpjxe4dnj.jpg',
         section: MenuSection.drinks,
       ),
       MenuItem(
         id: 'coffee',
         name: 'Turkish coffee',
         price: Money.egp(55),
+        photoPath:
+            '$_dishPhotos/v1797277722/rooga/dishes/fytj8xiu0kkhjl7cyhml.jpg',
         section: MenuSection.drinks,
       ),
       MenuItem(
         id: 'sahlab',
         name: 'Sahlab',
         price: Money.egp(70),
+        photoPath:
+            '$_dishPhotos/v1797277747/rooga/dishes/tnozuhupbtcpqnuprlm0.jpg',
         section: MenuSection.drinks,
         description: 'Hot milk pudding drink with nuts and cinnamon.',
       ),
@@ -151,6 +183,8 @@ abstract final class FakeData {
         id: 'feteer',
         name: 'Sweet feteer',
         price: Money.egp(150),
+        photoPath:
+            '$_dishPhotos/v1797277724/rooga/dishes/lrq73d9hqzlbcx0kllxq.jpg',
         section: MenuSection.desserts,
         description: 'Layered pastry with honey and cream.',
         tags: {DishTag.vegetarian, DishTag.goodToShare},

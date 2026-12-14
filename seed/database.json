@@ -254,6 +254,7 @@
           "goodToShare"
         ],
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277741/rooga/dishes/p67oekbclbw6iu3w4ffk.jpg",
         "position": 0
       },
       "grill": {
@@ -265,6 +266,7 @@
           "spicy"
         ],
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277729/rooga/dishes/r4umblgqdrgy6t8kxzqf.jpg",
         "position": 1
       },
       "ribeye": {
@@ -273,6 +275,7 @@
         "section": "mains",
         "description": "With pepper sauce and grilled vegetables.",
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277746/rooga/dishes/duunobwuipyjs6txrt4h.jpg",
         "position": 2
       },
       "pasta": {
@@ -281,6 +284,7 @@
         "section": "mains",
         "description": "Shrimp and calamari in a light tomato sauce.",
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277743/rooga/dishes/ekn9wsmclppgba246g2z.jpg",
         "position": 3
       },
       "shawarma": {
@@ -289,6 +293,7 @@
         "section": "mains",
         "description": "With garlic sauce, pickles and fries.",
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277750/rooga/dishes/wh0xkjopn5vxlbycj0th.jpg",
         "position": 4
       },
       "fries": {
@@ -300,6 +305,7 @@
           "goodToShare"
         ],
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277726/rooga/dishes/hntjtbeqrgcseh34igyf.jpg",
         "position": 5
       },
       "cake": {
@@ -311,6 +317,7 @@
           "vegetarian"
         ],
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277720/rooga/dishes/kz5nqzgaknd9uc99jvol.jpg",
         "position": 6
       },
       "kunafa": {
@@ -323,6 +330,7 @@
           "goodToShare"
         ],
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277731/rooga/dishes/ruvbmenyaedtystqaheo.jpg",
         "position": 7
       },
       "lemon": {
@@ -330,6 +338,7 @@
         "price": 9500,
         "section": "drinks",
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277736/rooga/dishes/ckuapgyg1vn3v30mehmy.jpg",
         "position": 8
       },
       "latte": {
@@ -337,6 +346,7 @@
         "price": 7500,
         "section": "drinks",
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277734/rooga/dishes/zgxl7gcfobagyrjggulz.jpg",
         "position": 9
       },
       "mango": {
@@ -344,6 +354,7 @@
         "price": 11000,
         "section": "drinks",
         "available": false,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277738/rooga/dishes/wcni9645m2fvgocntnoq.jpg",
         "position": 10
       }
     },
@@ -353,6 +364,7 @@
         "price": 4500,
         "section": "drinks",
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277758/rooga/dishes/d77b9sijtkdmpjxe4dnj.jpg",
         "position": 0
       },
       "coffee": {
@@ -360,6 +372,7 @@
         "price": 5500,
         "section": "drinks",
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277722/rooga/dishes/fytj8xiu0kkhjl7cyhml.jpg",
         "position": 1
       },
       "sahlab": {
@@ -368,6 +381,7 @@
         "section": "drinks",
         "description": "Hot milk pudding drink with nuts and cinnamon.",
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277747/rooga/dishes/tnozuhupbtcpqnuprlm0.jpg",
         "position": 2
       },
       "feteer": {
@@ -380,6 +394,7 @@
           "goodToShare"
         ],
         "available": true,
+        "photoUrl": "https://res.cloudinary.com/p2yklhdq/image/upload/v1797277724/rooga/dishes/lrq73d9hqzlbcx0kllxq.jpg",
         "position": 3
       }
     }
