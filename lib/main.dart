@@ -61,7 +61,7 @@ Future<void> main() async {
   // Who was signed in last time, checked against their profile (role,
   // venue, or no profile yet). A slow network must not keep the app on the
   // splash screen: after 3 seconds it starts anyway, and the rest finishes
-  // in the background. RoogaApp then moves to the right page by itself
+  // in the background. FiveRoogaApp then moves to the right page by itself
   // (SessionRedirect), e.g. back to sign in when the refresh is refused.
   final auth = AuthProvider(services);
   try {
@@ -82,7 +82,7 @@ Future<void> main() async {
   await themeMode.load();
 
   runApp(
-    RoogaApp(
+    FiveRoogaApp(
       services: services,
       auth: auth,
       themeMode: themeMode,

@@ -95,7 +95,7 @@ Future<void> startApp(
 }) async {
   usePhoneScreen(tester);
   await tester.pumpWidget(
-    RoogaApp(
+    FiveRoogaApp(
       services: auth.services,
       auth: auth,
       initialRoute: initialRoute ?? initialRouteFor(auth),
@@ -244,7 +244,7 @@ void main() {
       await tester.runAsync(auth.restore);
       usePhoneScreen(tester);
       await tester.pumpWidget(
-        RoogaApp(
+        FiveRoogaApp(
           services: auth.services,
           auth: auth,
           initialRoute: initialRouteFor(auth),

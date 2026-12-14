@@ -327,7 +327,7 @@ tests. The only "fake classes" are in `test/`.
 ### 4.2 Where it is chosen
 
 `main()`: `Env.load()` → `LocalCache.open()` (live only) → `Services.fromEnv(cache)` →
-`AuthProvider(services)` → `await auth.restore()` (3 s cap) → pick `initialRoute` → `runApp(RoogaApp(
+`AuthProvider(services)` → `await auth.restore()` (3 s cap) → pick `initialRoute` → `runApp(FiveRoogaApp(
 services: services, auth: auth, initialRoute: ...))`.
 
 `AppProviders` gains `services` (default `Services.demo()`) and `auth` (default **`AuthProvider.demo()`**,
@@ -450,7 +450,7 @@ they already have.
 - `signOut()`: (phase 5) delete `users/{uid}/fcmTokens/{token}` while the token still works, cancel
   reminders, cancel the timer, remove the prefs entry, `services.setToken(null)`, set the session to
   null and notify → the proxies clear every data provider.
-- `SessionRedirect` (in `router.dart`, wrapped around RoogaApp's MaterialApp with a navigator key and a
+- `SessionRedirect` (in `router.dart`, wrapped around FiveRoogaApp's MaterialApp with a navigator key and a
   `PageObserver`): after any AuthProvider change it waits for the frame (so screens that navigate
   themselves go first), then, if `guardRoute(topPageName)` no longer allows the top page, opens the
   page it picks with `pushNamedAndRemoveUntil`. This covers a refused refresh (→ `/auth`), a restore

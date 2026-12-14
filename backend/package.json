@@ -1,5 +1,5 @@
 {
-  "name": "rooga-backend",
+  "name": "5rooga-backend",
   "private": true,
   "type": "module",
   "description": "5rooga API on Vercel: health, AI, payments and notifications.",

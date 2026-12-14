@@ -13,7 +13,7 @@ import 'package:rooga/widgets/error_snack_listener.dart';
 
 void main() {
   testWidgets('the app puts the listener on every page', (tester) async {
-    await tester.pumpWidget(const RoogaApp());
+    await tester.pumpWidget(const FiveRoogaApp());
     await tester.pumpAndSettle();
     expect(find.byType(ErrorSnackListener), findsOneWidget);
     expect(messengerKey.currentState, isNotNull);

@@ -53,7 +53,7 @@ Future<AuthProvider> liveAuth(Session? saved) async {
 Future<void> startApp(WidgetTester tester, AuthProvider auth) async {
   usePhoneScreen(tester);
   await tester.pumpWidget(
-    RoogaApp(
+    FiveRoogaApp(
       services: auth.services,
       auth: auth,
       initialRoute: initialRouteFor(auth),

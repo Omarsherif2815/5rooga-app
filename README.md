@@ -9,6 +9,15 @@ See `CLAUDE.md` for the rules of the project, `docs/architecture.md` for the des
 `docs/requirements.md` for the course checklist and `docs/live-checks.md` for the step-by-step checks
 on a real phone.
 
+## Screenshots
+
+| Member | Venue manager |
+|---|---|
+| ![Member: Home, Explore, an outing](docs/screenshots/member-1.png) | ![Manager: bookings, a booking](docs/screenshots/manager-1.png) |
+| ![Member: menu, bill, profile](docs/screenshots/member-2.png) | ![Manager: menu, venue](docs/screenshots/manager-2.png) |
+
+The evaluation runbook (pitch, 15-minute demo, fallbacks) is `docs/demo-script.md`.
+
 ## Quick start: demo mode (no keys at all)
 
 The app runs without any account or key. It then uses fake data (Youssef, Sara, Omar, Ali and

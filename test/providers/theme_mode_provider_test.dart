@@ -41,7 +41,7 @@ void main() {
   ) async {
     usePhoneScreen(tester);
     SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const RoogaApp(initialRoute: Routes.profile));
+    await tester.pumpWidget(const FiveRoogaApp(initialRoute: Routes.profile));
     await tester.pumpAndSettle();
 
     Brightness brightness() =>

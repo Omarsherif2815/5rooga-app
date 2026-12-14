@@ -244,14 +244,14 @@ void main() {
     });
   });
 
-  group('RoogaApp', () {
+  group('FiveRoogaApp', () {
     testWidgets('starts a manager on one venue page, nothing below', (
       tester,
     ) async {
       usePhoneScreen(tester);
       final auth = await liveAuth(manager);
       await tester.pumpWidget(
-        RoogaApp(
+        FiveRoogaApp(
           services: auth.services,
           auth: auth,
           initialRoute: initialRouteFor(auth),
@@ -274,7 +274,7 @@ void main() {
 
     testWidgets('demo starts on the sign-in page only', (tester) async {
       usePhoneScreen(tester);
-      await tester.pumpWidget(const RoogaApp());
+      await tester.pumpWidget(const FiveRoogaApp());
       await tester.pumpAndSettle();
       expect(find.byType(AuthFormScreen), findsOneWidget);
       expect(find.byType(MemberShell, skipOffstage: false), findsNothing);

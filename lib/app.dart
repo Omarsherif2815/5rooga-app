@@ -171,8 +171,8 @@ final navigatorKey = GlobalKey<NavigatorState>();
 /// ([ErrorSnackListener]) or, from phase 5, a push message.
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
-class RoogaApp extends StatefulWidget {
-  const RoogaApp({
+class FiveRoogaApp extends StatefulWidget {
+  const FiveRoogaApp({
     super.key,
     this.services = const Services.demo(),
     this.auth,
@@ -189,10 +189,10 @@ class RoogaApp extends StatefulWidget {
   final String initialRoute;
 
   @override
-  State<RoogaApp> createState() => _RoogaAppState();
+  State<FiveRoogaApp> createState() => _FiveRoogaAppState();
 }
 
-class _RoogaAppState extends State<RoogaApp> {
+class _FiveRoogaAppState extends State<FiveRoogaApp> {
   final _pages = PageObserver();
 
   @override

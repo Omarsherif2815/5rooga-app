@@ -32,8 +32,8 @@ The "How" column says where in the app each row is met.
 |---|---|---|
 | Working app + full source in Git | repo (GitHub, `main`) | ✅ pushed |
 | README: install, config, testing, no secrets | `README.md`, `.env.example`, `backend/README.md` | ✅ ⚠️ fresh-clone check P6-T6 |
-| Short technical report: architecture, data model, APIs, AI, key decisions | `docs/report.md` | ✅ draft ⚠️ the user adds the proposal's diagrams and monetization, then a final read-through |
-| Presentation + live demo with two accounts | `docs/demo-script.md` | ⚠️ draft script; user rehearses twice and records a backup video |
+| Report: app idea, user requirements, sequence diagrams, DB structure, screenshots | Claude Doc "5rooga — Project report" (export to PDF to submit); technical detail in `docs/report.md`; screenshots in `docs/screenshots/` | ✅ ⚠️ user checks the monetization model and exports the PDF |
+| 5-minute pitch + 15-minute live demo | Slides "5rooga — pitch" (speaker notes); runbook `docs/demo-script.md` | ✅ ⚠️ user rehearses once and records a backup video |
 
 ## Grading weights (to prioritise)
 
