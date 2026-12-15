@@ -21,13 +21,19 @@ void main() {
     expect(find.text('YOUR PAGE'), findsOneWidget);
     expect(find.text('Location'), findsOneWidget);
     // Café Nile already has one; the demo has no cover photos.
-    expect(find.text('Set. Guests see how far away you are.'), findsOneWidget);
+    expect(
+      find.text('Set at 30.0609, 31.2234. Guests see how far away you are.'),
+      findsOneWidget,
+    );
     expect(find.text('Cover photo'), findsNothing);
 
     await tester.tap(find.text('Update'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Location saved. Guests now see how far away you are.'),
+      find.text(
+        'Location saved at 30.0500, 31.2500. Guests now see how far away '
+        'you are.',
+      ),
       findsOneWidget,
     );
     expect(venues.byId(managedVenueId).lat, here.lat);

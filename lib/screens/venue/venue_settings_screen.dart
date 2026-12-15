@@ -417,13 +417,31 @@ class _PlaceCard extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _setLocation(BuildContext context) async {
-    final ok = await context.read<VenuesProvider>().setLocationHere(venueId);
-    if (!context.mounted) return;
+  Future<void> _pickOnMap(BuildContext context) async {
+    final ok = await Navigator.pushNamed(
+      context,
+      Routes.manageMap,
+      arguments: venueId,
+    );
+    if (ok != true || !context.mounted) return;
+    final venue = context.read<VenuesProvider>().tryById(venueId);
+    if (venue == null) return;
     _say(
       context,
-      ok
-          ? 'Location saved. Guests now see how far away you are.'
+      'Location saved at ${_place(venue)}. Guests now see how far away you are.',
+    );
+  }
+
+  Future<void> _setLocation(BuildContext context) async {
+    final venues = context.read<VenuesProvider>();
+    final ok = await venues.setLocationHere(venueId);
+    if (!context.mounted) return;
+    final venue = venues.tryById(venueId);
+    _say(
+      context,
+      ok && venue != null
+          ? 'Location saved at ${_place(venue)}. Guests now see how far '
+                'away you are.'
           : 'Turn on location to set where your venue is.',
     );
   }
@@ -471,7 +489,7 @@ class _PlaceCard extends StatelessWidget {
               title: const Text('Location'),
               subtitle: Text(
                 hasLocation
-                    ? 'Set. Guests see how far away you are.'
+                    ? 'Set at ${_place(venue)}. Guests see how far away you are.'
                     : 'Not set. Tap while you are at the venue.',
               ),
               trailing: venues.locating
@@ -482,7 +500,17 @@ class _PlaceCard extends StatelessWidget {
                       child: Text(hasLocation ? 'Update' : 'Use my location'),
                     ),
             ),
-          if (venues.canLocate && venues.canAddCoverPhoto) const Divider(),
+          ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('Choose on map'),
+            subtitle: const Text('Tap where your venue is instead.'),
+            trailing: TextButton(
+              style: buttonStyle,
+              onPressed: canEdit ? () => _pickOnMap(context) : null,
+              child: const Text('Open map'),
+            ),
+          ),
+          if (venues.canAddCoverPhoto) const Divider(),
           if (venues.canAddCoverPhoto)
             ListTile(
               leading: cover != null
@@ -776,3 +804,8 @@ class _DayHoursDialogState extends State<_DayHoursDialog> {
     );
   }
 }
+
+/// The venue's position as "30.0609, 31.2234", so the manager can see
+/// which place was saved.
+String _place(Venue venue) =>
+    '${venue.lat?.toStringAsFixed(4)}, ${venue.lng?.toStringAsFixed(4)}';

@@ -13,6 +13,7 @@ import 'screens/profile/friends_screen.dart';
 import 'screens/shell/app_shell.dart';
 import 'screens/rewards/rewards_screen.dart';
 import 'screens/venue/booking_detail_screen.dart';
+import 'screens/venue/pick_location_screen.dart';
 import 'screens/venue/venue_shell.dart';
 import 'screens/welcome/auth_form_screen.dart';
 import 'screens/welcome/complete_profile_screen.dart';
@@ -70,6 +71,9 @@ abstract final class Routes {
   static const manage = '/manage';
   static const manageMenu = '/manage/menu';
   static const manageSettings = '/manage/settings';
+
+  /// Choose the venue's place on a map. Arguments: the venue id (String).
+  static const manageMap = '/manage/map';
 
   /// Arguments: the outing id (String).
   static const manageBooking = '/manage/booking';
@@ -172,6 +176,7 @@ Route<dynamic> onGenerateRoute(RouteSettings settings, {AuthProvider? auth}) {
     Routes.manageMenu => const VenueShell(initialTab: VenueTab.menu),
     Routes.manageSettings => const VenueShell(initialTab: VenueTab.venue),
     Routes.manageBooking => const BookingDetailScreen(),
+    Routes.manageMap => const PickLocationScreen(),
     _ => const AuthFormScreen(),
   };
   return MaterialPageRoute<void>(settings: settings, builder: (_) => page);

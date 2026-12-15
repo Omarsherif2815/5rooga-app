@@ -552,10 +552,14 @@ class VenuesProvider extends ChangeNotifier with LastError {
       }
     }
     if (here == null || _disposed || uid != _uid) return false;
-    final at = here;
-    if (!_edit(venueId, (v) => v.copyWith(lat: at.lat, lng: at.lng))) {
-      return false;
-    }
+    return setLocationAt(venueId, here.lat, here.lng);
+  }
+
+  /// Sets the venue's location to a point the manager chose on the map,
+  /// and saves it. Returns false when the venue can't be changed now.
+  bool setLocationAt(String venueId, double lat, double lng) {
+    if (_disposed || !canEdit) return false;
+    if (!_edit(venueId, (v) => v.copyWith(lat: lat, lng: lng))) return false;
     _saveVenue(venueId);
     return true;
   }
