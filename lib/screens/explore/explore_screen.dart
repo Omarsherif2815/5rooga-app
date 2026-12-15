@@ -179,7 +179,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: provider.load,
+        // Pull to refresh also finds the phone again while Near me is on,
+        // so the distances follow you when you move.
+        onRefresh: () async {
+          await provider.load();
+          if (provider.nearMeFirst) await provider.locate();
+        },
         child: ListView(
           // Pull to refresh works even when the list is short.
           physics: const AlwaysScrollableScrollPhysics(),

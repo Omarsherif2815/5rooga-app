@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- "Near me" on Explore: a rough position (about a city block) is enough. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <!-- Push notifications on Android 13+ (members and venue managers). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application

@@ -71,12 +71,12 @@ void main() {
   const location = LocationService();
 
   test(
-    'allowed: the current position, low accuracy, 8 seconds at most',
+    'allowed: the current position, high accuracy, 10 seconds at most',
     () async {
       expect(await location.here(), (lat: 30.0609, lng: 31.2234));
       expect(plugin.requested, 0, reason: 'already allowed');
-      expect(plugin.settings?.accuracy, LocationAccuracy.low);
-      expect(plugin.settings?.timeLimit, const Duration(seconds: 8));
+      expect(plugin.settings?.accuracy, LocationAccuracy.high);
+      expect(plugin.settings?.timeLimit, const Duration(seconds: 10));
     },
   );
 
