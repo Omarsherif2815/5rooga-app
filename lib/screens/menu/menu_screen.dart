@@ -237,7 +237,7 @@ class _MenuPageState extends State<_MenuPage> {
               ? 'Before your ${outing.depositAmount.format()} deposit. '
               : '',
           sharers: (dishId) =>
-              outing.sharersOf(outing.currentUserId, dishId, _sharedWith),
+              outing.sharersOf(outing.currentUserId, dishId, _sharedWith, true),
           sharedLabel: (dishId) =>
               outing.sharedLabel(outing.currentUserId, dishId, _sharedWith),
           own: _own,
@@ -316,7 +316,7 @@ class _MenuPageState extends State<_MenuPage> {
           for (final e in _shared.entries)
             Money(
               (outing.likelyVenue.menuItem(e.key).price * e.value).piastres ~/
-                  outing.sharersOf(me, e.key, _sharedWith).length,
+                  outing.sharersOf(me, e.key, _sharedWith, true).length,
             ),
         ]);
 
@@ -1128,10 +1128,9 @@ class _DishSheetState extends State<_DishSheet> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _with.isEmpty
-                      ? 'Split equally between all ${widget.people} people.'
-                      : 'Split equally between you and the people you '
-                            'picked.',
+                  '${_with.isEmpty ? 'Split equally between all ${widget.people} people' : 'Split equally between you and the people you picked'}'
+                  ' once they accept. Until someone accepts, you pay '
+                  'their part.',
                   style: muted?.copyWith(fontSize: 12),
                 ),
               ],

@@ -69,6 +69,13 @@ class OutingScreen extends StatelessWidget {
                           if (!outing.isVoting && !cancelled)
                             OutingScene(outing: outing),
                           if (outing.isVoting) VoteCard(outing: outing),
+                          if (outing.isGoing &&
+                              outing.shareRequests.isNotEmpty &&
+                              (outing.status == OutingStatus.order ||
+                                  outing.status == OutingStatus.deposits ||
+                                  outing.status == OutingStatus.pendingVenue ||
+                                  outing.status == OutingStatus.confirmed))
+                            ShareRequestsCard(outing: outing),
                           if (outing.stage == OutingStage.order)
                             OrderCard(outing: outing),
                           // Only people going have a share (not an invite, not

@@ -1317,6 +1317,38 @@ class OutingsProvider extends ChangeNotifier with LastError {
             "Your order is saved, but the outing didn't move on. "
             '$_offline',
       );
+      // Ask the people picked to accept the shared dishes.
+      final saved = tryById(id);
+      if (saved != null &&
+          shared.keys.any((d) => saved.waitingToShare(uid, d).isNotEmpty)) {
+        _notify('shareRequested', id);
+      }
+    });
+  }
+
+  /// The current user accepts (or declines) sharing [adder]'s dish
+  /// [dishId] (#shared-with). Only after accepting do they pay part of it.
+  void answerShare(
+    String id,
+    String adder,
+    String dishId, {
+    required bool accept,
+  }) {
+    final changed = _update(id, (o) {
+      final me = o.currentUserId;
+      return o.copyWith(
+        shareReplies: {
+          ...o.shareReplies,
+          me: {...?o.shareReplies[me], Outing.shareKey(adder, dishId): accept},
+        },
+      );
+    });
+    if (!changed || _api == null) return;
+    _write(id, "Couldn't save your answer. $_offline", (api, uid) async {
+      await api.update(
+        OutingWrites.answerShare(id, uid, adder, dishId, accept: accept),
+      );
+      _notify('shareAnswered', id, to: [adder]);
     });
   }
 

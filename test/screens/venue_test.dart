@@ -90,7 +90,7 @@ void main() {
     );
 
     expect(find.text('0 OF 11 SERVED'), findsOneWidget);
-    expect(find.text('Shared · added by Sara'), findsOneWidget);
+    expect(find.text('Shared by Sara, Youssef, Omar, Ali'), findsOneWidget);
     expect(find.text('MARK SERVED'), findsNWidgets(11));
 
     await tester.tap(find.text('MARK SERVED').first);

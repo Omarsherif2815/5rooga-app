@@ -47,7 +47,7 @@ const closedBill = {
   },
 };
 
-// The 11 events: the outing, a caller who may send it, one who may not,
+// The events: the outing, a caller who may send it, one who may not,
 // who gets it (from the allowed caller), and an outing in the wrong state.
 const table = [
   { event: 'invited', o: {}, to: ['mariam'], ok: 'you', no: 'sara', gets: ['mariam'], wrong: { to: ['stranger'] } },
@@ -60,6 +60,9 @@ const table = [
   { event: 'cashConfirmed', o: { status: 'billClosed', paymentStatuses: { sara: 'paidCash' } }, to: ['sara'], ok: 'm1', no: 'you', gets: ['sara'], wrong: { o: { paymentStatuses: { sara: 'cashPending' } } } },
   { event: 'settled', o: { status: 'settled' }, ok: 'm1', no: 'sara', gets: ['you', 'sara', 'omar', 'ali'], wrong: { o: { status: 'billClosed' } } },
   { event: 'memberDeclined', o: { status: 'pendingVenue', declined: { mariam: true } }, ok: 'mariam', no: 'stranger', gets: ['m1'], wrong: { o: { status: 'order' } } },
+  // Sara shares fries with Ali and Omar (Ali already accepted) and a mezze with the whole table.
+  { event: 'shareRequested', o: { status: 'order', sharedOrders: { sara: { fries: 1, mezze: 1 } }, sharedWith: { sara: { fries: { ali: true, omar: true } } }, shareReplies: { ali: { 'sara~fries': true } } }, ok: 'sara', no: 'mariam', gets: ['omar', 'you', 'ali'], wrong: { o: { sharedOrders: {} } } },
+  { event: 'shareAnswered', o: { status: 'order', shareReplies: { ali: { 'sara~fries': false } } }, to: ['sara'], ok: 'ali', no: 'mariam', gets: ['sara'], wrong: { o: { shareReplies: {} } } },
   { event: 'cancelled', o: { status: 'cancelled' }, ok: 'you', no: 'sara', gets: ['sara', 'omar', 'ali', 'm1'], wrong: { o: { status: 'confirmed' } } },
 ];
 
@@ -70,7 +73,7 @@ function throwsCode(fn, status, code) {
   assert.throws(fn, (e) => e.status === status && e.code === code);
 }
 
-test('the table covers all 11 events', () => {
+test('the table covers every event', () => {
   assert.deepEqual(table.map((row) => row.event), Object.keys(EVENTS));
 });
 

@@ -329,4 +329,11 @@ void main() {
       );
     });
   });
+
+  test('answerShare', () {
+    expect(
+      OutingWrites.answerShare('-Nx1', 'ali', 'sara', 'mezze', accept: true),
+      {'$o/shareReplies/ali/sara~mezze': true},
+    );
+  });
 }

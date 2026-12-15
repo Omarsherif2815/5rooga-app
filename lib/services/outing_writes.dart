@@ -117,6 +117,18 @@ abstract final class OutingWrites {
     };
   }
 
+  /// [uid] accepts (or declines) sharing [adder]'s dish [dishId].
+  static Map<String, Object?> answerShare(
+    String outingId,
+    String uid,
+    String adder,
+    String dishId, {
+    required bool accept,
+  }) => {
+    '${_o(outingId)}/shareReplies/$uid/${Outing.shareKey(adder, dishId)}':
+        accept,
+  };
+
   /// Moves the outing to [status] (e.g. after the last order, or the
   /// organizer's "Confirm booking"). Deposits are written by the backend.
   /// Writing the status it already has is allowed, so two people finishing

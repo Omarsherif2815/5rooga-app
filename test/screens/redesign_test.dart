@@ -59,7 +59,10 @@ void main() {
       await tapText(tester, 'Share');
       expect(find.text('Add to the table'), findsOneWidget);
       expect(find.text('Split 4 ways'), findsOneWidget);
-      expect(find.text('Split equally between all 4 people.'), findsOneWidget);
+      expect(
+        find.textContaining('Split equally between all 4 people once'),
+        findsOneWidget,
+      );
       // Share with Sara only: split between the two of you.
       await tapText(tester, 'Sara');
       expect(find.text('Split 2 ways'), findsOneWidget);

@@ -960,8 +960,6 @@ class _KitchenTicket extends StatelessWidget {
             dish: venue.menuItem(line.dishId).name,
             who: !line.shared
                 ? outing.nameOf(line.ownerId)
-                : line.sharers.isEmpty
-                ? 'Shared · added by ${outing.nameOf(line.ownerId)}'
                 : 'Shared by ${[for (final id in outing.sharersOf(line.ownerId, line.dishId)) outing.nameOf(id)].join(', ')}',
             served: outing.served.contains(line.key),
             locked: closed,

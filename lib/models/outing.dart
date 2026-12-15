@@ -159,6 +159,7 @@ class Outing {
     this.orders = const {},
     this.sharedOrders = const {},
     this.sharedWith = const {},
+    this.shareReplies = const {},
     this.ordersConfirmed = const {},
     this.depositsPaid = const {},
     this.depositsPending = const {},
@@ -240,6 +241,11 @@ class Outing {
   /// here is for the whole table.
   final Map<String, Map<String, Set<String>>> sharedWith;
 
+  /// Member id → (`adder~dishId` → true when they accepted to share that
+  /// dish, false when they declined). Someone pays part of a shared dish
+  /// only after accepting it ([shareKey]).
+  final Map<String, Map<String, bool>> shareReplies;
+
   /// Members who have confirmed their order.
   final Set<String> ordersConfirmed;
 
@@ -314,6 +320,13 @@ class Outing {
       votes: stringMapFromJson(json['votes']),
       orders: countsFromJson(json['orders']),
       sharedOrders: countsFromJson(json['sharedOrders']),
+      shareReplies: {
+        for (final byMember in jsonMap(json['shareReplies']).entries)
+          byMember.key: {
+            for (final reply in jsonMap(byMember.value).entries)
+              if (reply.value is bool) reply.key: reply.value as bool,
+          },
+      },
       sharedWith: {
         for (final byMember in jsonMap(json['sharedWith']).entries)
           byMember.key: {
@@ -374,6 +387,7 @@ class Outing {
       if (votes.isNotEmpty) 'votes': votes,
       if (orders.isNotEmpty) 'orders': orders,
       if (sharedOrders.isNotEmpty) 'sharedOrders': sharedOrders,
+      if (shareReplies.isNotEmpty) 'shareReplies': shareReplies,
       if (sharedWith.isNotEmpty)
         'sharedWith': {
           for (final byMember in sharedWith.entries)
@@ -616,7 +630,7 @@ class Outing {
               BillItem.shared(
                 name: label(place.menuItem(line.key), line.value),
                 price: place.menuItem(line.key).price * line.value,
-                sharedWith: _pickedSharers(entry.key, line.key),
+                sharedWith: acceptedSharers(entry.key, line.key),
               ),
       for (final id in going)
         for (final line in (orders[id] ?? const <String, int>{}).entries)
@@ -649,7 +663,7 @@ class Outing {
                 dishId: line.key,
                 quantity: line.value,
                 shared: shared,
-                sharers: shared ? _pickedSharers(id, line.key) : const {},
+                sharers: shared ? acceptedSharers(id, line.key) : const {},
               ),
     ];
   }
@@ -668,48 +682,107 @@ class Outing {
     ]);
   }
 
-  /// The people [adder] picked to share the dish [dishId] with, plus
-  /// [adder]; empty when it is for the whole table. [groups] replaces
-  /// [adder]'s saved picks (the menu passes the order being edited).
-  Set<String> _pickedSharers(
+  /// The key of [adder]'s shared dish [dishId] in [shareReplies].
+  static String shareKey(String adder, String dishId) => '$adder~$dishId';
+
+  /// The people [adder] asks to share the dish [dishId] with (not
+  /// [adder]): the ones picked, or everyone else going when it is for the
+  /// whole table. [groups] replaces [adder]'s saved picks (the menu passes
+  /// the order being edited).
+  List<String> askedToShare(
     String adder,
     String dishId, [
     Map<String, Set<String>>? groups,
   ]) {
-    final picked = (groups ?? sharedWith[adder])?[dishId];
-    return picked == null || picked.isEmpty ? const {} : {adder, ...picked};
+    final picked = (groups ?? sharedWith[adder])?[dishId] ?? const {};
+    return [
+      for (final id in goingIds)
+        if (id != adder && (picked.isEmpty || picked.contains(id))) id,
+    ];
   }
 
-  /// Who splits [adder]'s shared dish [dishId]: the people picked who are
-  /// going, or everyone going when it is for the whole table (as on the
-  /// bill, `Bill.sharersOf`).
+  /// [id]'s answer to sharing [adder]'s dish [dishId]: true (accepted),
+  /// false (declined) or null (not answered yet).
+  bool? shareReplyOf(String id, String adder, String dishId) =>
+      shareReplies[id]?[shareKey(adder, dishId)];
+
+  /// Who pays [adder]'s shared dish [dishId] now: [adder] and the people
+  /// asked who accepted.
+  Set<String> acceptedSharers(String adder, String dishId) => {
+    adder,
+    for (final id in askedToShare(adder, dishId))
+      if (shareReplyOf(id, adder, dishId) ?? false) id,
+  };
+
+  /// The people asked who haven't answered yet.
+  List<String> waitingToShare(String adder, String dishId) => [
+    for (final id in askedToShare(adder, dishId))
+      if (shareReplyOf(id, adder, dishId) == null) id,
+  ];
+
+  /// Who splits [adder]'s shared dish [dishId], [adder] first: the people
+  /// who accepted, or, with [ifAccepted] (the menu's estimate), everyone
+  /// asked as if they all accept.
   List<String> sharersOf(
     String adder,
     String dishId, [
     Map<String, Set<String>>? groups,
+    bool ifAccepted = false,
   ]) {
-    final going = goingIds;
-    final picked = _pickedSharers(adder, dishId, groups);
-    final some = going.where(picked.contains).toList();
-    return some.isEmpty ? going : some;
+    final accepted = acceptedSharers(adder, dishId);
+    return [
+      adder,
+      for (final id in askedToShare(adder, dishId, groups))
+        if (ifAccepted || accepted.contains(id)) id,
+    ];
   }
 
-  /// "Shared with Sara, Ali" (the people [adder] picked, besides the
-  /// person reading), or "Shared by everyone" for the whole table.
+  /// "Shared by everyone", "Shared with Sara, Ali", plus who still has to
+  /// accept, e.g. "Shared with Sara · Ali hasn't accepted yet".
   String sharedLabel(
     String adder,
     String dishId, [
     Map<String, Set<String>>? groups,
   ]) {
-    if (_pickedSharers(adder, dishId, groups).isEmpty) {
-      return 'Shared by everyone';
-    }
-    final names = [
-      for (final id in sharersOf(adder, dishId, groups))
-        if (id != currentUserId) displayName(id),
+    String names(Iterable<String> ids) =>
+        [for (final id in ids) id == currentUserId ? 'you' : displayName(id)]
+            .join(', ');
+    final asked = askedToShare(adder, dishId, groups);
+    final waiting = [
+      for (final id in asked)
+        if (shareReplyOf(id, adder, dishId) == null) id,
     ];
-    final you = sharersOf(adder, dishId, groups).contains(currentUserId);
-    return 'Shared with ${[if (you) 'you', ...names].join(', ')}';
+    final accepted = sharersOf(adder, dishId);
+    final everyone =
+        ((groups ?? sharedWith[adder])?[dishId] ?? const {}).isEmpty;
+    final String who;
+    if (everyone && waiting.isEmpty && accepted.length == goingIds.length) {
+      who = 'Shared by everyone';
+    } else if (accepted.length > 1) {
+      who = 'Shared with ${names(accepted)}';
+    } else {
+      who = everyone ? 'For the table' : 'To share with ${names(asked)}';
+    }
+    if (waiting.isEmpty) return who;
+    if (accepted.length == 1) return '$who · waiting for them to accept';
+    final verb = waiting.length == 1 ? "hasn't" : "haven't";
+    return '$who · ${names(waiting)} $verb accepted yet';
+  }
+
+  /// Shared dishes the current user was asked to share and hasn't answered:
+  /// (who added it, the dish, how many).
+  List<({String adder, String dishId, int quantity})> get shareRequests {
+    final me = currentUserId;
+    return [
+      for (final adder in goingIds)
+        if (adder != me)
+          for (final line
+              in (sharedOrders[adder] ?? const <String, int>{}).entries)
+            if (line.value > 0 &&
+                askedToShare(adder, line.key).contains(me) &&
+                shareReplyOf(me, adder, line.key) == null)
+              (adder: adder, dishId: line.key, quantity: line.value),
+    ];
   }
 
   /// [id]'s part of the shared dishes the others going added (before
@@ -740,10 +813,9 @@ class Outing {
     if (place == null) return Money.zero;
     var mine = 0;
     for (final line in (sharedOrders[id] ?? const <String, int>{}).entries) {
-      final sharers = sharersOf(id, line.key);
       mine +=
           (place.menuItem(line.key).price * line.value).piastres ~/
-          (sharers.isEmpty ? 1 : sharers.length);
+          sharersOf(id, line.key).length;
     }
     return ownOrderTotal(id) + Money(mine) + sharedPartFromOthers(id);
   }
@@ -794,6 +866,7 @@ class Outing {
     Map<String, Map<String, int>>? orders,
     Map<String, Map<String, int>>? sharedOrders,
     Map<String, Map<String, Set<String>>>? sharedWith,
+    Map<String, Map<String, bool>>? shareReplies,
     Set<String>? ordersConfirmed,
     Set<String>? depositsPaid,
     Set<String>? depositsPending,
@@ -845,6 +918,7 @@ class Outing {
       orders: orders ?? this.orders,
       sharedOrders: sharedOrders ?? this.sharedOrders,
       sharedWith: sharedWith ?? this.sharedWith,
+      shareReplies: shareReplies ?? this.shareReplies,
       ordersConfirmed: ordersConfirmed ?? this.ordersConfirmed,
       depositsPaid: depositsPaid ?? this.depositsPaid,
       depositsPending: depositsPending ?? this.depositsPending,

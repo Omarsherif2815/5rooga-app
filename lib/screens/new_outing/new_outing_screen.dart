@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -48,6 +50,19 @@ class _NewOutingScreenState extends State<NewOutingScreen> {
   void initState() {
     super.initState();
     _name.addListener(() => setState(() {}));
+    // Friends who accept a request while this screen is open show up
+    // without leaving it.
+    _refreshFriends();
+    _friendsTimer = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => _refreshFriends(),
+    );
+  }
+
+  Timer? _friendsTimer;
+
+  void _refreshFriends() {
+    if (mounted) unawaited(context.read<UserProvider>().refreshFriends());
   }
 
   @override
@@ -65,6 +80,7 @@ class _NewOutingScreenState extends State<NewOutingScreen> {
 
   @override
   void dispose() {
+    _friendsTimer?.cancel();
     _name.dispose();
     super.dispose();
   }

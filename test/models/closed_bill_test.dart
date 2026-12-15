@@ -183,6 +183,7 @@ void main() {
         venue: o.venue,
         orders: o.orders,
         sharedOrders: o.sharedOrders,
+        shareReplies: o.shareReplies,
         depositsPaid: o.depositsPaid,
         exceptionReasons: o.exceptionReasons,
       );

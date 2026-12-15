@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../app.dart' show messengerKey, navigatorKey;
 import '../providers/auth_provider.dart';
 import '../providers/notifications_provider.dart';
+import '../providers/user_provider.dart';
 import 'deep_links.dart';
 import 'users_api.dart';
 
@@ -112,7 +113,12 @@ class PushService {
   }
 
   void _showBanner(RemoteMessage message) {
-    navigatorKey.currentContext?.read<NotificationsProvider>().load();
+    final context = navigatorKey.currentContext;
+    context?.read<NotificationsProvider>().load();
+    // A friend request or an accepted one changes the friends list.
+    if ('${message.data['event']}'.startsWith('friend')) {
+      unawaited(context?.read<UserProvider>().refreshFriends());
+    }
     messengerKey.currentState?.showSnackBar(
       SnackBar(
         content: Text(message.notification?.title ?? 'You have a new update'),

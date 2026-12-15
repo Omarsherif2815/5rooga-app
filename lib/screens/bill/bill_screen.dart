@@ -164,7 +164,8 @@ class BillScreen extends StatelessWidget {
                   subtitle: Text(
                     !item.isShared
                         ? outing.displayName(item.ownerId!)
-                        : item.sharedWith.isEmpty
+                        : outing.bill.sharersOf(item).length ==
+                              outing.bill.personIds.length
                         ? 'Shared by everyone'
                         : 'Shared by ${[for (final id in outing.bill.sharersOf(item)) outing.displayName(id)].join(', ')}',
                   ),

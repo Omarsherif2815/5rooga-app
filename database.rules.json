@@ -264,6 +264,14 @@
             }
           }
         },
+        "shareReplies": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('outings/' + $oid + '/members/' + auth.uid).exists() && (root.child('outings/' + $oid + '/status').val() === 'order' || root.child('outings/' + $oid + '/status').val() === 'deposits' || root.child('outings/' + $oid + '/status').val() === 'pendingVenue' || root.child('outings/' + $oid + '/status').val() === 'confirmed')",
+            "$key": {
+              ".validate": "newData.isBoolean()"
+            }
+          }
+        },
         "ordersConfirmed": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid && root.child('outings/' + $oid + '/members/' + auth.uid).exists() && (root.child('outings/' + $oid + '/status').val() === 'order' || root.child('outings/' + $oid + '/status').val() === 'deposits' || root.child('outings/' + $oid + '/status').val() === 'pendingVenue' || root.child('outings/' + $oid + '/status').val() === 'confirmed')",

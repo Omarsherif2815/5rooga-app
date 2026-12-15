@@ -30,10 +30,29 @@ const TO_CONFIRM = ['cashPending', 'instapayPending'];
 const CONFIRMED = ['paidCash', 'paidInstapay'];
 // The caller sent their deposit by InstaPay and the venue hasn't confirmed it yet.
 const sentDeposit = (o, c) => o.status === 'deposits' && Boolean(o.depositsPending?.[c.uid]);
+// Who the caller asked to share their shared dishes with and hasn't
+// answered yet: the people picked for each dish (sharedWith), or everyone
+// going when a dish is for the whole table.
+const shareKey = (adder, dishId) => `${adder}~${dishId}`;
+function askedToShare(o, adder) {
+  const going = goingIds(o);
+  const asked = new Set();
+  for (const dishId of Object.keys(o.sharedOrders?.[adder] ?? {})) {
+    const picked = Object.keys(o.sharedWith?.[adder]?.[dishId] ?? {});
+    for (const id of picked.length > 0 ? picked : going) {
+      const answered = o.shareReplies?.[id]?.[shareKey(adder, dishId)] !== undefined;
+      if (id !== adder && going.includes(id) && !answered) asked.add(id);
+    }
+  }
+  return [...asked];
+}
+// Steps where people can still order (and so share dishes).
+const ORDERING = ['order', 'deposits', 'pendingVenue', 'confirmed'];
+
 // Steps where the venue already has the booking request.
 const AT_VENUE = ['pendingVenue', 'rejected', 'deposits', 'confirmed'];
 
-// The 11 events (architecture §7.4). One entry per row of the table:
+// The events (architecture §7.4, plus the two for sharing a dish). One entry per row of the table:
 // who may send it, the state the outing must be in, who gets it, and the text.
 // `manager` (optional) is the text the venue manager gets instead of `body`
 // when they get an update that members get too.
@@ -143,6 +162,30 @@ export const EVENTS = {
     body: (o, c) => `${personName(o, c.uid)} won't come to ${o.name}.`,
     subject: (c) => c.uid,
   },
+  // Someone shared dishes with people who have to accept first.
+  shareRequested: {
+    who: isGoing,
+    ready: (o, c) => ORDERING.includes(o.status) && askedToShare(o, c.uid).length > 0,
+    to: (o, c) => askedToShare(o, c.uid),
+    route: '/outing',
+    title: 'Share a dish?',
+    body: (o, c) => `${personName(o, c.uid)} wants to share a dish with you in ${o.name}. Open it to accept or decline.`,
+    subject: (c) => c.uid,
+  },
+  // Someone accepted or declined a dish shared with them; `to` is the
+  // person who shared it.
+  shareAnswered: {
+    who: isGoing,
+    ready: (o, c) =>
+      c.to.every((id) =>
+        Object.keys(o.shareReplies?.[c.uid] ?? {}).some((key) => key.startsWith(`${id}~`)),
+      ),
+    to: (o, c) => c.to,
+    route: '/outing',
+    title: 'Share answered',
+    body: (o, c) => `${personName(o, c.uid)} answered your shared dish in ${o.name}.`,
+    subject: (c) => c.uid,
+  },
   // The organizer cancelled (the app sends it once the venue had the request).
   cancelled: {
     who: isOrganizer,
@@ -157,7 +200,7 @@ export const EVENTS = {
 // Checks the request body. Returns { event, outingId, to }, or throws 400.
 export function readRequest(body) {
   const { event, outingId, to } = body;
-  const needsTo = event === 'invited' || event === 'cashConfirmed';
+  const needsTo = event === 'invited' || event === 'cashConfirmed' || event === 'shareAnswered';
   const toOk =
     !needsTo ||
     (Array.isArray(to) && to.length > 0 && to.length <= 50 && to.every((id) => SAFE_ID.test(id)));

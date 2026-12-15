@@ -318,6 +318,12 @@ abstract final class FakeData {
     sharedOrders: const {
       'sara': {'mezze': 1},
     },
+    // Everyone accepted to share Sara's mezze.
+    shareReplies: const {
+      'youssef': {'sara~mezze': true},
+      'omar': {'sara~mezze': true},
+      'ali': {'sara~mezze': true},
+    },
     ordersConfirmed: const {'youssef', 'sara', 'omar', 'ali'},
     depositsPaid: const {'sara', 'ali'},
     // Omar sent his by InstaPay; Café Nile (the demo manager) still has to

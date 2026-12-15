@@ -459,6 +459,104 @@ class OrderCard extends StatelessWidget {
 
 // ------------------------------------------------------------ Deposits ----
 
+/// Dishes friends want to share with you: Accept or Decline each one. You
+/// pay part of a shared dish only after accepting it.
+class ShareRequestsCard extends StatelessWidget {
+  const ShareRequestsCard({super.key, required this.outing});
+
+  final Outing outing;
+
+  @override
+  Widget build(BuildContext context) {
+    final md = context.matchDay;
+    final venue = outing.likelyVenue;
+    final requests = outing.shareRequests;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _caps('Share a dish?', context.overline(color: md.amberText)),
+            for (final r in requests) ...[
+              const SizedBox(height: 10),
+              Builder(
+                builder: (context) {
+                  final dish = venue.menuItem(r.dishId);
+                  final total = dish.price * r.quantity;
+                  final ways = outing
+                      .sharersOf(r.adder, r.dishId, null, true)
+                      .length;
+                  final each = Money.egp(
+                    ((total.piastres ~/ ways) + 50) ~/ 100,
+                  );
+                  final name = r.quantity > 1
+                      ? '${r.quantity} × ${dish.name}'
+                      : dish.name;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '${outing.displayName(r.adder)} wants to share $name '
+                        'with you',
+                        style: context.text.bodyLarge,
+                      ),
+                      Text(
+                        '${total.format()} split $ways ways · '
+                        '≈ ${each.format()} each, before service and VAT',
+                        style: context.text.bodyMedium?.copyWith(
+                          color: md.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                              ),
+                              onPressed: () =>
+                                  context.read<OutingsProvider>().answerShare(
+                                    outing.id,
+                                    r.adder,
+                                    r.dishId,
+                                    accept: false,
+                                  ),
+                              child: const Text('Decline'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                              ),
+                              onPressed: () =>
+                                  context.read<OutingsProvider>().answerShare(
+                                    outing.id,
+                                    r.adder,
+                                    r.dishId,
+                                    accept: true,
+                                  ),
+                              child: const Text('Accept'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Deposits as a scoreboard: your deposit in flip digits, then everyone's
 /// seat with a badge and a word (Paid, InstaPay pending, Not paid).
 class DepositsCard extends StatelessWidget {
@@ -1142,7 +1240,7 @@ class LiveTableCard extends StatelessWidget {
 
     String stillComing(OrderLine l) => l.shared
         ? '${dish(l).toLowerCase()} '
-              '(${l.sharers.isEmpty ? 'table' : outing.sharedLabel(l.ownerId, l.dishId).toLowerCase()})'
+              '(${outing.sharedLabel(l.ownerId, l.dishId).toLowerCase()})'
         : '${l.ownerId == outing.currentUserId ? 'your' : whose(l)} '
               '${dish(l).toLowerCase()}';
 
