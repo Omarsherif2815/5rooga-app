@@ -140,7 +140,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
       provider.sortByName();
       return;
     }
-    final found = await provider.locate();
+    // Read the venues again too: a manager may have moved their venue.
+    final (found, _) = await (provider.locate(), provider.load()).wait;
     if (!mounted) return;
     setState(() => _locationOff = !found);
   }
