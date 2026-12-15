@@ -46,6 +46,7 @@ class OrderLine {
     required this.dishId,
     required this.quantity,
     required this.shared,
+    this.sharers = const {},
   });
 
   /// Its key in `served` (see [Outing.lineKey]).
@@ -54,6 +55,10 @@ class OrderLine {
   final String dishId;
   final int quantity;
   final bool shared;
+
+  /// Who shares it, the person who added it included; empty when it is
+  /// for the whole table (or not shared).
+  final Set<String> sharers;
 }
 
 /// The steps an outing can go through, in order. Each outing only shows
@@ -153,6 +158,7 @@ class Outing {
     this.votes = const {},
     this.orders = const {},
     this.sharedOrders = const {},
+    this.sharedWith = const {},
     this.ordersConfirmed = const {},
     this.depositsPaid = const {},
     this.depositsPending = const {},
@@ -229,6 +235,11 @@ class Outing {
   /// Member id → (menu item id → quantity) for shared items they added.
   final Map<String, Map<String, int>> sharedOrders;
 
+  /// Member id → (menu item id → the other members they share it with),
+  /// for shared items meant for some people only. A shared item missing
+  /// here is for the whole table.
+  final Map<String, Map<String, Set<String>>> sharedWith;
+
   /// Members who have confirmed their order.
   final Set<String> ordersConfirmed;
 
@@ -303,6 +314,13 @@ class Outing {
       votes: stringMapFromJson(json['votes']),
       orders: countsFromJson(json['orders']),
       sharedOrders: countsFromJson(json['sharedOrders']),
+      sharedWith: {
+        for (final byMember in jsonMap(json['sharedWith']).entries)
+          byMember.key: {
+            for (final dish in jsonMap(byMember.value).entries)
+              dish.key: idSetFromJson(dish.value),
+          },
+      },
       ordersConfirmed: idSetFromJson(json['ordersConfirmed']),
       depositsPaid: idSetFromJson(json['depositsPaid']),
       depositsPending: idSetFromJson(json['depositsPending']),
@@ -356,6 +374,14 @@ class Outing {
       if (votes.isNotEmpty) 'votes': votes,
       if (orders.isNotEmpty) 'orders': orders,
       if (sharedOrders.isNotEmpty) 'sharedOrders': sharedOrders,
+      if (sharedWith.isNotEmpty)
+        'sharedWith': {
+          for (final byMember in sharedWith.entries)
+            byMember.key: {
+              for (final dish in byMember.value.entries)
+                dish.key: idSetToJson(dish.value),
+            },
+        },
       if (ordersConfirmed.isNotEmpty)
         'ordersConfirmed': idSetToJson(ordersConfirmed),
       if (depositsPaid.isNotEmpty) 'depositsPaid': idSetToJson(depositsPaid),
@@ -590,6 +616,7 @@ class Outing {
               BillItem.shared(
                 name: label(place.menuItem(line.key), line.value),
                 price: place.menuItem(line.key).price * line.value,
+                sharedWith: _pickedSharers(entry.key, line.key),
               ),
       for (final id in going)
         for (final line in (orders[id] ?? const <String, int>{}).entries)
@@ -622,6 +649,7 @@ class Outing {
                 dishId: line.key,
                 quantity: line.value,
                 shared: shared,
+                sharers: shared ? _pickedSharers(id, line.key) : const {},
               ),
     ];
   }
@@ -640,34 +668,84 @@ class Outing {
     ]);
   }
 
-  /// Total of the shared dishes added by everyone going except [id]
-  /// (before service and VAT). [id] pays an equal part of these too.
-  Money sharedTotalExcept(String id) {
-    final place = venue;
-    if (place == null) return Money.zero;
-    return Money.sum([
-      for (final member in goingIds)
-        if (member != id)
-          for (final line
-              in (sharedOrders[member] ?? const <String, int>{}).entries)
-            place.menuItem(line.key).price * line.value,
-    ]);
+  /// The people [adder] picked to share the dish [dishId] with, plus
+  /// [adder]; empty when it is for the whole table. [groups] replaces
+  /// [adder]'s saved picks (the menu passes the order being edited).
+  Set<String> _pickedSharers(
+    String adder,
+    String dishId, [
+    Map<String, Set<String>>? groups,
+  ]) {
+    final picked = (groups ?? sharedWith[adder])?[dishId];
+    return picked == null || picked.isEmpty ? const {} : {adder, ...picked};
   }
 
-  /// [id]'s own items plus an equal part of every shared dish (before
-  /// service and VAT): what their order comes to so far.
-  Money orderPartOf(String id) {
-    final people = goingIds.isEmpty ? 1 : goingIds.length;
+  /// Who splits [adder]'s shared dish [dishId]: the people picked who are
+  /// going, or everyone going when it is for the whole table (as on the
+  /// bill, `Bill.sharersOf`).
+  List<String> sharersOf(
+    String adder,
+    String dishId, [
+    Map<String, Set<String>>? groups,
+  ]) {
+    final going = goingIds;
+    final picked = _pickedSharers(adder, dishId, groups);
+    final some = going.where(picked.contains).toList();
+    return some.isEmpty ? going : some;
+  }
+
+  /// "Shared with Sara, Ali" (the people [adder] picked, besides the
+  /// person reading), or "Shared by everyone" for the whole table.
+  String sharedLabel(
+    String adder,
+    String dishId, [
+    Map<String, Set<String>>? groups,
+  ]) {
+    if (_pickedSharers(adder, dishId, groups).isEmpty) {
+      return 'Shared by everyone';
+    }
+    final names = [
+      for (final id in sharersOf(adder, dishId, groups))
+        if (id != currentUserId) displayName(id),
+    ];
+    final you = sharersOf(adder, dishId, groups).contains(currentUserId);
+    return 'Shared with ${[if (you) 'you', ...names].join(', ')}';
+  }
+
+  /// [id]'s part of the shared dishes the others going added (before
+  /// service and VAT): an equal part of each one [id] shares.
+  Money sharedPartFromOthers(String id) {
     final place = venue;
-    final mine = place == null
-        ? Money.zero
-        : Money.sum([
-            for (final line
-                in (sharedOrders[id] ?? const <String, int>{}).entries)
-              place.menuItem(line.key).price * line.value,
-          ]);
-    final shared = mine + sharedTotalExcept(id);
-    return ownOrderTotal(id) + Money(shared.piastres ~/ people);
+    if (place == null) return Money.zero;
+    var part = 0;
+    for (final member in goingIds) {
+      if (member == id) continue;
+      for (final line
+          in (sharedOrders[member] ?? const <String, int>{}).entries) {
+        final sharers = sharersOf(member, line.key);
+        if (sharers.contains(id)) {
+          part +=
+              (place.menuItem(line.key).price * line.value).piastres ~/
+              sharers.length;
+        }
+      }
+    }
+    return Money(part);
+  }
+
+  /// [id]'s own items plus an equal part of each shared dish they share
+  /// (before service and VAT): what their order comes to so far.
+  Money orderPartOf(String id) {
+    final place = venue;
+    if (place == null) return Money.zero;
+    var mine = 0;
+    for (final line in (sharedOrders[id] ?? const <String, int>{}).entries) {
+      final sharers = sharersOf(id, line.key);
+      mine +=
+          (place.menuItem(line.key).price * line.value).piastres ~/
+          (sharers.isEmpty ? 1 : sharers.length);
+    }
+    return ownOrderTotal(id) + Money(mine) + sharedPartFromOthers(id);
   }
 
   /// The bill to split, built from the items, deposits and exceptions of
@@ -715,6 +793,7 @@ class Outing {
     Map<String, String>? votes,
     Map<String, Map<String, int>>? orders,
     Map<String, Map<String, int>>? sharedOrders,
+    Map<String, Map<String, Set<String>>>? sharedWith,
     Set<String>? ordersConfirmed,
     Set<String>? depositsPaid,
     Set<String>? depositsPending,
@@ -765,6 +844,7 @@ class Outing {
       votes: votes ?? this.votes,
       orders: orders ?? this.orders,
       sharedOrders: sharedOrders ?? this.sharedOrders,
+      sharedWith: sharedWith ?? this.sharedWith,
       ordersConfirmed: ordersConfirmed ?? this.ordersConfirmed,
       depositsPaid: depositsPaid ?? this.depositsPaid,
       depositsPending: depositsPending ?? this.depositsPending,

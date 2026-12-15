@@ -448,6 +448,155 @@ void main() {
     });
   });
 
+  group('sharing with some people (not the whole table)', () {
+    List<Money> before(Bill bill) =>
+        splitBill(bill).shares.map((s) => s.beforeDeposit).toList();
+
+    test('a dish shared by two is like each owning half of it', () {
+      const shared = Bill(
+        personIds: ['a', 'b', 'c'],
+        items: [
+          BillItem(name: 'Grill', price: Money.egp(285), ownerId: 'a'),
+          BillItem(name: 'Pasta', price: Money.egp(312), ownerId: 'b'),
+          BillItem.shared(
+            name: 'Fries',
+            price: Money.egp(62),
+            sharedWith: {'b', 'c'},
+          ),
+        ],
+      );
+      const owned = Bill(
+        personIds: ['a', 'b', 'c'],
+        items: [
+          BillItem(name: 'Grill', price: Money.egp(285), ownerId: 'a'),
+          BillItem(name: 'Pasta', price: Money.egp(312), ownerId: 'b'),
+          BillItem(name: 'Fries half', price: Money.egp(31), ownerId: 'b'),
+          BillItem(name: 'Fries half', price: Money.egp(31), ownerId: 'c'),
+        ],
+      );
+      expect(before(shared), before(owned));
+      expect(sumToPay(splitBill(shared)), splitBill(shared).total);
+    });
+
+    test('three of four sharing, plus a whole-table dish', () {
+      const shared = Bill(
+        personIds: ['a', 'b', 'c', 'd'],
+        items: [
+          BillItem.shared(name: 'Mezze', price: Money.egp(240)),
+          BillItem.shared(
+            name: 'Kunafa',
+            price: Money.egp(141),
+            sharedWith: {'a', 'b', 'c'},
+          ),
+          BillItem(name: 'Steak', price: Money.egp(465), ownerId: 'd'),
+        ],
+      );
+      const owned = Bill(
+        personIds: ['a', 'b', 'c', 'd'],
+        items: [
+          BillItem(name: 'm', price: Money.egp(60), ownerId: 'a'),
+          BillItem(name: 'm', price: Money.egp(60), ownerId: 'b'),
+          BillItem(name: 'm', price: Money.egp(60), ownerId: 'c'),
+          BillItem(name: 'm', price: Money.egp(60), ownerId: 'd'),
+          BillItem(name: 'k', price: Money.egp(47), ownerId: 'a'),
+          BillItem(name: 'k', price: Money.egp(47), ownerId: 'b'),
+          BillItem(name: 'k', price: Money.egp(47), ownerId: 'c'),
+          BillItem(name: 'Steak', price: Money.egp(465), ownerId: 'd'),
+        ],
+      );
+      expect(before(shared), before(owned));
+    });
+
+    test('sharing with everyone named is the same as the whole table', () {
+      const named = Bill(
+        personIds: ['you', 'sara', 'omar', 'ali'],
+        items: [
+          BillItem.shared(
+            name: 'Mezze platter',
+            price: Money.egp(240),
+            sharedWith: {'you', 'sara', 'omar', 'ali'},
+          ),
+          ...[
+            BillItem(
+              name: 'Mixed grill',
+              price: Money.egp(285),
+              ownerId: 'you',
+            ),
+            BillItem(name: 'Lemon mint', price: Money.egp(95), ownerId: 'you'),
+            BillItem(name: 'Shawarma', price: Money.egp(236), ownerId: 'sara'),
+            BillItem(
+              name: 'Molten cake',
+              price: Money.egp(120),
+              ownerId: 'sara',
+            ),
+            BillItem(name: 'Iced latte', price: Money.egp(75), ownerId: 'sara'),
+            BillItem(
+              name: 'Seafood pasta',
+              price: Money.egp(312),
+              ownerId: 'omar',
+            ),
+            BillItem(name: 'Kunafa', price: Money.egp(140), ownerId: 'omar'),
+            BillItem(
+              name: 'Ribeye steak',
+              price: Money.egp(465),
+              ownerId: 'ali',
+            ),
+            BillItem(name: 'Fries', price: Money.egp(62), ownerId: 'ali'),
+            BillItem(
+              name: 'Mango juice',
+              price: Money.egp(110),
+              ownerId: 'ali',
+            ),
+          ],
+        ],
+        depositsPaid: {'sara': Money.egp(200), 'ali': Money.egp(200)},
+        exceptionIds: {'omar'},
+      );
+      expect(before(named), before(referenceBill));
+    });
+
+    test('people not on the bill are ignored; nobody left means everyone', () {
+      const bill = Bill(
+        personIds: ['a', 'b'],
+        items: [
+          BillItem.shared(
+            name: 'Fries',
+            price: Money.egp(60),
+            sharedWith: {'gone'},
+          ),
+        ],
+      );
+      expect(bill.sharersOf(bill.items.single), ['a', 'b']);
+      expect(
+        before(bill),
+        before(
+          const Bill(
+            personIds: ['a', 'b'],
+            items: [BillItem.shared(name: 'Fries', price: Money.egp(60))],
+          ),
+        ),
+      );
+    });
+
+    test('a birthday inside the group: the others still cover it', () {
+      const bill = Bill(
+        personIds: ['a', 'b', 'c'],
+        items: [
+          BillItem.shared(
+            name: 'Cake',
+            price: Money.egp(120),
+            sharedWith: {'a', 'b'},
+          ),
+          BillItem(name: 'Tea', price: Money.egp(45), ownerId: 'c'),
+        ],
+        exceptionIds: {'a'},
+      );
+      final split = splitBill(bill);
+      expect(split.shareOf('a').beforeDeposit, Money.zero);
+      expect(sumToPay(split), split.total);
+    });
+  });
+
   group('roundLargestRemainder', () {
     test('rejects fractions that do not add up to the total', () {
       expect(() => roundLargestRemainder([1, 1], 3, 1), throwsArgumentError);

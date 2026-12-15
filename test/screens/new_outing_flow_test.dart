@@ -106,7 +106,7 @@ void main() {
     await tapText(tester, 'Add for me');
     expect(find.text('Mixed grill added for you.'), findsOneWidget);
     await tapText(tester, 'MEZZE PLATTER');
-    await tapText(tester, 'Share with table');
+    await tapText(tester, 'Share');
     await tapText(tester, 'Add to the table');
     expect(find.bySemanticsLabel('2 items · 365 EGP'), findsOneWidget);
 

@@ -143,7 +143,7 @@ void main() {
 
       expect(find.text('How your share is worked out'), findsOneWidget);
       expect(find.text('Mixed grill'), findsOneWidget);
-      expect(find.text('Shared items (1 of 4 parts)'), findsOneWidget);
+      expect(find.text('Your part of shared items'), findsOneWidget);
       expect(find.text('121.93 EGP'), findsOneWidget);
       expect(
         find.text("Covering Omar's birthday (1 of 3 parts)"),

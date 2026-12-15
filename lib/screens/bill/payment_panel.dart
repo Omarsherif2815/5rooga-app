@@ -151,12 +151,15 @@ class _PaymentPanelState extends State<PaymentPanel> {
     required int balance,
     required int redeemable,
   }) {
-    if (redeemable == 0 && balance < PointsRules.pointsPerBlock) {
-      return '$balance pts · use them from ${PointsRules.pointsPerBlock} · '
-          'card only';
+    const block = PointsRules.pointsPerBlock;
+    final value = PointsRules.blockValue.format();
+    if (redeemable == 0) {
+      return 'You have $balance points. Every $block points take $value off; '
+          'you can use them once you have $block. Card payments only.';
     }
-    return '$balance pts · blocks of ${PointsRules.pointsPerBlock} = '
-        '${PointsRules.blockValue.format()} · card only';
+    return 'You have $balance points. Turn this on to use $redeemable of them '
+        'and take ${PointsRules.discountFor(redeemable).format()} off '
+        '(every $block points = $value). Card payments only.';
   }
 
   static String _payLabel(

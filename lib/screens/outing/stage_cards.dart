@@ -1141,7 +1141,8 @@ class LiveTableCard extends StatelessWidget {
         : '${outing.displayName(l.ownerId)}’s';
 
     String stillComing(OrderLine l) => l.shared
-        ? '${dish(l).toLowerCase()} (table)'
+        ? '${dish(l).toLowerCase()} '
+              '(${l.sharers.isEmpty ? 'table' : outing.sharedLabel(l.ownerId, l.dishId).toLowerCase()})'
         : '${l.ownerId == outing.currentUserId ? 'your' : whose(l)} '
               '${dish(l).toLowerCase()}';
 

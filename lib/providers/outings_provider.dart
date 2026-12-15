@@ -1218,15 +1218,21 @@ class OutingsProvider extends ChangeNotifier with LastError {
     String id, {
     required Map<String, int> own,
     required Map<String, int> shared,
+    Map<String, Set<String>> sharedWith = const {},
   }) {
     final o = tryById(id);
     if (o == null || _cache == null) return;
-    unawaited(_cache.saveDraft(o.currentUserId, id, own, shared));
+    unawaited(_cache.saveDraft(o.currentUserId, id, own, shared, sharedWith));
   }
 
   /// The current user's draft for the outing [id] ([saveDraft]), or null
   /// when there is none. Dishes no longer on the outing's menu are left out.
-  ({Map<String, int> own, Map<String, int> shared})? loadDraft(String id) {
+  ({
+    Map<String, int> own,
+    Map<String, int> shared,
+    Map<String, Set<String>> sharedWith,
+  })?
+  loadDraft(String id) {
     final o = tryById(id);
     final draft = o == null ? null : _cache?.loadDraft(o.currentUserId, id);
     if (o == null || draft == null) return null;
@@ -1235,7 +1241,15 @@ class OutingsProvider extends ChangeNotifier with LastError {
       for (final e in lines.entries)
         if (menu.contains(e.key)) e.key: e.value,
     });
-    return (own: onMenu(draft.own), shared: onMenu(draft.shared));
+    final shared = onMenu(draft.shared);
+    return (
+      own: onMenu(draft.own),
+      shared: shared,
+      sharedWith: {
+        for (final e in draft.sharedWith.entries)
+          if (shared.containsKey(e.key)) e.key: e.value,
+      },
+    );
   }
 
   /// Saves the current user's order and confirms it, and forgets their
@@ -1250,9 +1264,14 @@ class OutingsProvider extends ChangeNotifier with LastError {
     String id, {
     required Map<String, int> own,
     required Map<String, int> shared,
+    Map<String, Set<String>> sharedWith = const {},
   }) {
     final o = tryById(id);
     if (o != null) unawaited(_cache?.clearDraft(o.currentUserId, id));
+    final groups = {
+      for (final e in sharedWith.entries)
+        if (e.value.isNotEmpty && (shared[e.key] ?? 0) > 0) e.key: e.value,
+    };
     final live = _api != null;
     final changed = _update(id, (o) {
       final me = o.currentUserId;
@@ -1265,6 +1284,7 @@ class OutingsProvider extends ChangeNotifier with LastError {
       var updated = o.copyWith(
         orders: {...o.orders, me: _withoutZeros(own)},
         sharedOrders: {...o.sharedOrders, me: _withoutZeros(shared)},
+        sharedWith: {...o.sharedWith, me: groups},
         ordersConfirmed: {...o.ordersConfirmed, me},
       );
       if (live) return updated;
@@ -1279,7 +1299,13 @@ class OutingsProvider extends ChangeNotifier with LastError {
     if (!changed || !live) return;
     _write(id, "Couldn't save your order. $_offline", (api, uid) async {
       await api.update(
-        OutingWrites.confirmOrder(id, uid, own: own, shared: shared),
+        OutingWrites.confirmOrder(
+          id,
+          uid,
+          own: own,
+          shared: shared,
+          sharedWith: groups,
+        ),
       );
       await _advanceOrReport(
         api,

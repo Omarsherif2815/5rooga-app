@@ -97,8 +97,19 @@ class PushService {
     }
   }
 
-  void _open(RemoteMessage message) =>
-      openFromPayload(message.data, auth: _auth);
+  /// Opens the page of a tapped push and marks its update read (the
+  /// backend sends the update's id as `id`).
+  void _open(RemoteMessage message) {
+    final id = message.data['id'];
+    final notifications = navigatorKey.currentContext
+        ?.read<NotificationsProvider>();
+    if (id is String && notifications != null) {
+      // On a cold start the list may not be loaded yet; markRead saves it
+      // anyway, and the next load keeps it read.
+      unawaited(notifications.markRead(id));
+    }
+    openFromPayload(message.data, auth: _auth);
+  }
 
   void _showBanner(RemoteMessage message) {
     navigatorKey.currentContext?.read<NotificationsProvider>().load();

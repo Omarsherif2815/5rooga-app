@@ -306,13 +306,12 @@ class _UpdateRow extends StatelessWidget {
 
     return MergeSemantics(
       child: InkWell(
-        onTap: opensPage
-            ? () => Navigator.pushNamed(
-                context,
-                page.name!,
-                arguments: page.arguments,
-              )
-            : null,
+        onTap: () {
+          context.read<NotificationsProvider>().markRead(update.id);
+          if (opensPage) {
+            Navigator.pushNamed(context, page.name!, arguments: page.arguments);
+          }
+        },
         child: row,
       ),
     );

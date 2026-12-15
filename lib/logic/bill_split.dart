@@ -84,8 +84,8 @@ class BillSplit {
 
 /// Splits [bill] following the rules in CLAUDE.md:
 ///
-/// * Each person's item total = their own items + an equal part of the
-///   shared items.
+/// * Each person's item total = their own items + an equal part of each
+///   shared item they share (the whole table, or the people picked).
 /// * Service = [Bill.servicePercent] of the subtotal, VAT = [Bill.vatPercent]
 ///   of (subtotal + service). Both are rounded to the nearest whole EGP,
 ///   like on the printed bill.
@@ -108,21 +108,10 @@ BillSplit splitBill(Bill bill) {
   final total = subtotal + service + vat;
   final depositsPaid = Money.sum(people.map(bill.depositOf));
 
-  // weight[i] = n × (person i's item total). Multiplying by n keeps the
-  // equal part of the shared items a whole number.
-  final shared = Money.sum(
-    bill.items.where((item) => item.isShared).map((item) => item.price),
-  );
-  final weights = [
-    for (final id in people)
-      Money.sum(
-                bill.items
-                    .where((item) => item.ownerId == id)
-                    .map((item) => item.price),
-              ).piastres *
-              n +
-          shared.piastres,
-  ];
+  // weight[i] = scale × (person i's item total). The scale keeps the equal
+  // part of each shared item a whole number (see Bill.weightScale).
+  final scale = bill.weightScale;
+  final weights = [for (final id in people) bill.weightOf(id)];
 
   final payers = [
     for (var i = 0; i < n; i++)
@@ -135,14 +124,14 @@ BillSplit splitBill(Bill bill) {
   ].fold(0, (a, b) => a + b);
 
   // Exact share of payer i, in pounds:
-  //   total × (k × weight[i] + exceptionWeight) / (n × subtotal × k)
+  //   total × (k × weight[i] + exceptionWeight) / (scale × subtotal × k)
   // which is their proportional part plus an equal part of the exceptions'.
   final totalPounds = total.piastres ~/ 100;
   final List<int> roundedPounds;
   if (subtotal.isZero) {
     roundedPounds = List.filled(k, 0);
   } else {
-    final denominator = n * subtotal.piastres * k;
+    final denominator = scale * subtotal.piastres * k;
     final numerators = [
       for (final i in payers) totalPounds * (k * weights[i] + exceptionWeight),
     ];

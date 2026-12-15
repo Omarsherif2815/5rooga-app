@@ -30,7 +30,7 @@ class ShareBreakdown {
   final List<BillItem> ownItems;
   final Money ownItemsTotal;
 
-  /// Their equal part of the shared items.
+  /// Their equal part of the shared items they share.
   final Money sharedPart;
 
   /// Their part of service and VAT (in proportion to their items).
@@ -70,7 +70,7 @@ ShareBreakdown explainShare(Bill bill, String personId) {
   }
   final split = splitBill(bill);
   final share = split.shareOf(personId);
-  final n = people.length;
+  final scale = bill.weightScale;
   final subtotal = split.subtotal.piastres;
 
   final ownItems = [
@@ -78,24 +78,20 @@ ShareBreakdown explainShare(Bill bill, String personId) {
       if (item.ownerId == personId) item,
   ];
   final own = Money.sum(ownItems.map((i) => i.price));
-  final shared = Money.sum(
-    bill.items.where((i) => i.isShared).map((i) => i.price),
+
+  // Same weights as splitBill: scale × (own items + equal parts of the
+  // shared items each person shares).
+  int weightOf(String id) => bill.weightOf(id);
+
+  final sharedPart = Money(
+    _roundDiv(weightOf(personId) - own.piastres * scale, scale),
   );
-
-  // Same weights as splitBill: n × (own items + equal part of shared).
-  int weightOf(String id) =>
-      Money.sum(bill.items.where((i) => i.ownerId == id).map((i) => i.price))
-              .piastres *
-          n +
-      shared.piastres;
-
-  final sharedPart = Money(_roundDiv(shared.piastres, n));
   final serviceAndVat = subtotal == 0
       ? Money.zero
       : Money(
           _roundDiv(
             (split.service + split.vat).piastres * weightOf(personId),
-            n * subtotal,
+            scale * subtotal,
           ),
         );
   final itemsAndTax = own + sharedPart + serviceAndVat;
@@ -124,7 +120,7 @@ ShareBreakdown explainShare(Bill bill, String personId) {
       : Money(
           _roundDiv(
             split.total.piastres * exceptionWeight,
-            n * subtotal * payers,
+            scale * subtotal * payers,
           ),
         );
 

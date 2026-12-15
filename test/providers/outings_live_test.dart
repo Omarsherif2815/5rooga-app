@@ -357,6 +357,7 @@ void main() {
           {
             'outings/-N2/orders/youssef': {'mezze': 2},
             'outings/-N2/sharedOrders/youssef': null,
+            'outings/-N2/sharedWith/youssef': null,
             'outings/-N2/ordersConfirmed/youssef': true,
           },
           {'outings/-N2/status': 'pendingVenue'},

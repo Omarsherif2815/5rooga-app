@@ -55,14 +55,15 @@ void main() {
       );
       expect(find.widgetWithText(Chip, 'Good to share'), findsOneWidget);
       expect(find.text('Add for me'), findsOneWidget);
-      expect(find.text('Share with table'), findsOneWidget);
-      expect(
-        find.text('Shared dishes are split equally between all 4 people.'),
-        findsOneWidget,
-      );
-      await tapText(tester, 'Share with table');
+      expect(find.text('Share'), findsOneWidget);
+      await tapText(tester, 'Share');
       expect(find.text('Add to the table'), findsOneWidget);
       expect(find.text('Split 4 ways'), findsOneWidget);
+      expect(find.text('Split equally between all 4 people.'), findsOneWidget);
+      // Share with Sara only: split between the two of you.
+      await tapText(tester, 'Sara');
+      expect(find.text('Split 2 ways'), findsOneWidget);
+      expect(find.text('Add to share'), findsOneWidget);
     });
 
     testWidgets('the venue\'s changes show on members\' menus', (tester) async {

@@ -11,7 +11,9 @@ import '../services/db_api.dart';
 ///
 /// An update is unread when it came after `users/{uid}/inboxSeenAt`, the
 /// time of the newest update when the user last tapped "Mark all as read"
-/// on the Notifications screen ([markAllRead]).
+/// on the Notifications screen ([markAllRead]), and the user hasn't opened
+/// it on its own (`users/{uid}/inboxRead/{id}`, [markRead]: tapping it in
+/// the list or in the phone's notifications).
 /// The unread count is the badge on the bell (Home for members, the app
 /// bars of the manager's tabs for venue managers).
 /// Without a database (demo mode and widget tests) there are no updates,
@@ -38,6 +40,7 @@ class NotificationsProvider extends ChangeNotifier {
   String? _uid;
   List<AppNotification> _items = const [];
   DateTime? _seenAt;
+  Set<String> _readIds = const {};
   var _disposed = false;
 
   /// The newest updates first.
@@ -46,6 +49,7 @@ class NotificationsProvider extends ChangeNotifier {
   /// True when [update] came after the user last marked all as read.
   bool isUnread(AppNotification update) {
     final seenAt = _seenAt;
+    if (_readIds.contains(update.id)) return false;
     return seenAt == null || update.at.isAfter(seenAt);
   }
 
@@ -71,6 +75,7 @@ class NotificationsProvider extends ChangeNotifier {
   void _clear() {
     _items = const [];
     _seenAt = null;
+    _readIds = const {};
     if (!_disposed) notifyListeners();
   }
 
@@ -83,6 +88,7 @@ class NotificationsProvider extends ChangeNotifier {
     try {
       final json = jsonMap(await db.get('notifications/$uid'));
       final seenAt = await db.get('users/$uid/inboxSeenAt');
+      final read = idSetFromJson(await db.get('users/$uid/inboxRead'));
       if (uid != _uid || _disposed) return; // signed out meanwhile
       final items = [
         for (final entry in json.entries)
@@ -91,6 +97,8 @@ class NotificationsProvider extends ChangeNotifier {
       ]..sort((a, b) => b.at.compareTo(a.at));
       _items = items.take(maxShown).toList();
       _seenAt = seenAt is String ? DateTime.tryParse(seenAt) : null;
+      // Reads that are still being saved stay read.
+      _readIds = {...read, ..._readIds};
       notifyListeners();
     } on Exception {
       // Keep what is shown.
@@ -112,6 +120,22 @@ class NotificationsProvider extends ChangeNotifier {
     notifyListeners();
     try {
       await db.patch('users/$uid', {'inboxSeenAt': newest.toIso8601String()});
+    } on Exception {
+      // Only the badge is affected: it comes back after the next restart.
+    }
+  }
+
+  /// Marks the update [id] as read (it was opened), so the badge goes down
+  /// by one. Saved as `users/{uid}/inboxRead/{id}`.
+  Future<void> markRead(String id) async {
+    final db = _db;
+    final uid = _uid;
+    if (db == null || uid == null || id.isEmpty || _disposed) return;
+    if (_readIds.contains(id)) return;
+    _readIds = {..._readIds, id};
+    notifyListeners();
+    try {
+      await db.patch('users/$uid/inboxRead', {id: true});
     } on Exception {
       // Only the badge is affected: it comes back after the next restart.
     }

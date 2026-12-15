@@ -91,4 +91,25 @@ void main() {
       }
     }
   });
+
+  test('shared part counts only the dishes this person shares', () {
+    const bill = Bill(
+      personIds: ['a', 'b', 'c'],
+      items: [
+        BillItem.shared(name: 'Mezze', price: Money.egp(90)),
+        BillItem.shared(
+          name: 'Fries',
+          price: Money.egp(62),
+          sharedWith: {'b', 'c'},
+        ),
+        BillItem(name: 'Grill', price: Money.egp(285), ownerId: 'a'),
+      ],
+    );
+    expect(explainShare(bill, 'a').sharedPart, const Money.egp(30));
+    expect(explainShare(bill, 'b').sharedPart, const Money.egp(61));
+    for (final id in bill.personIds) {
+      final b = explainShare(bill, id);
+      expect(partsSum(b), b.beforeDeposit);
+    }
+  });
 }

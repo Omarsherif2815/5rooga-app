@@ -232,7 +232,7 @@ test('booking accepted end to end: inbox, push and dead-token cleanup', async ()
     outingId: 'o1',
     at: '2026-12-06T10:00:00.000Z',
   });
-  assert.deepEqual(push.sent[0].data, { route: '/outing', outingId: 'o1', event: 'bookingAccepted' });
+  assert.deepEqual(push.sent[0].data, { route: '/outing', outingId: 'o1', event: 'bookingAccepted', id: 'bookingAccepted_o1' });
   assert.deepEqual(database.root.users.you.fcmTokens, { phone1: true }); // "old" removed
 
   // A retry overwrites the same inbox entry instead of adding a copy.

@@ -80,12 +80,6 @@ Future<PaymentMethod?> showPayMethodSheet(
                     : "Card payments aren't set up yet",
                 enabled: cardAvailable,
               ),
-              option(
-                PaymentMethod.instapay,
-                Icons.account_balance_outlined,
-                'InstaPay',
-                'Send it to the venue; the venue confirms',
-              ),
               if (allowCash)
                 option(
                   PaymentMethod.cash,

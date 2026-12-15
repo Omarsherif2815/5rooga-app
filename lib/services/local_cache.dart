@@ -74,23 +74,33 @@ class LocalCache {
       'draft/$uid/$outingId';
 
   /// Keeps [uid]'s unconfirmed order for [outingId]: dish id → quantity,
-  /// for themselves ([own]) and to share ([shared]).
+  /// for themselves ([own]) and to share ([shared]), and who each shared
+  /// dish is for when it isn't the whole table ([sharedWith]).
   Future<void> saveDraft(
     String uid,
     String outingId,
     Map<String, int> own,
-    Map<String, int> shared,
-  ) => _box.put(
+    Map<String, int> shared, [
+    Map<String, Set<String>> sharedWith = const {},
+  ]) => _box.put(
     _draftKey(uid, outingId),
-    jsonEncode({'own': own, 'shared': shared}),
+    jsonEncode({
+      'own': own,
+      'shared': shared,
+      'sharedWith': {
+        for (final e in sharedWith.entries) e.key: e.value.toList(),
+      },
+    }),
   );
 
   /// The draft kept by [saveDraft], or null when there is none (or it
   /// can't be read).
-  ({Map<String, int> own, Map<String, int> shared})? loadDraft(
-    String uid,
-    String outingId,
-  ) {
+  ({
+    Map<String, int> own,
+    Map<String, int> shared,
+    Map<String, Set<String>> sharedWith,
+  })?
+  loadDraft(String uid, String outingId) {
     final text = _box.get(_draftKey(uid, outingId));
     if (text == null) return null;
     try {
@@ -98,7 +108,14 @@ class LocalCache {
       Map<String, int> lines(Object? map) => {
         for (final e in jsonMap(map).entries) e.key: e.value as int,
       };
-      return (own: lines(json['own']), shared: lines(json['shared']));
+      return (
+        own: lines(json['own']),
+        shared: lines(json['shared']),
+        sharedWith: {
+          for (final e in jsonMap(json['sharedWith']).entries)
+            e.key: {for (final id in e.value as List) '$id'},
+        },
+      );
     } catch (e) {
       debugPrint('Ignoring the cart draft: $e');
       return null;

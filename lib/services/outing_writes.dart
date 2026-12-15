@@ -82,7 +82,8 @@ abstract final class OutingWrites {
     '${_o(outingId)}/status': next.name,
   };
 
-  /// [uid]'s order (own and shared lines) and its confirmation. The rules
+  /// [uid]'s order (own and shared lines, and who each shared line is for
+  /// when it isn't the whole table) and its confirmation. The rules
   /// only accept 1 to 50 (`Outing.maxQuantity`) of a dish, so lines with
   /// quantity 0 are left out and bigger ones are cut to 50; an empty order
   /// removes the node.
@@ -91,7 +92,14 @@ abstract final class OutingWrites {
     String uid, {
     required Map<String, int> own,
     required Map<String, int> shared,
+    Map<String, Set<String>> sharedWith = const {},
   }) {
+    // Who each shared dish is for, when it isn't the whole table.
+    final groups = {
+      for (final e in sharedWith.entries)
+        if (e.value.isNotEmpty && (shared[e.key] ?? 0) > 0)
+          e.key: {for (final id in e.value) id: true},
+    };
     Map<String, int>? lines(Map<String, int> all) {
       final kept = {
         for (final e in all.entries)
@@ -104,6 +112,7 @@ abstract final class OutingWrites {
     return {
       '${_o(outingId)}/orders/$uid': lines(own),
       '${_o(outingId)}/sharedOrders/$uid': lines(shared),
+      '${_o(outingId)}/sharedWith/$uid': groups.isEmpty ? null : groups,
       '${_o(outingId)}/ordersConfirmed/$uid': true,
     };
   }

@@ -21,9 +21,6 @@ Future<void> showShareBreakdown(
   final isMe = personId == outing.currentUserId;
   final people = bill.personIds.length;
   final payers = people - bill.exceptionIds.length;
-  final shared = Money.sum(
-    bill.items.where((i) => i.isShared).map((i) => i.price),
-  );
   final exceptionNames = [
     for (final id in bill.exceptionIds)
       '${outing.displayName(id)}\'s '
@@ -145,9 +142,14 @@ Future<void> showShareBreakdown(
                 Text('Nothing of their own', style: muted)
               else
                 for (final item in b.ownItems) line(item.name, item.price),
-              if (shared.isPositive) ...[
-                heading('Shared with the table'),
-                line('Shared items (1 of $people parts)', b.sharedPart),
+              if (b.sharedPart.isPositive) ...[
+                heading('Shared dishes'),
+                line(
+                  isMe
+                      ? 'Your part of shared items'
+                      : 'Their part of shared items',
+                  b.sharedPart,
+                ),
               ],
               heading('Service and VAT'),
               line('Service and VAT on these', b.serviceAndVat),

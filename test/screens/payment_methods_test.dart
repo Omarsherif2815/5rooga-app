@@ -17,7 +17,7 @@ import '../helpers.dart';
 import '../providers/outings_live_test.dart'
     show SharedDb, pendingJson, phone, seeded, settle;
 
-/// Change #19: Card · InstaPay · Cash on the bill; #29: asked first.
+/// Change #19: Card · Cash on the bill (InstaPay removed); #29: asked first.
 void main() {
   Finder payButton() => find.byType(FilledButton);
   String payLabel(WidgetTester tester) =>
@@ -31,37 +31,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the bill asks Card, InstaPay or Cash first', (tester) async {
+  testWidgets('the bill asks Card or Cash first (no InstaPay)', (tester) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
     await tester.tap(payButton());
     await tester.pumpAndSettle();
 
     expect(find.text('How do you want to pay?'), findsOneWidget);
     expect(find.text('Card'), findsOneWidget);
-    expect(find.text('InstaPay'), findsOneWidget);
+    expect(find.text('InstaPay'), findsNothing);
     expect(find.text('Cash at the venue'), findsOneWidget);
-
-    await tester.tap(find.text('InstaPay'));
-    await tester.pumpAndSettle();
-    // The InstaPay step: the demo venue's address and the full share
-    // (points are for card only).
-    expect(find.text('Pay by InstaPay'), findsOneWidget);
-    expect(find.textContaining('cafenile@instapay'), findsOneWidget);
-    expect(find.textContaining('Send 780 EGP'), findsOneWidget);
-    expect(find.byTooltip('Copy the InstaPay address'), findsOneWidget);
-  });
-
-  testWidgets('InstaPay stays pending until the venue confirms', (
-    tester,
-  ) async {
-    await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
-    await choose(tester, 'InstaPay');
-    await tester.tap(find.text('Yes, I sent it'));
-    await tester.pumpAndSettle();
-
-    expect(payLabel(tester), 'InstaPay pending · venue to confirm');
-    expect(find.text('INSTAPAY PENDING'), findsOneWidget);
-    expect(tester.widget<FilledButton>(payButton()).onPressed, isNull);
   });
 
   testWidgets('a live card payment waits until the outing shows Paid', (

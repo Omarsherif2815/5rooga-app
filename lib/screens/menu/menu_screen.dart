@@ -55,6 +55,10 @@ class _MenuPage extends StatefulWidget {
 class _MenuPageState extends State<_MenuPage> {
   late final Map<String, int> _own;
   late final Map<String, int> _shared;
+
+  /// Shared dish id → the other people it is shared with. A shared dish
+  /// missing here is for the whole table.
+  late final Map<String, Set<String>> _sharedWith;
   final _sectionKeys = {for (final s in MenuSection.values) s: GlobalKey()};
   MenuSection? _selectedSection;
 
@@ -70,6 +74,11 @@ class _MenuPageState extends State<_MenuPage> {
     final draft = outings.loadDraft(_outingId);
     _own = {...?(draft?.own ?? outing.orders[me])};
     _shared = {...?(draft?.shared ?? outing.sharedOrders[me])};
+    _sharedWith = {
+      for (final e
+          in (draft?.sharedWith ?? outing.sharedWith[me] ?? const {}).entries)
+        e.key: {...e.value},
+    };
     if (draft != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -89,6 +98,7 @@ class _MenuPageState extends State<_MenuPage> {
     _outingId,
     own: _own,
     shared: _shared,
+    sharedWith: _sharedWith,
   );
 
   /// Ordering at the table: the place is booked, so the dishes go straight
@@ -128,11 +138,21 @@ class _MenuPageState extends State<_MenuPage> {
 
   /// Adds [qty] to a line, up to `Outing.maxQuantity` (the most the
   /// database accepts). Returns false when not all of it fitted.
-  bool _add(String itemId, int qty, {required bool shared}) {
+  /// A shared dish is shared with [group] (empty: the whole table).
+  bool _add(
+    String itemId,
+    int qty, {
+    required bool shared,
+    Set<String> group = const {},
+  }) {
     final lines = shared ? _shared : _own;
     final wanted = (lines[itemId] ?? 0) + qty;
     final kept = wanted > Outing.maxQuantity ? Outing.maxQuantity : wanted;
-    setState(() => lines[itemId] = kept);
+    setState(() {
+      lines[itemId] = kept;
+      if (shared && group.isEmpty) _sharedWith.remove(itemId);
+      if (shared && group.isNotEmpty) _sharedWith[itemId] = {...group};
+    });
     _saveDraft();
     return kept == wanted;
   }
@@ -157,7 +177,8 @@ class _MenuPageState extends State<_MenuPage> {
   }
 
   Future<void> _openDish(Outing outing, MenuItem item) async {
-    final choice = await showModalBottomSheet<(int, bool)>(
+    final me = outing.currentUserId;
+    final choice = await showModalBottomSheet<(int, bool, Set<String>)>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -166,13 +187,18 @@ class _MenuPageState extends State<_MenuPage> {
         item: item,
         people: _sharers(outing),
         members: outing.goingMembers,
+        others: [
+          for (final m in outing.goingMembers)
+            if (m.id != me) m,
+        ],
+        group: _sharedWith[item.id] ?? const {},
         mine: _own[item.id] ?? 0,
         shared: _shared[item.id] ?? 0,
       ),
     );
     if (choice == null || !mounted) return;
-    final (qty, shared) = choice;
-    final fitted = _add(item.id, qty, shared: shared);
+    final (qty, shared, group) = choice;
+    final fitted = _add(item.id, qty, shared: shared, group: group);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -210,10 +236,13 @@ class _MenuPageState extends State<_MenuPage> {
           depositNote: outing.likelyVenue.needsDeposit && !atTable
               ? 'Before your ${outing.depositAmount.format()} deposit. '
               : '',
-          people: _sharers(outing),
+          sharers: (dishId) =>
+              outing.sharersOf(outing.currentUserId, dishId, _sharedWith),
+          sharedLabel: (dishId) =>
+              outing.sharedLabel(outing.currentUserId, dishId, _sharedWith),
           own: _own,
           shared: _shared,
-          othersShared: outing.sharedTotalExcept(outing.currentUserId),
+          othersPart: outing.sharedPartFromOthers(outing.currentUserId),
           onChange: (itemId, delta, {required bool shared}) {
             setState(() {
               final lines = shared ? _shared : _own;
@@ -237,6 +266,7 @@ class _MenuPageState extends State<_MenuPage> {
       _outingId,
       own: _own,
       shared: _shared,
+      sharedWith: _sharedWith,
     );
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context)
@@ -282,9 +312,13 @@ class _MenuPageState extends State<_MenuPage> {
     final itemCount = _count(_own) + _count(_shared);
     final myPart =
         _linesTotal(outing.likelyVenue, _own) +
-        Money(
-          _linesTotal(outing.likelyVenue, _shared).piastres ~/ _sharers(outing),
-        );
+        Money.sum([
+          for (final e in _shared.entries)
+            Money(
+              (outing.likelyVenue.menuItem(e.key).price * e.value).piastres ~/
+                  outing.sharersOf(me, e.key, _sharedWith).length,
+            ),
+        ]);
 
     final md = context.matchDay;
     return Scaffold(
@@ -889,15 +923,23 @@ class _DishSheet extends StatefulWidget {
     required this.item,
     required this.people,
     required this.members,
+    required this.others,
+    required this.group,
     required this.mine,
     required this.shared,
   });
 
   final MenuItem item;
-  final int people;
 
-  /// Who shares a shared dish (everyone going).
+  /// Everyone going (the whole table).
+  final int people;
   final List<Member> members;
+
+  /// The others going, who can be picked to share with.
+  final List<Member> others;
+
+  /// Who this dish is already shared with (empty: the whole table).
+  final Set<String> group;
   final int mine;
   final int shared;
 
@@ -909,6 +951,12 @@ class _DishSheetState extends State<_DishSheet> {
   var _qty = 1;
   var _toShare = false;
 
+  /// The people picked to share with; empty means the whole table.
+  late final Set<String> _with = {...widget.group};
+
+  /// How many split it: the people picked plus you, or everyone.
+  int get _ways => _with.isEmpty ? widget.people : _with.length + 1;
+
   @override
   Widget build(BuildContext context) {
     final md = context.matchDay;
@@ -917,7 +965,7 @@ class _DishSheetState extends State<_DishSheet> {
       if (widget.mine > 0) '${widget.mine} for you',
       if (widget.shared > 0) '${widget.shared} shared',
     ].join(' and ');
-    final each = Money((item.price * _qty).piastres ~/ widget.people).piastres;
+    final each = Money((item.price * _qty).piastres ~/ _ways).piastres;
     // Whole pounds, rounded, as an estimate.
     final eachPounds = Money.egp((each + 50) ~/ 100);
     final muted = context.text.bodyMedium?.copyWith(color: md.muted);
@@ -1005,7 +1053,7 @@ class _DishSheetState extends State<_DishSheet> {
                   ButtonSegment(
                     value: true,
                     icon: Icon(Icons.group_outlined),
-                    label: Text('Share with table'),
+                    label: Text('Share'),
                   ),
                 ],
                 selected: {_toShare},
@@ -1013,6 +1061,36 @@ class _DishSheetState extends State<_DishSheet> {
               ),
               if (_toShare) ...[
                 const SizedBox(height: 12),
+                Text('Share with', style: context.text.titleSmall),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    FilterChip(
+                      label: const Text('Everyone'),
+                      selected: _with.isEmpty,
+                      onSelected: (_) => setState(_with.clear),
+                    ),
+                    for (final m in widget.others)
+                      FilterChip(
+                        label: Text(m.name),
+                        selected: _with.contains(m.id),
+                        onSelected: (on) => setState(() {
+                          if (on) {
+                            _with.add(m.id);
+                          } else {
+                            _with.remove(m.id);
+                          }
+                          // Everyone picked is the whole table.
+                          if (_with.length == widget.others.length) {
+                            _with.clear();
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Card(
                   margin: EdgeInsets.zero,
                   child: Padding(
@@ -1022,11 +1100,21 @@ class _DishSheetState extends State<_DishSheet> {
                     ),
                     child: Row(
                       children: [
-                        AvatarStack(members: widget.members, size: 30),
+                        AvatarStack(
+                          members: _with.isEmpty
+                              ? widget.members
+                              : [
+                                  for (final m in widget.members)
+                                    if (_with.contains(m.id) ||
+                                        !widget.others.contains(m))
+                                      m,
+                                ],
+                          size: 30,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Split ${widget.people} ways',
+                            'Split $_ways ways',
                             style: context.text.bodyMedium,
                           ),
                         ),
@@ -1038,13 +1126,15 @@ class _DishSheetState extends State<_DishSheet> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                Text(
+                  _with.isEmpty
+                      ? 'Split equally between all ${widget.people} people.'
+                      : 'Split equally between you and the people you '
+                            'picked.',
+                  style: muted?.copyWith(fontSize: 12),
+                ),
               ],
-              const SizedBox(height: 8),
-              Text(
-                'Shared dishes are split equally between all '
-                '${widget.people} people.',
-                style: muted?.copyWith(fontSize: 12),
-              ),
               if (already.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
@@ -1066,8 +1156,18 @@ class _DishSheetState extends State<_DishSheet> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton(
-                      onPressed: () => Navigator.pop(context, (_qty, _toShare)),
-                      child: Text(_toShare ? 'Add to the table' : 'Add for me'),
+                      onPressed: () => Navigator.pop(context, (
+                        _qty,
+                        _toShare,
+                        _toShare ? {..._with} : <String>{},
+                      )),
+                      child: Text(
+                        !_toShare
+                            ? 'Add for me'
+                            : _with.isEmpty
+                            ? 'Add to the table'
+                            : 'Add to share',
+                      ),
                     ),
                   ),
                 ],
@@ -1087,10 +1187,11 @@ class _ReviewSheet extends StatelessWidget {
     required this.venue,
     required this.heading,
     required this.depositNote,
-    required this.people,
+    required this.sharers,
+    required this.sharedLabel,
     required this.own,
     required this.shared,
-    this.othersShared = Money.zero,
+    this.othersPart = Money.zero,
     required this.onChange,
     required this.confirmLabel,
   });
@@ -1104,12 +1205,17 @@ class _ReviewSheet extends StatelessWidget {
 
   /// "Before your 200 EGP deposit. ", or empty.
   final String depositNote;
-  final int people;
+
+  /// Who splits one of your shared dishes (you included).
+  final List<String> Function(String dishId) sharers;
+
+  /// "Shared with Sara, Ali", or "Shared" for the whole table.
+  final String Function(String dishId) sharedLabel;
   final Map<String, int> own;
   final Map<String, int> shared;
 
-  /// Shared dishes the others added: you pay an equal part of these too.
-  final Money othersShared;
+  /// Your part of the shared dishes the others added for you too.
+  final Money othersPart;
   final void Function(String itemId, int delta, {required bool shared})
   onChange;
 
@@ -1120,9 +1226,12 @@ class _ReviewSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final md = context.matchDay;
     final ownTotal = _linesTotal(venue, own);
-    final sharedPart = Money(
-      (_linesTotal(venue, shared) + othersShared).piastres ~/ people,
+    Money partOf(String dishId, int qty) => Money(
+      (venue.menuItem(dishId).price * qty).piastres ~/ sharers(dishId).length,
     );
+    final sharedPart =
+        Money.sum([for (final e in shared.entries) partOf(e.key, e.value)]) +
+        othersPart;
     final items = (ownTotal + sharedPart).piastres;
     // Service 12% on the items, then VAT 14% on items + service.
     final service = items * 12 ~/ 100;
@@ -1138,12 +1247,12 @@ class _ReviewSheet extends StatelessWidget {
             item: venue.menuItem(e.key),
             qty: e.value,
             detail: isShared
-                ? 'Shared · ${(venue.menuItem(e.key).price * e.value).formatNumber()} ÷ $people'
+                ? '${sharedLabel(e.key)} · '
+                      '${(venue.menuItem(e.key).price * e.value).formatNumber()}'
+                      ' ÷ ${sharers(e.key).length}'
                 : 'Just you',
             amount: isShared
-                ? Money(
-                    (venue.menuItem(e.key).price * e.value).piastres ~/ people,
-                  )
+                ? partOf(e.key, e.value)
                 : venue.menuItem(e.key).price * e.value,
             onMinus: () => onChange(e.key, -1, shared: isShared),
             onPlus: e.value < Outing.maxQuantity

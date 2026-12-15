@@ -129,6 +129,7 @@ void main() {
       {
         '$o/orders/sara': {'mezze': 1, 'grill': 2},
         '$o/sharedOrders/sara': null,
+        '$o/sharedWith/sara': null,
         '$o/ordersConfirmed/sara': true,
       },
     );
@@ -146,6 +147,7 @@ void main() {
       {
         '$o/orders/sara': {'mezze': 50},
         '$o/sharedOrders/sara': {'fries': 50, 'grill': 50},
+        '$o/sharedWith/sara': null,
         '$o/ordersConfirmed/sara': true,
       },
     );

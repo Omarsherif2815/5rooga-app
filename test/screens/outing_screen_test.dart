@@ -63,7 +63,7 @@ void main() {
 
     await tester.tap(find.text('Pay my deposit'));
     await tester.pumpAndSettle();
-    // #29: Card or InstaPay first (no cash before the booking).
+    // #29: the method first (card only before the booking).
     expect(find.text('How do you want to pay your deposit?'), findsOneWidget);
     expect(find.text('Cash at the venue'), findsNothing);
     await tester.tap(find.text('Card'));
@@ -88,26 +88,13 @@ void main() {
     expect(find.bySemanticsLabel('Left to pay 2,133 EGP'), findsOneWidget);
   });
 
-  testWidgets('a deposit sent by InstaPay waits for the venue', (tester) async {
+  testWidgets('deposits are card only (no InstaPay, no cash)', (tester) async {
     await openFriday(tester);
-
     await tester.tap(find.text('Pay my deposit'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('InstaPay'));
-    await tester.pumpAndSettle();
-    expect(find.text('Pay your deposit by InstaPay'), findsOneWidget);
-    expect(find.textContaining('Send 200 EGP'), findsOneWidget);
-    await tester.tap(find.text('Yes, I sent it'));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.text('You sent it by InstaPay. Waiting for Café Nile to confirm.'),
-      findsOneWidget,
-    );
-    expect(find.text('Pay my deposit'), findsNothing);
-    // Omar's (demo) InstaPay deposit is pending too.
-    await tester.scrollUntilVisible(find.text('INSTAPAY PENDING').first, 100);
-    expect(find.text('2 OF 4 PAID'), findsOneWidget);
+    expect(find.text('Card'), findsOneWidget);
+    expect(find.text('InstaPay'), findsNothing);
+    expect(find.text('Cash at the venue'), findsNothing);
   });
 
   testWidgets('the Bill step opens the bill', (tester) async {

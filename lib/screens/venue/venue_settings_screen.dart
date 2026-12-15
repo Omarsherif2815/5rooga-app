@@ -297,24 +297,6 @@ class VenueSettingsScreen extends StatelessWidget {
                       },
                     ),
                   ],
-                  const Divider(),
-                  ListTile(
-                    title: const Text('InstaPay address'),
-                    subtitle: Text(
-                      venue.instapay ??
-                          'Not set. Guests who pay by InstaPay ask you for it.',
-                    ),
-                    trailing: const Icon(Icons.edit_outlined),
-                    enabled: canEdit,
-                    onTap: () async {
-                      final value = await showDialog<String>(
-                        context: context,
-                        builder: (context) =>
-                            _InstapayDialog(initial: venue.instapay ?? ''),
-                      );
-                      if (value != null) actions.setInstapay(venueId, value);
-                    },
-                  ),
                 ],
               ),
             ),

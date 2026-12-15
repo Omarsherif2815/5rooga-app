@@ -237,17 +237,27 @@ class BackendApi {
     Map<String, Object?> body,
     Duration timeout,
   ) async {
-    final response = await _client
-        .post(
-          Uri.parse('$baseUrl$path'),
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ${token ?? ''}',
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(timeout);
-    debugPrint('Backend $path: ${response.statusCode}');
+    final http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse('$baseUrl$path'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ${token ?? ''}',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(timeout);
+    } on Object catch (e) {
+      debugPrint('Backend $path failed: $e');
+      rethrow;
+    }
+    debugPrint(
+      response.statusCode == 200
+          ? 'Backend $path: 200'
+          : 'Backend $path: ${response.statusCode} ${response.body}',
+    );
     Object? json;
     try {
       json = jsonDecode(response.body);

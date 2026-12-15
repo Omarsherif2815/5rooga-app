@@ -250,7 +250,7 @@ export async function deliver(database, push, people, id, entry) {
   }
   let pushed = 0;
   if (push) {
-    for (const person of people) pushed += (await pushTo(database, push, person, entry)).succeeded;
+    for (const person of people) pushed += (await pushTo(database, push, person, entry, id)).succeeded;
   }
   return pushed;
 }
@@ -259,7 +259,7 @@ export async function deliver(database, push, people, id, entry) {
 // Returns { tried, succeeded }: how many phones it was sent to and how many
 // got it. A failing push is logged (Vercel logs) and never undoes the inbox
 // entry already written.
-async function pushTo(database, push, uid, entry) {
+async function pushTo(database, push, uid, entry, id = '') {
   const tokensRef = database.ref(`users/${uid}/fcmTokens`);
   const tokens = Object.keys((await tokensRef.get()).val() ?? {});
   if (tokens.length === 0) {
@@ -270,7 +270,7 @@ async function pushTo(database, push, uid, entry) {
     const result = await push.sendEachForMulticast({
       tokens,
       notification: { title: entry.title, body: entry.body },
-      data: { route: entry.route, outingId: entry.outingId ?? '', event: entry.event },
+      data: { route: entry.route, outingId: entry.outingId ?? '', event: entry.event, id },
       android: { priority: 'high' },
     });
     const dead = deadTokens(tokens, result.responses);

@@ -44,6 +44,11 @@
         "inboxSeenAt": {
           ".validate": "newData.isString()"
         },
+        "inboxRead": {
+          "$notificationId": {
+            ".validate": "newData.val() === true"
+          }
+        },
         "createdAt": {
           ".validate": "newData.isString()"
         },
@@ -245,6 +250,17 @@
             ".write": "auth != null && auth.uid === $uid && root.child('outings/' + $oid + '/members/' + auth.uid).exists() && (root.child('outings/' + $oid + '/status').val() === 'order' || root.child('outings/' + $oid + '/status').val() === 'deposits' || root.child('outings/' + $oid + '/status').val() === 'pendingVenue' || root.child('outings/' + $oid + '/status').val() === 'confirmed') && !(root.child('outings/' + $oid + '/status').val() === 'deposits' && root.child('outings/' + $oid + '/prepay/' + $uid).exists())",
             "$itemId": {
               ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 50 && root.child('outings/' + $oid + '/venue/menu/' + $itemId).exists()"
+            }
+          }
+        },
+        "sharedWith": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('outings/' + $oid + '/members/' + auth.uid).exists() && (root.child('outings/' + $oid + '/status').val() === 'order' || root.child('outings/' + $oid + '/status').val() === 'deposits' || root.child('outings/' + $oid + '/status').val() === 'pendingVenue' || root.child('outings/' + $oid + '/status').val() === 'confirmed') && !(root.child('outings/' + $oid + '/status').val() === 'deposits' && root.child('outings/' + $oid + '/prepay/' + $uid).exists())",
+            "$itemId": {
+              ".validate": "root.child('outings/' + $oid + '/venue/menu/' + $itemId).exists()",
+              "$memberId": {
+                ".validate": "newData.val() === true && root.child('outings/' + $oid + '/members/' + $memberId).exists()"
+              }
             }
           }
         },

@@ -42,7 +42,10 @@ void main() {
     expect(find.text('Use points'), findsOneWidget);
     expect(find.text('−20 EGP'), findsOneWidget);
     expect(
-      find.text('240 pts · blocks of 100 = 10 EGP · card only'),
+      find.text(
+        'You have 240 points. Turn this on to use 200 of them and take '
+        '20 EGP off (every 100 points = 10 EGP). Card payments only.',
+      ),
       findsOneWidget,
     );
     expect(payLabel(tester), 'Pay my share');
@@ -55,7 +58,7 @@ void main() {
     expect(find.text('PAID BY CARD'), findsOneWidget);
   });
 
-  testWidgets('the method sheet offers Card, InstaPay and Cash', (
+  testWidgets('the method sheet offers Card and Cash, not InstaPay', (
     tester,
   ) async {
     await pumpRoute(tester, Routes.bill, arguments: 'friday-dinner');
@@ -69,7 +72,7 @@ void main() {
       find.text('760 EGP with 200 points · earn 76 points'),
       findsOneWidget,
     );
-    expect(find.text('InstaPay'), findsOneWidget);
+    expect(find.text('InstaPay'), findsNothing);
     expect(find.text('Cash at the venue'), findsOneWidget);
   });
 

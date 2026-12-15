@@ -162,9 +162,11 @@ class BillScreen extends StatelessWidget {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                   title: Text(item.name),
                   subtitle: Text(
-                    item.isShared
+                    !item.isShared
+                        ? outing.displayName(item.ownerId!)
+                        : item.sharedWith.isEmpty
                         ? 'Shared by everyone'
-                        : outing.displayName(item.ownerId!),
+                        : 'Shared by ${[for (final id in outing.bill.sharersOf(item)) outing.displayName(id)].join(', ')}',
                   ),
                   trailing: AmountText(item.price, size: 17),
                 ),
